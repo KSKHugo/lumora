@@ -54,10 +54,11 @@ Interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mo
 Fertig:
 - Hülle für libretro-Kerne: Grafik über die PSP-GPU, Ton mit Ratenanpassung, Tasten, Batteriespeicher
 - ROM-Auswahl, Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter
-- **Game Boy Advance** (gpSP) und **Game Boy / Color** (Gambatte) bauen als EBOOT
+- **Game Boy Advance** (gpSP) und **Game Boy / Color** (Gambatte) bauen als EBOOT und laufen in PPSSPP 1.20.4 (Bild, Pause-Menü, Speichern/Laden per Selbsttest geprüft)
+- Eigene Schrift (Inter, eingebettet) – unabhängig von den PSP-Systemschriften
 
 Als Nächstes:
-- Test auf echter Hardware bzw. in PPSSPP
+- Test auf echter PSP-Hardware (Ton und Geschwindigkeit)
 - Weitere Kerne (FCEUmm, Snes9x 2005, PicoDrive, RACE, Beetle PCE/WonderSwan, Handy)
 - Lumora-Startbildschirm, der alle Systeme und die PSP-/PS1-Spiele vom Memory Stick listet
 - Cover und Beschreibungen, Lumora Sync

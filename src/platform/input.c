@@ -10,6 +10,18 @@
 
 static uint32_t s_held, s_prev;
 static int s_repeat_timer;
+static const InputStep *s_script;
+static int s_script_len;
+static uint32_t s_frame;
+
+void input_set_script(const InputStep *steps, int count)
+{
+    s_script = steps;
+    s_script_len = count;
+    s_frame = 0;
+}
+
+uint32_t input_frame(void) { return s_frame; }
 
 void input_init(void)
 {
@@ -27,6 +39,11 @@ void input_update(void)
     if (pad.Lx > 128 + ANALOG_DEADZONE) b |= PSP_CTRL_RIGHT;
     if (pad.Ly < 128 - ANALOG_DEADZONE) b |= PSP_CTRL_UP;
     if (pad.Ly > 128 + ANALOG_DEADZONE) b |= PSP_CTRL_DOWN;
+
+    s_frame++;
+    for (int i = 0; i < s_script_len; i++)
+        if (s_frame >= s_script[i].from && s_frame <= s_script[i].to)
+            b |= s_script[i].buttons;
 
     s_prev = s_held;
     s_held = b;

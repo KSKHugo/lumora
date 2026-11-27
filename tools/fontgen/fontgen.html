@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700&display=block" rel="stylesheet">
+</head><body><pre id="out">PENDING</pre>
+<script>
+/* Rendert Inter in Glyphen-Atlanten (8-Bit-Alpha) für die PSP. Ausgabe: JSON in #out. */
+const CHARS = (() => { let s = ""; for (let c = 32; c < 127; c++) s += String.fromCharCode(c);
+  return s + "ÄÖÜäöüßéèêàáâçñ·„“”‘’–—…°©×€" ; })();
+const FACES = [ ["regular", 500, [11, 13, 16]], ["bold", 700, [11, 13, 17]] ];
+const W = 256;
+function b64(u8){ let s=""; for (let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s); }
+async function main(){
+  await document.fonts.load("500 16px Inter"); await document.fonts.load("700 16px Inter");
+  const ok = document.fonts.check("500 16px Inter") && document.fonts.check("700 16px Inter");
+  const out = { ok, chars: [...CHARS].map(c => c.codePointAt(0)), faces: [] };
+  for (const [name, weight, sizes] of FACES) for (const px of sizes) {
+    const c = document.createElement("canvas"), ctx = c.getContext("2d");
+    const font = `${weight} ${px}px Inter`;
+    ctx.font = font;
+    const m = ctx.measureText("ÄgjpqyÉ|");
+    const asc = Math.ceil(m.fontBoundingBoxAscent), desc = Math.ceil(m.fontBoundingBoxDescent);
+    const cellH = asc + desc + 2;
+    let x = 0, y = 0; const glyphs = [];
+    for (const ch of CHARS) {
+      const adv = ctx.measureText(ch).width, cw = Math.ceil(adv) + 3;
+      if (x + cw > W) { x = 0; y += cellH; }
+      glyphs.push({ x, y, w: cw, adv: Math.round(adv * 16) / 16, ch });
+      x += cw;
+    }
+    let H = 8; while (H < y + cellH) H *= 2;
+    c.width = W; c.height = H; ctx.font = font; ctx.fillStyle = "#fff"; ctx.textBaseline = "alphabetic";
+    for (const g of glyphs) ctx.fillText(g.ch, g.x + 1, g.y + 1 + asc);
+    const img = ctx.getImageData(0, 0, W, H).data, a = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) a[i] = img[i * 4 + 3];
+    out.faces.push({ name, px, asc, desc, cellH, w: W, h: H,
+      glyphs: glyphs.map(g => [g.x, g.y, g.w, g.adv]), alpha: b64(a) });
+  }
+  document.getElementById("out").textContent = JSON.stringify(out);
+}
+main().catch(e => document.getElementById("out").textContent = "ERROR " + e);
+</script></body></html>

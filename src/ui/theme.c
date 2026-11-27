@@ -1,56 +1,142 @@
 /* Lumora – Gestaltung: Farben, Schrift, Hintergrund, Kopf- und Fußzeile. MIT-Lizenz. */
 #include "theme.h"
 
-#include <intraFont.h>
 #include <math.h>
+#include <pspgu.h>
+#include <pspkernel.h>
 #include <psppower.h>
 #include <psprtc.h>
 #include <stdio.h>
+#include <string.h>
 
-static intraFont *s_font[2];
+#include "font_data.h"
+
 static float s_time;
+
+/* ---------------------------------------------------------------- Schrift (eingebettete Inter-Atlanten)
+ * Die Atlanten sind 8-Bit-Alphawerte (GU_PSM_T8). Eine Graustufen-CLUT macht daraus
+ * weiße Pixel mit Alpha; die Textfarbe kommt per GU_TFX_MODULATE aus der Vertex-Farbe. */
+
+static uint32_t __attribute__((aligned(16))) s_clut[256];
+static uint8_t s_glyph_of[0x2200];   /* Codepoint → Glyphindex + 1 (0 = fehlt) */
+
+typedef struct { float u, v; uint32_t color; float x, y, z; } GlyphVert;
 
 void theme_init(void)
 {
-    intraFontInit();
-    s_font[FONT_REGULAR] = intraFontLoad("flash0:/font/ltn0.pgf", INTRAFONT_CACHE_ASCII | INTRAFONT_STRING_UTF8);
-    s_font[FONT_BOLD] = intraFontLoad("flash0:/font/ltn4.pgf", INTRAFONT_CACHE_ASCII | INTRAFONT_STRING_UTF8);
-    if (!s_font[FONT_BOLD])
-        s_font[FONT_BOLD] = s_font[FONT_REGULAR];
+    for (int i = 0; i < 256; i++)
+        s_clut[i] = ((uint32_t)i << 24) | 0x00FFFFFFu;
+    sceKernelDcacheWritebackRange(s_clut, sizeof(s_clut));
+    for (int f = 0; f < FONT_FACES; f++)
+        sceKernelDcacheWritebackRange(font_faces[f].atlas, font_faces[f].w * font_faces[f].h);
+    memset(s_glyph_of, 0, sizeof(s_glyph_of));
+    for (int i = 0; i < FONT_GLYPHS; i++)
+        if (font_codepoints[i] < sizeof(s_glyph_of))
+            s_glyph_of[font_codepoints[i]] = (uint8_t)(i + 1);
 }
 
-void theme_shutdown(void)
-{
-    if (s_font[FONT_BOLD] && s_font[FONT_BOLD] != s_font[FONT_REGULAR])
-        intraFontUnload(s_font[FONT_BOLD]);
-    if (s_font[FONT_REGULAR])
-        intraFontUnload(s_font[FONT_REGULAR]);
-    intraFontShutdown();
-}
+void theme_shutdown(void) {}
 
 void theme_tick(void) { s_time += 1.0f / 60.0f; }
 
-static unsigned align_flag(TextAlign a)
+/* size wie bisher (0,5–0,8) → Pixelhöhe ≈ size × 20 */
+static const FontFace *pick_face(FontKind f, float size, float *scale)
 {
-    return a == ALIGN_CENTER ? INTRAFONT_ALIGN_CENTER : a == ALIGN_RIGHT ? INTRAFONT_ALIGN_RIGHT : INTRAFONT_ALIGN_LEFT;
+    float px = size * 20.0f;
+    const FontFace *best = &font_faces[0];
+    float best_d = 1e9f;
+    for (int i = 0; i < FONT_FACES; i++) {
+        const FontFace *ff = &font_faces[i];
+        if (ff->bold != (f == FONT_BOLD))
+            continue;
+        float d = fabsf((float)ff->px - px);
+        if (d < best_d) { best_d = d; best = ff; }
+    }
+    *scale = px / (float)best->px;
+    if (fabsf(*scale - 1.0f) < 0.08f)
+        *scale = 1.0f;   /* nahe am Raster: pixelgenau und scharf zeichnen */
+    return best;
 }
 
-float text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s)
+static uint32_t utf8_next(const char **p)
 {
-    intraFont *font = s_font[f];
-    if (!font || !s)
-        return x;
-    intraFontSetStyle(font, size, color, RGBA(0, 0, 0, 0x60), 0.0f, align_flag(a));
-    return intraFontPrint(font, x, y, s);
+    const unsigned char *s = (const unsigned char *)*p;
+    uint32_t c = s[0];
+    int n = 1;
+    if (c >= 0xF0 && s[1] && s[2] && s[3]) { c = ((c & 7) << 18) | ((s[1] & 63) << 12) | ((s[2] & 63) << 6) | (s[3] & 63); n = 4; }
+    else if (c >= 0xE0 && s[1] && s[2]) { c = ((c & 15) << 12) | ((s[1] & 63) << 6) | (s[2] & 63); n = 3; }
+    else if (c >= 0xC0 && s[1]) { c = ((c & 31) << 6) | (s[1] & 63); n = 2; }
+    *p += n;
+    return c;
+}
+
+static int glyph_index(uint32_t cp)
+{
+    int g = cp < sizeof(s_glyph_of) ? s_glyph_of[cp] : 0;
+    return g ? g - 1 : s_glyph_of['?'] - 1;
 }
 
 float text_width(FontKind f, float size, const char *s)
 {
-    intraFont *font = s_font[f];
-    if (!font || !s)
+    if (!s)
         return 0.0f;
-    intraFontSetStyle(font, size, 0xFFFFFFFF, 0, 0.0f, 0);
-    return intraFontMeasureText(font, s);
+    float scale;
+    const FontFace *ff = pick_face(f, size, &scale);
+    float w = 0.0f;
+    while (*s)
+        w += ff->glyphs[glyph_index(utf8_next(&s))][3] / 16.0f;
+    return w * scale;
+}
+
+static void draw_run(const FontFace *ff, float scale, float x, float y, uint32_t color, const char *s)
+{
+    int n = 0;
+    for (const char *p = s; *p; n++)
+        utf8_next(&p);
+    if (!n)
+        return;
+    GlyphVert *v = sceGuGetMemory(n * 2 * sizeof(GlyphVert));
+    float pen = x, top = y - (ff->asc + 1) * scale;
+    int k = 0;
+    while (*s) {
+        const uint16_t *g = ff->glyphs[glyph_index(utf8_next(&s))];
+        float gx = pen - 1.0f * scale;
+        v[k++] = (GlyphVert){ (float)g[0], (float)g[1], color, gx, top, 0 };
+        v[k++] = (GlyphVert){ (float)(g[0] + g[2]), (float)(g[1] + ff->cell_h), color,
+                              gx + g[2] * scale, top + ff->cell_h * scale, 0 };
+        pen += g[3] / 16.0f * scale;
+    }
+    sceGuDrawArray(GU_SPRITES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, k, 0, v);
+}
+
+float text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s)
+{
+    if (!s || !*s)
+        return x;
+    float scale;
+    const FontFace *ff = pick_face(f, size, &scale);
+    float w = text_width(f, size, s);
+    if (a == ALIGN_CENTER) x -= w / 2.0f;
+    if (a == ALIGN_RIGHT) x -= w;
+    if (scale == 1.0f) { x = floorf(x + 0.5f); y = floorf(y + 0.5f); }
+
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
+    sceGuClutLoad(256 / 8, s_clut);
+    sceGuTexMode(GU_PSM_T8, 0, 0, GU_FALSE);
+    sceGuTexImage(0, ff->w, ff->h, ff->w, ff->atlas);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+    sceGuTexFilter(scale == 1.0f ? GU_NEAREST : GU_LINEAR, scale == 1.0f ? GU_NEAREST : GU_LINEAR);
+    sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    sceGuTexFlush();
+
+    /* Weicher Schatten nur für helle Schrift (Lesbarkeit auf Wellen und Spielbild). */
+    uint32_t lum = (color & 0xFF) + ((color >> 8) & 0xFF) + ((color >> 16) & 0xFF);
+    if (lum > 300)
+        draw_run(ff, scale, x + 1, y + 1, ((color >> 24) / 3) << 24, s);
+    draw_run(ff, scale, x, y, color, s);
+    sceGuDisable(GU_TEXTURE_2D);
+    return x + w;
 }
 
 /* ---------------------------------------------------------------- Hintergrund mit XMB-Wellen */

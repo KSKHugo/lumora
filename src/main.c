@@ -12,6 +12,7 @@
 #include <pspkernel.h>
 #include <psppower.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "core/core.h"
@@ -91,6 +92,15 @@ static void run_game(const char *path)
 
 /* ---------------------------------------------------------------- main */
 
+static int contains(const char *buf, size_t n, const char *needle)
+{
+    size_t k = strlen(needle);
+    for (size_t i = 0; i + k <= n; i++)
+        if (memcmp(buf + i, needle, k) == 0)
+            return 1;
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
     setup_callbacks();
@@ -104,11 +114,42 @@ int main(int argc, char *argv[])
     core_init(&k_system);
 
     char path[FS_PATH_MAX];
+    char autostart[FS_PATH_MAX] = "";
     int direct = argc > 1 && argv[1] && strncmp(argv[1], "ms0:", 4) == 0;
+
+    /* Entwickler-Hilfe: ms0:/LUMORA/autostart.txt mit einem ROM-Pfad startet das Spiel direkt. */
+    if (!direct) {
+        size_t n = 0;
+        char *txt = fs_read_all(LUMORA_ROOT "/autostart.txt", &n);
+        if (txt) {
+            size_t len = 0;   /* Puffer ist nicht nullterminiert */
+            while (len < n && txt[len] != '\r' && txt[len] != '\n')
+                len++;
+            if (len > 0 && len < sizeof(autostart)) {
+                memcpy(autostart, txt, len);
+                autostart[len] = 0;
+                direct = 1;
+                /* Zweite Zeile "selftest": Pause-Menü, Speichern und Laden automatisch durchspielen. */
+                if (contains(txt + len, n - len, "selftest")) {
+                    static const InputStep script[] = {
+                        { 150, 154, PSP_CTRL_SELECT | PSP_CTRL_START },  /* Menü öffnen */
+                        { 190, 191, PSP_CTRL_DOWN },                      /* → Speichern */
+                        { 220, 221, PSP_CTRL_CROSS },                     /* speichern */
+                        { 520, 521, PSP_CTRL_DOWN },                      /* → Laden */
+                        { 550, 551, PSP_CTRL_CROSS },                     /* laden, zurück ins Spiel */
+                    };
+                    input_set_script(script, sizeof(script) / sizeof(script[0]));
+                    fs_log("[Lumora] Selbsttest aktiv\n");
+                }
+            }
+            free(txt);
+        }
+    }
+    const char *direct_path = autostart[0] ? autostart : (argc > 1 ? argv[1] : NULL);
 
     while (!g_quit_requested) {
         if (direct) {
-            snprintf(path, sizeof(path), "%s", argv[1]);
+            snprintf(path, sizeof(path), "%s", direct_path);
         } else if (!screen_browser(k_system.name, path, sizeof(path))) {
             break;
         }

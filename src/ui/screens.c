@@ -101,7 +101,16 @@ int screen_browser(const char *system_name, char *out_path, size_t out_size)
             text_draw(FONT_BOLD, SCR_W / 2.0f, 110, 0.8f, C_TEXT, ALIGN_CENTER, "Noch keine Spiele gefunden");
             text_draw(FONT_REGULAR, SCR_W / 2.0f, 134, 0.6f, C_MUTED, ALIGN_CENTER, "Kopiere deine Spiele in diesen Ordner:");
             text_draw(FONT_BOLD, SCR_W / 2.0f, 154, 0.62f, C_CYAN, ALIGN_CENTER, core_rom_dir());
-            text_draw(FONT_REGULAR, SCR_W / 2.0f, 178, 0.55f, C_DIM, ALIGN_CENTER, core_extensions());
+            char exts[128] = "Dateitypen:";
+            const char *e = core_extensions();
+            while (e && *e && strlen(exts) < sizeof(exts) - 8) {
+                strcat(exts, " .");
+                size_t n = strcspn(e, "|");
+                strncat(exts, e, n);
+                e += n;
+                if (*e == '|') e++;
+            }
+            text_draw(FONT_REGULAR, SCR_W / 2.0f, 178, 0.55f, C_DIM, ALIGN_CENTER, exts);
         } else {
             for (int i = 0; i < ROWS && top + i < count; i++) {
                 int idx = top + i;
@@ -142,6 +151,7 @@ PauseResult screen_pause(const char *game_title)
     int toast_t = 0;
 
     core_sram_save();
+    fs_log("[Lumora] Pause-Menü geöffnet\n");
     input_wait_release();
 
     for (;;) {
@@ -169,10 +179,12 @@ PauseResult screen_pause(const char *game_title)
                 return PAUSE_RESUME;
             case P_SAVE:
                 snprintf(toast, sizeof(toast), core_state_save(g_settings.slot) == 0 ? "Gespeichert in Slot %d" : "Speichern fehlgeschlagen (Slot %d)", g_settings.slot);
+                fs_log("[Lumora] %s\n", toast);
                 toast_t = 120;
                 break;
             case P_LOAD:
                 if (core_state_load(g_settings.slot) == 0) {
+                    fs_log("[Lumora] Spielstand aus Slot %d geladen\n", g_settings.slot);
                     input_wait_release();
                     core_osd("Spielstand geladen", 90);
                     return PAUSE_RESUME;

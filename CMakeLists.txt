@@ -24,7 +24,7 @@ add_library(lumora_shell STATIC
 target_include_directories(lumora_shell PUBLIC src)
 
 set(LUMORA_PSP_LIBS
-  intraFont pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu
+  pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu
   stdc++ m pspdebug pspnet pspnet_inet)
 
 # ---------------------------------------------------------------- Kerne

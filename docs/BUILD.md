@@ -49,3 +49,22 @@ Die Ordner unter `ms0:/LUMORA/` legt Lumora beim ersten Start selbst an. Benöti
 | HOME | Lumora beenden (Batteriespeicher wird vorher gesichert) |
 
 Spielstände und Batteriespeicher liegen in `ms0:/LUMORA/SAVES/<SYSTEM>/`, ein Protokoll in `ms0:/LUMORA/lumora.log`.
+
+## Testen in PPSSPP (macOS)
+
+```bash
+brew install --cask ppsspp-emulator
+```
+
+```bash
+tools/run-ppsspp.sh GB selftest
+```
+
+`tools/run-ppsspp.sh <GBA|GB> [autostart|selftest]` erzeugt die eigenen Test-ROMs (`tests/roms/`, Farbmuster + Ton, Taste A ändert die Farbe), legt sie auf den PPSSPP-Memory-Stick (`~/.config/ppsspp`) und startet die EBOOT.
+
+- `autostart`: startet die Test-ROM direkt.
+- `selftest`: drückt simuliert SELECT + START, speichert in Slot 0 und lädt wieder. Ergebnis in `~/.config/ppsspp/LUMORA/lumora.log`.
+
+Steuerung in PPSSPP (Standard): Pfeiltasten, **Y** = ✕, **X** = ◯, **A** = □, **S** = △, Leertaste = START, Enter = SELECT, Q/W = L/R.
+
+Hinweis: Lumora bringt eine eigene Schrift mit (Inter, eingebettet), weil PPSSPP die PSP-Systemschriften aus `flash0:` nicht bereitstellt.
