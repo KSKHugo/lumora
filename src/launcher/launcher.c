@@ -79,7 +79,7 @@ static struct { Screen screen; int sys, row, focus_recent, recent_sel; } st = { 
 #define HISTORY_FILE LUMORA_ROOT "/history.txt"
 #define MAX_RECENT 6
 
-typedef struct { char sys[8]; char path[256]; } Recent;
+typedef struct { char sys[8]; char path[256]; Image cover; int has_cover; char title[96]; } Recent;
 static Recent s_recent[MAX_RECENT];
 static int s_recent_count;
 
@@ -129,6 +129,8 @@ static void load_history(void)
             size_t pl = len - (size_t)(tab - p) - 1;
             memcpy(r->path, tab + 1, pl);
             r->path[pl] = 0;
+            r->has_cover = 0;
+            r->title[0] = 0;
         }
         p += len + 1;
     }
@@ -229,6 +231,72 @@ static void message(const char *title, const char *text)
     lm_input_wait_release();
 }
 
+/* ---------------------------------------------------------------- Cover & Spielinfos (von Lumora Sync) */
+
+typedef struct { char title[96], year[8], genre[48], developer[64], publisher[64], players[8]; } Meta;
+
+static void meta_path(const char *sys, const char *rom, const char *dir, const char *ext, char *out, size_t n)
+{
+    char stem[200];
+    lm_fs_stem(rom, stem, sizeof(stem));
+    snprintf(out, n, LUMORA_ROOT "/%s/%s/%s.%s", dir, sys, stem, ext);
+}
+
+static int load_meta(const char *sys, const char *rom, Meta *m)
+{
+    memset(m, 0, sizeof(*m));
+    char p[FS_PATH_MAX];
+    meta_path(sys, rom, "META", "txt", p, sizeof(p));
+    size_t n = 0;
+    char *buf = lm_fs_read_all(p, &n);
+    if (!buf)
+        return 0;
+    struct { const char *key; char *dst; size_t len; } f[] = {
+        { "title", m->title, sizeof(m->title) }, { "year", m->year, sizeof(m->year) },
+        { "genre", m->genre, sizeof(m->genre) }, { "developer", m->developer, sizeof(m->developer) },
+        { "publisher", m->publisher, sizeof(m->publisher) }, { "players", m->players, sizeof(m->players) },
+    };
+    char *line = buf, *end = buf + n;
+    while (line < end) {
+        char *nl = memchr(line, '\n', (size_t)(end - line));
+        size_t len = nl ? (size_t)(nl - line) : (size_t)(end - line);
+        char *eq = memchr(line, '=', len);
+        if (eq) {
+            size_t kl = (size_t)(eq - line), vl = len - kl - 1;
+            for (unsigned i = 0; i < sizeof(f) / sizeof(f[0]); i++)
+                if (strlen(f[i].key) == kl && strncmp(line, f[i].key, kl) == 0) {
+                    size_t c = vl < f[i].len - 1 ? vl : f[i].len - 1;
+                    memcpy(f[i].dst, eq + 1, c);
+                    f[i].dst[c] = 0;
+                }
+        }
+        line += len + 1;
+    }
+    free(buf);
+    return 1;
+}
+
+static int load_cover(const char *sys, const char *rom, Image *img)
+{
+    char p[FS_PATH_MAX];
+    meta_path(sys, rom, "COVERS", "png", p, sizeof(p));
+    size_t n = 0;
+    void *png = lm_fs_read_all(p, &n);
+    if (!png)
+        return 0;
+    int ok = lm_image_from_png(img, png, n, 256, 256) == 0;
+    free(png);
+    return ok;
+}
+
+/* Bild in ein Feld einpassen (Seitenverhältnis bleibt) */
+static void draw_fit(const Image *img, float x, float y, float w, float h)
+{
+    float s = fminf(w / img->w, h / img->h);
+    float dw = img->w * s, dh = img->h * s;
+    lm_image_draw(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, 0xFFFFFFFF);
+}
+
 /* ---------------------------------------------------------------- Kacheln */
 
 static void draw_tile(const System *s, float cx, float cy, float w, float h, int selected, float alpha)
@@ -307,11 +375,22 @@ static void draw_home(void)
         uint32_t c = rs ? rs->c1 : C_NAVY_TOP;
         lm_gfx_rect(x, y, w, h, on ? RGBA(0xFF, 0xFF, 0xFF, 0xF0) : RGBA(0, 0, 0, 0x60));
         lm_gfx_rect(x, y, 4, h, c);
+        Recent *r = &s_recent[i];
+        float tx = x + 10;
+        if (r->has_cover) {
+            lm_gfx_rect(x + 5, y + 3, 28, 28, RGBA(0, 0, 0, 0x40));
+            draw_fit(&r->cover, x + 5, y + 3, 28, 28);
+            tx = x + 38;
+        }
         char stem[200];
-        lm_fs_stem(s_recent[i].path, stem, sizeof(stem));
-        if (strlen(stem) > 17) { stem[16] = 0; strcat(stem, "…"); }
-        lm_text_draw(FONT_BOLD, x + 10, y + 15, 0.5f, on ? C_INK : C_TEXT, ALIGN_LEFT, stem);
-        lm_text_draw(FONT_REGULAR, x + 10, y + 28, 0.45f, on ? RGBA(0x0B, 0x0F, 0x26, 0xA0) : C_DIM, ALIGN_LEFT, rs ? rs->name : s_recent[i].sys);
+        if (r->title[0])
+            snprintf(stem, sizeof(stem), "%s", r->title);
+        else
+            lm_fs_stem(r->path, stem, sizeof(stem));
+        size_t maxc = r->has_cover ? 12 : 17;
+        if (strlen(stem) > maxc) { stem[maxc - 1] = 0; strcat(stem, "…"); }
+        lm_text_draw(FONT_BOLD, tx, y + 15, 0.5f, on ? C_INK : C_TEXT, ALIGN_LEFT, stem);
+        lm_text_draw(FONT_REGULAR, tx, y + 28, 0.45f, on ? RGBA(0x0B, 0x0F, 0x26, 0xA0) : C_DIM, ALIGN_LEFT, rs && !r->has_cover ? rs->name : r->sys);
     }
 
     static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
@@ -343,6 +422,10 @@ static void home_input(uint32_t k)
 #define ROWS 10
 #define ROW_H 19
 
+static Image s_cover;
+static int s_has_cover, s_has_meta, s_detail_row = -1, s_detail_wait;
+static Meta s_meta;
+
 static void open_system(void)
 {
     System *s = &s_sys[st.sys];
@@ -355,6 +438,7 @@ static void open_system(void)
     char dir[FS_PATH_MAX];
     rom_dir(s, dir, sizeof(dir));
     s_rom_count = lm_fs_list(dir, s->exts, s_roms, MAX_ROMS);
+    s_detail_row = -1;
     st.screen = SCR_LIST;
 }
 
@@ -397,26 +481,51 @@ static void draw_list(void)
             if (strlen(stem) > 34) { stem[33] = 0; strcat(stem, "…"); }
             lm_text_draw(on ? FONT_BOLD : FONT_REGULAR, 18, y + 13, 0.58f, on ? C_INK : C_TEXT, ALIGN_LEFT, stem);
         }
-        /* rechte Seite: Kachel + Angaben */
+        /* rechte Seite: Cover (oder Kachel) + Angaben */
         const FsEntry *e = &s_roms[st.row];
-        draw_tile(s, 378, 70, 150, 92, 0, 1.0f);
-        char size[24], line[96], stem[200];
-        lm_fs_stem(e->name, stem, sizeof(stem));
-        format_size(e->size, size, sizeof(size));
-        int states = count_states(s, e->name);
-        lm_text_draw(FONT_BOLD, 296, 136, 0.62f, C_TEXT, ALIGN_LEFT, strlen(stem) > 26 ? "" : stem);
-        if (strlen(stem) > 26) {
-            char a[27];
-            memcpy(a, stem, 26); a[26] = 0;
-            lm_text_draw(FONT_BOLD, 296, 136, 0.62f, C_TEXT, ALIGN_LEFT, a);
+        if (s_detail_row != st.row) {
+            if (++s_detail_wait > 6) {   /* erst laden, wenn die Auswahl kurz stillsteht */
+                lm_image_free(&s_cover);
+                s_has_cover = load_cover(s->id, e->name, &s_cover);
+                s_has_meta = load_meta(s->id, e->name, &s_meta);
+                s_detail_row = st.row;
+                s_detail_wait = 0;
+            }
         }
-        snprintf(line, sizeof(line), "Datei: %s", size);
-        lm_text_draw(FONT_REGULAR, 296, 156, 0.52f, C_MUTED, ALIGN_LEFT, line);
-        snprintf(line, sizeof(line), "Spielstände: %d", states);
-        lm_text_draw(FONT_REGULAR, 296, 172, 0.52f, C_MUTED, ALIGN_LEFT, line);
-        snprintf(line, sizeof(line), "Emulator: %s", s->core_name);
-        lm_text_draw(FONT_REGULAR, 296, 188, 0.52f, C_MUTED, ALIGN_LEFT, line);
-        lm_text_draw(FONT_REGULAR, 296, 212, 0.48f, C_DIM, ALIGN_LEFT, "Cover & Beschreibung folgen");
+        int fresh = s_detail_row == st.row;
+        if (fresh && s_has_cover) {
+            lm_gfx_rect(296, 28, 168, 116, RGBA(0, 0, 0, 0x40));
+            draw_fit(&s_cover, 300, 30, 160, 112);
+        } else {
+            draw_tile(s, 380, 86, 150, 92, 0, 1.0f);
+        }
+        char size[24], line[128], title[96];
+        lm_fs_stem(e->name, title, sizeof(title));
+        if (fresh && s_has_meta && s_meta.title[0])
+            snprintf(title, sizeof(title), "%s", s_meta.title);
+        if (strlen(title) > 24) { title[23] = 0; strcat(title, "…"); }
+        float y = 162;
+        lm_text_draw(FONT_BOLD, 296, y, 0.66f, C_TEXT, ALIGN_LEFT, title);
+        y += 18;
+        if (fresh && s_has_meta && (s_meta.year[0] || s_meta.genre[0])) {
+            snprintf(line, sizeof(line), "%s%s%s", s_meta.year, s_meta.year[0] && s_meta.genre[0] ? " · " : "", s_meta.genre);
+            lm_text_draw(FONT_REGULAR, 296, y, 0.52f, C_MUTED, ALIGN_LEFT, line);
+            y += 15;
+        }
+        if (fresh && s_has_meta && s_meta.developer[0]) {
+            snprintf(line, sizeof(line), "%s", s_meta.developer);
+            if (strlen(line) > 30) { line[29] = 0; strcat(line, "…"); }
+            lm_text_draw(FONT_REGULAR, 296, y, 0.52f, C_MUTED, ALIGN_LEFT, line);
+            y += 15;
+        }
+        format_size(e->size, size, sizeof(size));
+        if (fresh && s_has_meta && s_meta.players[0])
+            snprintf(line, sizeof(line), "%s Spieler · %s · %d Spielstände", s_meta.players, size, count_states(s, e->name));
+        else
+            snprintf(line, sizeof(line), "%s · %d Spielstände", size, count_states(s, e->name));
+        lm_text_draw(FONT_REGULAR, 296, y, 0.48f, C_DIM, ALIGN_LEFT, line);
+        if (fresh && !s_has_meta)
+            lm_text_draw(FONT_REGULAR, 296, y + 16, 0.45f, C_DIM, ALIGN_LEFT, "Infos & Cover: Lumora Sync am Computer");
     }
     static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
     static const char *const l[] = { "Spielen", "Zurück" };
@@ -686,6 +795,15 @@ int main(int argc, char *argv[])
     s_psp_count = pc_scan(s_psp, MAX_PSP);
     count_all();
     load_history();
+    for (int i = 0; i < s_recent_count && i < 4; i++) {
+        Recent *r = &s_recent[i];
+        if (sys_by_id(r->sys) && sys_by_id(r->sys)->core_id) {
+            Meta m;
+            r->has_cover = load_cover(r->sys, r->path, &r->cover);
+            if (load_meta(r->sys, r->path, &m) && m.title[0])
+                snprintf(r->title, sizeof(r->title), "%s", m.title);
+        }
+    }
     load_state();
     s_anim = (float)st.sys;
     if (st.screen == SCR_LIST)

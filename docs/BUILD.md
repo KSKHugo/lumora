@@ -54,6 +54,24 @@ ms0:/PSP/GAME/…/EBOOT.PBP    ← PSN-, PS1- und Homebrew-Spiele
 
 Die Ordner unter `ms0:/LUMORA/` legt Lumora beim ersten Start selbst an. Benötigt wird eine Custom Firmware (z. B. ARK-5).
 
+## Cover und Spielinfos mit Lumora Sync
+
+Lumora Sync läuft auf dem Mac oder PC und bereitet Cover und Spielinfos für die PSP vor. Memory Stick anschließen (USB-Modus) und:
+
+```bash
+python3 tools/lumora-sync/lumora_sync.py /Volumes/<Name des Memory Sticks>
+```
+
+Was passiert:
+
+1. Jedes Spiel in `LUMORA/ROMS/<SYSTEM>/` wird per Prüfsumme (CRC32) in der No-Intro-Liste der [libretro-Datenbank](https://github.com/libretro/libretro-database) gesucht – der Dateiname ist egal. Klappt das nicht, hilft ein exakter No-Intro-Dateiname.
+2. Titel, Jahr, Genre (auf Deutsch), Entwickler, Publisher und Spielerzahl landen in `LUMORA/META/<SYSTEM>/<Spiel>.txt`.
+3. Das Box-Cover kommt aus [libretro-thumbnails](https://github.com/libretro-thumbnails) und wird auf 160 px verkleinert: `LUMORA/COVERS/<SYSTEM>/<Spiel>.png`.
+
+Optionen: `--systems GBA,SNES` (nur diese Systeme), `--force` (alles neu laden), `--no-covers` (nur Infos). Bereits vorhandene Daten werden übersprungen. Die Datenbanken werden eine Woche lang in `~/.cache/lumora-sync` zwischengespeichert. Benötigt nur Python 3; zum Verkleinern `sips` (macOS) oder ImageMagick.
+
+PSP- und PS1-Spiele brauchen keinen Sync: Symbol, Hintergrund und Titel liest Lumora direkt aus den Spieldateien.
+
 ## Bedienung
 
 **Startbildschirm**
