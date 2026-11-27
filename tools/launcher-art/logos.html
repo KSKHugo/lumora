@@ -13,6 +13,7 @@ const LOGOS = [
   ["SMS",  "systems/mastersystem.svg",    "mono"],
   ["NGP",  "systems/ngpc.svg",            "mono"],
   ["WS",   "systems/wonderswan.svg",      "mono"],
+  ["NEOGEO", "systems/neogeo-alt.svg",    "mono"],
 ];
 const load = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = "../../assets/third-party/" + src; });
 function b64(u8){ let s=""; for (let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s); }

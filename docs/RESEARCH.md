@@ -42,7 +42,7 @@ Es gibt zwei Quellen:
 | **SNES** | **Snes9x 2005** (LR), Snes9x 2005 Plus (LR), Snes9xTYL, Snes9x Euphoria | **alle nicht-kommerziell** | 333 MHz + Frameskip; SuperFX/SA-1-Spiele schwach [U] | **Snes9x 2005** – es gibt keine gut laufende GPL-Alternative |
 | **Mega Drive / Genesis, Mega-CD, 32X** | **PicoDrive** (irixxxx-Fork, PSP-Releases bis v2.05/2025) | nicht-kommerziell (MAME-artig) | MD flüssig, Mega-CD ok, 32X nur eingeschränkt | **PicoDrive** – einzige ernsthafte Option |
 | **Master System / Game Gear** | PicoDrive, **Gearsystem** (LR), SMS Plus | NC / GPL-3 / GPL-2 | flüssig [U] | **Gearsystem** (GPL) oder PicoDrive |
-| **Neo Geo MVS/AES, CPS1/CPS2** | **NJEMU** (MVSPSP, CPS1PSP, CPS2PSP, NCDZPSP), FBA4PSP, MAME 2003 Plus (LR) | NJEMU: GPL-3-Label, aber MAME-Herkunft [U]; FBA/MAME NC | NJEMU: fast alles flüssig bei 333 MHz [U] | **NJEMU** – braucht vorab erzeugte „romcnv“-Cachedateien (kann Lumora Sync erledigen). ⚠ MVSPSP enthält laut GameBrew **UniBIOS** (proprietär) – vor Auslieferung klären |
+| **Neo Geo MVS/AES, CPS1/CPS2** | **NJEMU** (MVSPSP, CPS1PSP, CPS2PSP, NCDZPSP), FBA4PSP, MAME 2003 Plus (LR) | NJEMU: siehe Abschnitt 2.3; FBA/MAME NC | NJEMU: fast alles flüssig bei 333 MHz [U] | **NJEMU** als eigenes Programm – manche Spiele brauchen vorab erzeugte „romcnv“-Cachedateien. Kein BIOS im Quellcode: `neogeo.zip` (bzw. UniBIOS) legt der Nutzer selbst ab |
 | **Neo Geo CD** | NJEMU NCDZPSP | wie oben | [U] | NCDZPSP, Neo-Geo-CD-BIOS nötig |
 | **Neo Geo Pocket (Color)** | **RACE** (LR), Beetle NGP (LR) | GPL-2 | flüssig [U], **kein BIOS nötig** | **RACE** |
 | **PC Engine / TurboGrafx-16 (+CD)** | **Beetle PCE Fast** (LR), PSPHUGO | GPL-2 | wahrscheinlich ok bei 333 MHz [U] | **Beetle PCE Fast**; für CD `syscard3.pce` |
@@ -51,6 +51,13 @@ Es gibt zwei Quellen:
 | **Atari 2600** | **TIA** (LR), PSP2600 (Stella-Basis, 2009) | GPL-2+ | [U] | TIA |
 | **PlayStation 1** | **POPS** – der offizielle Emulator der PSP selbst | – | nativ | kein eigener Emulator nötig, Start über CFW |
 
+### 2.3 Lizenzlage NJEMU (geprüft 27.11.2026)
+
+- Das Repository [phoe-nix/NJEMU](https://github.com/phoe-nix/NJEMU) enthält eine `Licence.txt` mit GPL-3.0. Sie wurde vom heutigen Betreuer hinzugefügt; die Original-Readmes des Autors „NJ“ (2006–2008) nennen keine Lizenz.
+- Enthalten sind fremde Teile: C68K und CZ80 (Stéphane Dallongeville, ohne Lizenzkopf; stammen aus GPL-Projekten) sowie Ton- und Treibercode aus altem MAME (Tatsuyuki Satoh, Jarek Burczynski u. a.) – damals unter der nicht-kommerziellen MAME-Lizenz. MAME hat diesen Code 2016 als BSD-3/GPL neu lizenziert; die Kopien in NJEMU sind älter.
+- **Kein BIOS im Quellcode.** NJEMU lädt `neogeo.zip` (Original-BIOS oder UniBIOS) aus dem ROM-Ordner des Nutzers. Die frühere Angabe hier, MVSPSP enthalte UniBIOS, war falsch – sie betrifft höchstens fremde Fertig-Builds.
+- **Folgerung für Lumora:** NJEMU nur als eigenständiges Programm mitliefern (keine Verbindung mit der MIT-Hülle), Quellcode samt Änderungen veröffentlichen, nicht kommerziell, kein BIOS und keine Spiele mitliefern.
+
 ### 2.2 Wo du entscheiden musst (mehrere sinnvolle Optionen)
 
 | System | Option 1 | Option 2 | Abwägung |
@@ -58,7 +65,7 @@ Es gibt zwei Quellen:
 | GBA | gpSP: GPL, freies BIOS, libretro-gepflegt | FrogGBA: aktiv, verspricht 60 fps, aber Lizenz unklar | Lizenz und BIOS sprechen für gpSP |
 | NES | FCEUmm: höchste Kompatibilität | QuickNES: schneller, weniger Mapper | beide einbinden, FCEUmm als Standard |
 | SMS/GG | Gearsystem: GPL | PicoDrive: schon für MD dabei, sehr schnell | PicoDrive spart einen Kern, Gearsystem ist lizenzrechtlich sauberer |
-| Neo Geo / CPS | NJEMU: beste Leistung | FBA4PSP/MAME 2003+: mehr Spiele, langsamer | NJEMU, aber UniBIOS-Frage klären |
+| Neo Geo / CPS | NJEMU: beste Leistung | Geolith (BSD-3, libretro): lizenzrechtlich sauber, Geschwindigkeit auf PSP ungeprüft | NJEMU als eigenes Programm (entschieden 27.11.2026), Geolith testen |
 
 ---
 
@@ -157,7 +164,7 @@ Weil SNES (Snes9x) und Mega Drive (PicoDrive) nur nicht-kommerziell lizenziert s
 - gpSP (freies BIOS): https://github.com/libretro/gpsp
 - FrogGBA / FrogGBC: https://github.com/tzubertowski/FrogGBA · https://github.com/tzubertowski/FrogGBC
 - PicoDrive: https://github.com/irixxxx/picodrive
-- NJEMU: https://github.com/phoe-nix/NJEMU · UniBIOS-Hinweis: https://gamebrew.org/wiki/NJEMU_PSP
+- NJEMU: https://github.com/phoe-nix/NJEMU (Lizenzdatei, Readmes, Quellcode geprüft) · Geolith: https://github.com/libretro/geolith-libretro
 - Snes9x Euphoria (Quellcode-Kopie): https://github.com/BASLQC/snes9x-euphoria
 - 8bitpsp (SMS Plus, Handy, psplib): https://github.com/8bitpsp
 - RetroArch-Commits: https://github.com/libretro/RetroArch/commits

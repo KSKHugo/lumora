@@ -1,0 +1,870 @@
+diff --git a/Makefile b/Makefile
+index e8b643c..a1c7cf2 100644
+--- a/Makefile
++++ b/Makefile
+@@ -240,7 +240,7 @@ include src/makefiles/$(TARGET).mak
+ CFLAGS = \
+ 	-O2 \
+ 	-fomit-frame-pointer \
+-	-fstrict-aliasing \
++	-fno-strict-aliasing \
+ 	-falign-functions=32 \
+ 	-falign-loops \
+ 	-falign-labels \
+@@ -252,8 +252,13 @@ CFLAGS = \
+ 	-Wwrite-strings \
+ 	-Wmissing-prototypes \
+ 	-Wsign-compare \
+-	-Werror \
+-	-DZLIB_CONST
++	-DZLIB_CONST \
++	-std=gnu99 \
++	-Wno-error \
++	-Wno-implicit-function-declaration \
++	-Dstricmp=strcasecmp \
++	-Dstrnicmp=strncasecmp \
++	-include src/lumora_compat.h
+ 
+ 
+ #------------------------------------------------------------------------------
+diff --git a/src/common/cache.c b/src/common/cache.c
+index 59b425e..61af602 100644
+--- a/src/common/cache.c
++++ b/src/common/cache.c
+@@ -927,7 +927,7 @@ UINT8 *cache_alloc_state_buffer(INT32 size)
+ 		cache_alloc_type = 0;
+ #endif
+ 
+-		sprintf(path, "%sstate/cache.tmp", launchDir);
++		sprintf(path, "%sstate/cache.tmp", saveDir);
+ 
+ 		if ((fd = sceIoOpen(path, PSP_O_WRONLY|PSP_O_CREAT, 0777)) >= 0)
+ 		{
+@@ -952,7 +952,7 @@ void cache_free_state_buffer(INT32 size)
+ 		SceUID fd;
+ 		char path[MAX_PATH];
+ 
+-		sprintf(path, "%sstate/cache.tmp", launchDir);
++		sprintf(path, "%sstate/cache.tmp", saveDir);
+ 
+ 		if ((fd = sceIoOpen(path, PSP_O_RDONLY, 0777)) >= 0)
+ 		{
+diff --git a/src/common/state.c b/src/common/state.c
+index 198218d..2a53571 100644
+--- a/src/common/state.c
++++ b/src/common/state.c
+@@ -165,7 +165,7 @@ static void clear_thumbnail(void)
+ int state_save(int slot)
+ {
+ 	SceUID fd = -1;
+-	pspTime nowtime;
++	ScePspDateTime nowtime;
+ 	char path[MAX_PATH];
+ 	char error_mes[128];
+ 	char buf[128];
+@@ -179,7 +179,7 @@ int state_save(int slot)
+ 	UINT32 size;
+ #endif
+ 
+-	sprintf(path, "%sstate/%s.sv%d", launchDir, game_name, slot);
++	sprintf(path, "%sstate/%s.sv%d", saveDir, game_name, slot);
+ 	sceIoRemove(path);
+ 
+ 	sprintf(buf, TEXT(STATE_SAVING), game_name, slot);
+@@ -368,7 +368,7 @@ int state_load(int slot)
+ 	unsigned long insize, outsize;
+ #endif
+ 
+-	sprintf(path, "%sstate/%s.sv%d", launchDir, game_name, slot);
++	sprintf(path, "%sstate/%s.sv%d", saveDir, game_name, slot);
+ 
+ #if (EMU_SYSTEM == MVS)
+ 	state_reload_bios = 0;
+@@ -635,11 +635,11 @@ int state_load_thumbnail(int slot)
+ 
+ 	clear_thumbnail();
+ 
+-	sprintf(path, "%sstate/%s.sv%d", launchDir, game_name, slot);
++	sprintf(path, "%sstate/%s.sv%d", saveDir, game_name, slot);
+ 
+ 	if ((fp = fopen(path, "rb")) != NULL)
+ 	{
+-		pspTime t;
++		ScePspDateTime t;
+ 
+ 		memset(stver_str, 0, 16);
+ 
+@@ -652,7 +652,7 @@ int state_load_thumbnail(int slot)
+ 		state_version = stver_str[7] - '0';
+ 
+ 		sprintf(date_str, "%04d/%02d/%02d", t.year, t.month, t.day);
+-		sprintf(time_str, "%02d:%02d:%02d", t.hour, t.minutes, t.seconds);
++		sprintf(time_str, "%02d:%02d:%02d", t.hour, t.minute, t.second);
+ 
+ 		return 1;
+ 	}
+diff --git a/src/lumora_compat.h b/src/lumora_compat.h
+new file mode 100644
+index 0000000..4d7dd05
+--- /dev/null
++++ b/src/lumora_compat.h
+@@ -0,0 +1,11 @@
++/* Lumora: Anpassungen fÃ¼r aktuelle pspdev-Toolchain (GCC 15, neues newlib). */
++#ifndef LUMORA_COMPAT_H
++#define LUMORA_COMPAT_H
++#ifndef __ASSEMBLER__
++#include <strings.h>
++#include <unistd.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <string.h>
++#endif
++#endif
+diff --git a/src/mvs/driver.c b/src/mvs/driver.c
+index e3d0dc4..a19d472 100644
+--- a/src/mvs/driver.c
++++ b/src/mvs/driver.c
+@@ -272,13 +272,13 @@ void neogeo_driver_reset(void)
+ 	else
+ #endif
+ 	{
+-		pspTime today;
++		ScePspDateTime today;
+ 		int y, m, d;
+ 
+ 		sceRtcGetCurrentClockLocalTime(&today);
+ 
+-		pd4990a.seconds = ((today.seconds / 10) << 4) + (today.seconds % 10);
+-		pd4990a.minutes = ((today.minutes / 10) << 4) + (today.minutes % 10);
++		pd4990a.seconds = ((today.second / 10) << 4) + (today.second % 10);
++		pd4990a.minutes = ((today.minute / 10) << 4) + (today.minute % 10);
+ 		pd4990a.hours   = ((today.hour    / 10) << 4) + (today.hour    % 10);
+ 		pd4990a.days    = ((today.day     / 10) << 4) + (today.day     % 10);
+ 		pd4990a.month   = today.month;
+diff --git a/src/mvs/mvs.c b/src/mvs/mvs.c
+index 8f0ebf0..352decf 100644
+--- a/src/mvs/mvs.c
++++ b/src/mvs/mvs.c
+@@ -59,14 +59,14 @@ static int neogeo_init(void)
+ 	if (!adhoc_enable)
+ #endif
+ 	{
+-		sprintf(path, "%smemcard/%s.bin", launchDir, game_name);
++		sprintf(path, "%smemcard/%s.bin", saveDir, game_name);
+ 		if ((fd = sceIoOpen(path, PSP_O_RDONLY, 0777)) >= 0)
+ 		{
+ 			sceIoRead(fd, neogeo_memcard, 0x800);
+ 			sceIoClose(fd);
+ 		}
+ 
+-		sprintf(path, "%snvram/%s.nv", launchDir, game_name);
++		sprintf(path, "%snvram/%s.nv", saveDir, game_name);
+ 		if ((fd = sceIoOpen(path, PSP_O_RDONLY, 0777)) >= 0)
+ 		{
+ 			sceIoRead(fd, neogeo_sram16, 0x2000);
+@@ -165,14 +165,14 @@ static void neogeo_exit(void)
+ 	if (!adhoc_enable)
+ #endif
+ 	{
+-		sprintf(path, "%smemcard/%s.bin", launchDir, game_name);
++		sprintf(path, "%smemcard/%s.bin", saveDir, game_name);
+ 		if ((fd = sceIoOpen(path, PSP_O_WRONLY|PSP_O_CREAT, 0777)) >= 0)
+ 		{
+ 			sceIoWrite(fd, neogeo_memcard, 0x800);
+ 			sceIoClose(fd);
+ 		}
+ 
+-		sprintf(path, "%snvram/%s.nv", launchDir, game_name);
++		sprintf(path, "%snvram/%s.nv", saveDir, game_name);
+ 		if ((fd = sceIoOpen(path, PSP_O_WRONLY|PSP_O_CREAT, 0777)) >= 0)
+ 		{
+ 			swab(neogeo_sram16, neogeo_sram16, 0x2000);
+diff --git a/src/psp/config.c b/src/psp/config.c
+index 684c1da..1701eba 100644
+--- a/src/psp/config.c
++++ b/src/psp/config.c
+@@ -518,7 +518,7 @@ void load_gamecfg(const char *name)
+ 	char path[MAX_PATH];
+ 	cfg_type *gamecfg;
+ 
+-	sprintf(path, "%sconfig/%s.ini", launchDir, name);
++	sprintf(path, "%sconfig/%s.ini", saveDir, name);
+ 
+ 	memset(input_map, 0, sizeof(input_map));
+ 
+@@ -573,7 +573,7 @@ void save_gamecfg(const char *name)
+ 	char path[MAX_PATH];
+ 	cfg_type *gamecfg;
+ 
+-	sprintf(path, "%sconfig/%s.ini", launchDir, name);
++	sprintf(path, "%sconfig/%s.ini", saveDir, name);
+ 
+ #define INCLUDE_SETUP_CONFIG_STRUCT
+ 
+diff --git a/src/psp/filer.c b/src/psp/filer.c
+index b9027f4..cbdc677 100644
+--- a/src/psp/filer.c
++++ b/src/psp/filer.c
+@@ -447,6 +447,21 @@ static void checkStartupDir(void)
+ {
+ 	int fd;
+ 
++	/* Lumora: eigener Speicherordner (ms0:/LUMORA/SAVES/NEOGEO/ â€¦) */
++	if (strcmp(saveDir, launchDir) != 0)
++	{
++		static const char *sub[] = { "", "config", "state", "memcard", "nvram", "cache" };
++		char path[MAX_PATH];
++		unsigned int k;
++		sceIoMkdir("ms0:/LUMORA", 0777);
++		sceIoMkdir("ms0:/LUMORA/SAVES", 0777);
++		for (k = 0; k < sizeof(sub) / sizeof(sub[0]); k++)
++		{
++			sprintf(path, "%s%s", saveDir, sub[k]);
++			sceIoMkdir(path, 0777);
++		}
++	}
++
+ #if USE_CACHE
+ 	checkDir("cache");
+ #endif
+@@ -823,7 +838,7 @@ void delete_files(const char *dirname, const char *pattern)
+ 
+ 	memset(&dir, 0, sizeof(dir));
+ 
+-	sprintf(path, "%s%s", launchDir, dirname);
++	sprintf(path, "%s%s", saveDir, dirname);
+ 
+ 	fd = sceIoDopen(path);
+ 	len1 = strlen(pattern);
+@@ -863,7 +878,7 @@ void find_state_file(UINT8 *slot)
+ 
+ 	memset(&dir, 0, sizeof(dir));
+ 
+-	sprintf(path, "%sstate", launchDir);
++	sprintf(path, "%sstate", saveDir);
+ 	sprintf(pattern, "%s.sv", game_name);
+ 
+ 	len = strlen(pattern);
+@@ -990,6 +1005,40 @@ void file_browser(void)
+ 	check_neocd_bios();
+ #endif
+ 
++#if (EMU_SYSTEM != NCDZ)
++	/* Lumora: Spiel direkt starten und danach zum Lumora-Startbildschirm zurÃ¼ckkehren */
++	if (lumora_rom[0])
++	{
++		char *slash = strrchr(lumora_rom, '/');
++		if (slash)
++		{
++			int len = slash - lumora_rom;
++			memcpy(game_dir, lumora_rom, len);
++			game_dir[len] = '\0';
++			strcpy(game_name, slash + 1);
++#if USE_CACHE
++			sprintf(cache_dir, "%s/cache", game_dir);
++#endif
++			p = strrchr(game_name, '.');
++			if (p) *p = '\0';
++			for (i = 0; game_name[i]; i++)
++				game_name[i] = tolower(game_name[i]);
++			free_zipname();
++			for (i = 0; i < MAX_ENTRY; i++)
++			{
++				free(files[i]);
++				files[i] = NULL;
++			}
++			ui_popup_reset();
++			Loop = LOOP_EXEC;
++			emu_main();
++			set_cpu_clock(PSPCLOCK_222);
++			Loop = LOOP_EXIT;
++			goto error;
++		}
++	}
++#endif
++
+ //	pad_wait_press(3000);
+ 	pad_wait_press(PAD_WAIT_INFINITY);
+ 
+diff --git a/src/psp/psp.c b/src/psp/psp.c
+index 65d4aaa..1fb6f27 100644
+--- a/src/psp/psp.c
++++ b/src/psp/psp.c
+@@ -1,265 +1,298 @@
+-/******************************************************************************
+-
+-	psp.c
+-
+-	PSP¥á¥¤¥ó
+-
+-******************************************************************************/
+-
+-#include <pspsdk.h>
+-#include <pspctrl.h>
+-#include <pspimpose_driver.h>
+-
+-#include "SystemButtons.h"
+-#include "psp.h"
+-
+-
+-#ifdef KERNEL_MODE
+-PSP_MODULE_INFO(PBPNAME_STR, PSP_MODULE_KERNEL, VERSION_MAJOR, VERSION_MINOR);
+-PSP_MAIN_THREAD_ATTR(0);
+-#else
+-PSP_MODULE_INFO(PBPNAME_STR, PSP_MODULE_USER, VERSION_MAJOR, VERSION_MINOR);
+-PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
+-#endif
+-
+-
+-/******************************************************************************
+-	¥°¥í©`¥Ð¥ë‰äÊý
+-******************************************************************************/
+-
+-volatile int Loop;
+-volatile int Sleep;
+-char launchDir[MAX_PATH];
+-char screenshotDir[MAX_PATH];  // ¥¹¥¯¥ê©`¥ó¥·¥ç¥È±£´æPATH
+-int psp_cpuclock = PSPCLOCK_333;
+-int devkit_version;
+-int systembuttons_available;
+-int njemu_debug;
+-
+-
+-/******************************************************************************
+-	¥°¥í©`¥Ð¥ëévÊý
+-******************************************************************************/
+-
+-/*------------------------------------------------------
+-	CPU¥¯¥í¥Ã¥¯ÔO¶¨
+-------------------------------------------------------*/
+-
+-void set_cpu_clock(int value)
+-{
+-	switch (value)
+-	{
+-	case PSPCLOCK_266: scePowerSetClockFrequency(266, 266, 133); break;
+-	case PSPCLOCK_300: scePowerSetClockFrequency(300, 300, 150); break;
+-	case PSPCLOCK_333: scePowerSetClockFrequency(333, 333, 166); break;
+-	default: scePowerSetClockFrequency(222, 222, 111); break;
+-	}
+-}
+-
+-
+-/******************************************************************************
+-	¥í©`¥«¥ëévÊý
+-******************************************************************************/
+-
+-/*--------------------------------------------------------
+-	Power Callback
+---------------------------------------------------------*/
+-
+-static SceKernelCallbackFunction PowerCallback(int unknown, int pwrflags, void *arg)
+-{
+-	int cbid;
+-
+-	if (pwrflags & PSP_POWER_CB_POWER_SWITCH)
+-	{
+-#if defined(PSP_SLIM) && ((EMU_SYSTEM == CPS2) || (EMU_SYSTEM == MVS))
+-		extern INT32 psp2k_mem_left;
+-
+-		if (psp2k_mem_left < 0x400000)
+-		{
+-			char path[MAX_PATH];
+-			SceUID fd;
+-
+-			sprintf(path, "%sresume.bin", launchDir);
+-
+-			if ((fd = sceIoOpen(path, PSP_O_WRONLY|PSP_O_CREAT, 0777)) >= 0)
+-			{
+-				sceIoWrite(fd, (void *)(PSP2K_MEM_TOP + 0x1c00000), 0x400000);
+-				sceIoClose(fd);
+-			}
+-		}
+-#endif
+-		Sleep = 1;
+-	}
+-	else if (pwrflags & PSP_POWER_CB_RESUME_COMPLETE)
+-	{
+-#if defined(PSP_SLIM) && ((EMU_SYSTEM == CPS2) || (EMU_SYSTEM == MVS))
+-		extern INT32 psp2k_mem_left;
+-
+-		if (psp2k_mem_left < 0x400000)
+-		{
+-			char path[MAX_PATH];
+-			SceUID fd;
+-
+-			sprintf(path, "%sresume.bin", launchDir);
+-
+-			if ((fd = sceIoOpen(path, PSP_O_RDONLY, 0777)) >= 0)
+-			{
+-				sceIoRead(fd, (void *)(PSP2K_MEM_TOP + 0x1c00000), 0x400000);
+-				sceIoClose(fd);
+-			}
+-			sceIoRemove(path);
+-		}
+-#endif
+-		Sleep = 0;
+-	}
+-
+-	cbid = sceKernelCreateCallback("Power Callback", (void *)PowerCallback, NULL);
+-
+-	scePowerRegisterCallback(0, cbid);
+-
+-	return 0;
+-}
+-
+-/*--------------------------------------------------------
+-	¥³©`¥ë¥Ð¥Ã¥¯¥¹¥ì¥Ã¥É×÷³É
+---------------------------------------------------------*/
+-
+-static int CallbackThread(SceSize args, void *argp)
+-{
+-	int cbid;
+-
+-	cbid = sceKernelCreateCallback("Power Callback", (void *)PowerCallback, NULL);
+-	scePowerRegisterCallback(0, cbid);
+-
+-	sceKernelSleepThreadCB();
+-
+-	return 0;
+-}
+-
+-
+-/*--------------------------------------------------------
+-	¥³©`¥ë¥Ð¥Ã¥¯¥¹¥ì¥Ã¥ÉÔO¶¨
+---------------------------------------------------------*/
+-
+-static int SetupCallbacks(void)
+-{
+-	SceUID thread_id = 0;
+-
+-	thread_id = sceKernelCreateThread("Update Thread", CallbackThread, 0x12, 0xFA0, 0, NULL);
+-	if (thread_id >= 0)
+-	{
+-		sceKernelStartThread(thread_id, 0, 0);
+-	}
+-
+-	Loop  = LOOP_EXIT;
+-	Sleep = 0;
+-
+-	return thread_id;
+-}
+-
+-
+-/*--------------------------------------------------------
+-	main()
+---------------------------------------------------------*/
+-
+-#ifdef KERNEL_MODE
+-static int user_main(SceSize args, void *argp)
+-#else
+-int main(int argc, char *argv[])
+-#endif
+-{
+-	SceUID modID;
+-	char prx_path[MAX_PATH];
+-
+-	getcwd(launchDir, MAX_PATH - 1);
+-	strcat(launchDir, "/");
+-
+-	memset(screenshotDir, 0x00, sizeof(screenshotDir));
+-
+-#if	(EMU_SYSTEM == CPS1)
+-	strcat(screenshotDir, "ms0:/PICTURE/CPS1");
+-#endif
+-#if	(EMU_SYSTEM == CPS2)
+-	strcat(screenshotDir, "ms0:/PICTURE/CPS2");
+-#endif
+-#if	(EMU_SYSTEM == MVS)
+-	strcat(screenshotDir, "ms0:/PICTURE/MVS");
+-#endif
+-#if	(EMU_SYSTEM == NCDZ)
+-	strcat(screenshotDir, "ms0:/PICTURE/NCDZ");
+-#endif
+-
+-	sceIoMkdir(screenshotDir,0777); // ¥¹¥¯¥·¥çÓÃ¥Õ¥©¥ë¥À×÷³É
+-
+-	devkit_version = sceKernelDevkitVersion();
+-	njemu_debug = 0;
+-
+-	SetupCallbacks();
+-
+-	set_cpu_clock(PSPCLOCK_222);
+-
+-	ui_text_init();
+-	pad_init();
+-
+-#if PSP_VIDEO_32BPP
+-	video_set_mode(32);
+-#else
+-	video_init();
+-#endif
+-
+-	sprintf(prx_path, "%sSystemButtons.prx", launchDir);
+-
+-	if ((modID = pspSdkLoadStartModule(prx_path, PSP_MEMORY_PARTITION_KERNEL)) >= 0)
+-	{
+-		initSystemButtons(devkit_version);
+-		systembuttons_available = 1;
+-	}
+-	else
+-		systembuttons_available = 0;
+-
+-	file_browser();
+-	video_exit();
+-
+-#ifdef KERNEL_MODE
+-	sceKernelExitThread(0);
+-#else
+-	sceKernelExitGame();
+-#endif
+-
+-	return 0;
+-}
+-
+-
+-/*--------------------------------------------------------
+-	Kernel¥â©`¥É main()
+---------------------------------------------------------*/
+-
+-#ifdef KERNEL_MODE
+-int main(int argc, char *argv[])
+-{
+-	SceUID main_thread;
+-
+-	pspSdkInstallNoPlainModuleCheckPatch();
+-	pspSdkInstallKernelLoadModulePatch();
+-
+-#ifdef ADHOC
+-	pspSdkLoadAdhocModules();
+-#endif
+-
+-	main_thread = sceKernelCreateThread(
+-						"User Mode Thread",
+-						user_main,
+-						0x11,
+-						256 * 1024,
+-						PSP_THREAD_ATTR_USER,
+-						NULL
+-					);
+-
+-	sceKernelStartThread(main_thread, 0, 0);
+-	sceKernelWaitThreadEnd(main_thread, NULL);
+-
+-	sceKernelExitGame();
+-
+-	return 0;
+-}
+-#endif
++/******************************************************************************
++
++	psp.c
++
++	PSP¥á¥¤¥ó
++
++******************************************************************************/
++
++#include <pspsdk.h>
++#include <pspctrl.h>
++#include <pspimpose_driver.h>
++
++#include "SystemButtons.h"
++#include "psp.h"
++
++
++#ifdef KERNEL_MODE
++PSP_MODULE_INFO(PBPNAME_STR, PSP_MODULE_KERNEL, VERSION_MAJOR, VERSION_MINOR);
++PSP_MAIN_THREAD_ATTR(0);
++#else
++PSP_MODULE_INFO(PBPNAME_STR, PSP_MODULE_USER, VERSION_MAJOR, VERSION_MINOR);
++PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
++#endif
++
++
++/******************************************************************************
++	¥°¥í©`¥Ð¥ë‰äÊý
++******************************************************************************/
++
++volatile int Loop;
++volatile int Sleep;
++char launchDir[MAX_PATH];
++char saveDir[MAX_PATH];
++char lumora_rom[MAX_PATH];
++char lumora_return[MAX_PATH];
++char screenshotDir[MAX_PATH];  // ¥¹¥¯¥ê©`¥ó¥·¥ç¥È±£´æPATH
++int psp_cpuclock = PSPCLOCK_333;
++int devkit_version;
++int systembuttons_available;
++int njemu_debug;
++
++
++/******************************************************************************
++	¥°¥í©`¥Ð¥ëévÊý
++******************************************************************************/
++
++/*------------------------------------------------------
++	CPU¥¯¥í¥Ã¥¯ÔO¶¨
++------------------------------------------------------*/
++
++void set_cpu_clock(int value)
++{
++	switch (value)
++	{
++	case PSPCLOCK_266: scePowerSetClockFrequency(266, 266, 133); break;
++	case PSPCLOCK_300: scePowerSetClockFrequency(300, 300, 150); break;
++	case PSPCLOCK_333: scePowerSetClockFrequency(333, 333, 166); break;
++	default: scePowerSetClockFrequency(222, 222, 111); break;
++	}
++}
++
++
++/******************************************************************************
++	¥í©`¥«¥ëévÊý
++******************************************************************************/
++
++/*--------------------------------------------------------
++	Power Callback
++--------------------------------------------------------*/
++
++static SceKernelCallbackFunction PowerCallback(int unknown, int pwrflags, void *arg)
++{
++	int cbid;
++
++	if (pwrflags & PSP_POWER_CB_POWER_SWITCH)
++	{
++#if defined(PSP_SLIM) && ((EMU_SYSTEM == CPS2) || (EMU_SYSTEM == MVS))
++		extern INT32 psp2k_mem_left;
++
++		if (psp2k_mem_left < 0x400000)
++		{
++			char path[MAX_PATH];
++			SceUID fd;
++
++			sprintf(path, "%sresume.bin", launchDir);
++
++			if ((fd = sceIoOpen(path, PSP_O_WRONLY|PSP_O_CREAT, 0777)) >= 0)
++			{
++				sceIoWrite(fd, (void *)(PSP2K_MEM_TOP + 0x1c00000), 0x400000);
++				sceIoClose(fd);
++			}
++		}
++#endif
++		Sleep = 1;
++	}
++	else if (pwrflags & PSP_POWER_CB_RESUME_COMPLETE)
++	{
++#if defined(PSP_SLIM) && ((EMU_SYSTEM == CPS2) || (EMU_SYSTEM == MVS))
++		extern INT32 psp2k_mem_left;
++
++		if (psp2k_mem_left < 0x400000)
++		{
++			char path[MAX_PATH];
++			SceUID fd;
++
++			sprintf(path, "%sresume.bin", launchDir);
++
++			if ((fd = sceIoOpen(path, PSP_O_RDONLY, 0777)) >= 0)
++			{
++				sceIoRead(fd, (void *)(PSP2K_MEM_TOP + 0x1c00000), 0x400000);
++				sceIoClose(fd);
++			}
++			sceIoRemove(path);
++		}
++#endif
++		Sleep = 0;
++	}
++
++	cbid = sceKernelCreateCallback("Power Callback", (void *)PowerCallback, NULL);
++
++	scePowerRegisterCallback(0, cbid);
++
++	return 0;
++}
++
++/*--------------------------------------------------------
++	¥³©`¥ë¥Ð¥Ã¥¯¥¹¥ì¥Ã¥É×÷³É
++--------------------------------------------------------*/
++
++static int CallbackThread(SceSize args, void *argp)
++{
++	int cbid;
++
++	cbid = sceKernelCreateCallback("Power Callback", (void *)PowerCallback, NULL);
++	scePowerRegisterCallback(0, cbid);
++
++	sceKernelSleepThreadCB();
++
++	return 0;
++}
++
++
++/*--------------------------------------------------------
++	¥³©`¥ë¥Ð¥Ã¥¯¥¹¥ì¥Ã¥ÉÔO¶¨
++--------------------------------------------------------*/
++
++static int SetupCallbacks(void)
++{
++	SceUID thread_id = 0;
++
++	thread_id = sceKernelCreateThread("Update Thread", CallbackThread, 0x12, 0xFA0, 0, NULL);
++	if (thread_id >= 0)
++	{
++		sceKernelStartThread(thread_id, 0, 0);
++	}
++
++	Loop  = LOOP_EXIT;
++	Sleep = 0;
++
++	return thread_id;
++}
++
++
++/*--------------------------------------------------------
++	main()
++--------------------------------------------------------*/
++
++#ifdef KERNEL_MODE
++static int user_main(SceSize args, void *argp)
++#else
++int main(int argc, char *argv[])
++#endif
++{
++	SceUID modID;
++	char prx_path[MAX_PATH];
++
++	getcwd(launchDir, MAX_PATH - 1);
++	strcat(launchDir, "/");
++	strcpy(saveDir, launchDir);
++
++#ifndef KERNEL_MODE
++	/* Lumora: argv[1] = Spiel (ZIP), argv[2] = Ruecksprung-EBOOT */
++	if (argc > 2 && strncmp(argv[1], "ms0:", 4) == 0 && strlen(argv[1]) < MAX_PATH && strlen(argv[2]) < MAX_PATH)
++	{
++		strcpy(lumora_rom, argv[1]);
++		strcpy(lumora_return, argv[2]);
++#if (EMU_SYSTEM == MVS)
++		strcpy(saveDir, "ms0:/LUMORA/SAVES/NEOGEO/");
++#elif (EMU_SYSTEM == CPS1)
++		strcpy(saveDir, "ms0:/LUMORA/SAVES/CPS1/");
++#elif (EMU_SYSTEM == CPS2)
++		strcpy(saveDir, "ms0:/LUMORA/SAVES/CPS2/");
++#endif
++	}
++#endif
++
++	memset(screenshotDir, 0x00, sizeof(screenshotDir));
++
++#if	(EMU_SYSTEM == CPS1)
++	strcat(screenshotDir, "ms0:/PICTURE/CPS1");
++#endif
++#if	(EMU_SYSTEM == CPS2)
++	strcat(screenshotDir, "ms0:/PICTURE/CPS2");
++#endif
++#if	(EMU_SYSTEM == MVS)
++	strcat(screenshotDir, "ms0:/PICTURE/MVS");
++#endif
++#if	(EMU_SYSTEM == NCDZ)
++	strcat(screenshotDir, "ms0:/PICTURE/NCDZ");
++#endif
++
++	sceIoMkdir(screenshotDir,0777); // ¥¹¥¯¥·¥çÓÃ¥Õ¥©¥ë¥À×÷³É
++
++	devkit_version = sceKernelDevkitVersion();
++	njemu_debug = 0;
++
++	SetupCallbacks();
++
++	set_cpu_clock(PSPCLOCK_222);
++
++	ui_text_init();
++	pad_init();
++
++#if PSP_VIDEO_32BPP
++	video_set_mode(32);
++#else
++	video_init();
++#endif
++
++	sprintf(prx_path, "%sSystemButtons.prx", launchDir);
++
++	if ((modID = pspSdkLoadStartModule(prx_path, PSP_MEMORY_PARTITION_KERNEL)) >= 0)
++	{
++		initSystemButtons(devkit_version);
++		systembuttons_available = 1;
++	}
++	else
++		systembuttons_available = 0;
++
++	file_browser();
++	video_exit();
++
++#ifndef KERNEL_MODE
++	/* Lumora: zurueck zum Startbildschirm */
++	if (lumora_return[0])
++	{
++		struct SceKernelLoadExecParam param;
++		memset(&param, 0, sizeof(param));
++		param.size = sizeof(param);
++		param.args = strlen(lumora_return) + 1;
++		param.argp = lumora_return;
++		sceKernelLoadExec(lumora_return, &param);
++	}
++#endif
++
++#ifdef KERNEL_MODE
++	sceKernelExitThread(0);
++#else
++	sceKernelExitGame();
++#endif
++
++	return 0;
++}
++
++
++/*--------------------------------------------------------
++	Kernel¥â©`¥É main()
++--------------------------------------------------------*/
++
++#ifdef KERNEL_MODE
++int main(int argc, char *argv[])
++{
++	SceUID main_thread;
++
++	pspSdkInstallNoPlainModuleCheckPatch();
++	pspSdkInstallKernelLoadModulePatch();
++
++#ifdef ADHOC
++	pspSdkLoadAdhocModules();
++#endif
++
++	main_thread = sceKernelCreateThread(
++						"User Mode Thread",
++						user_main,
++						0x11,
++						256 * 1024,
++						PSP_THREAD_ATTR_USER,
++						NULL
++					);
++
++	sceKernelStartThread(main_thread, 0, 0);
++	sceKernelWaitThreadEnd(main_thread, NULL);
++
++	sceKernelExitGame();
++
++	return 0;
++}
++#endif
+diff --git a/src/psp/psp.h b/src/psp/psp.h
+index 7f827ab..2034e1d 100644
+--- a/src/psp/psp.h
++++ b/src/psp/psp.h
+@@ -84,6 +84,9 @@ enum
+ extern volatile int Loop;
+ extern volatile int Sleep;
+ extern char launchDir[MAX_PATH];
++extern char saveDir[MAX_PATH];      /* Lumora: SpielstÃ¤nde, Speicherkarten, Spiel-Einstellungen */
++extern char lumora_rom[MAX_PATH];   /* Lumora: direkt zu startendes Spiel (argv[1]) */
++extern char lumora_return[MAX_PATH];/* Lumora: RÃ¼cksprung-EBOOT (argv[2]) */
+ extern int psp_cpuclock;
+ extern int devkit_version;
+ extern int systembuttons_available;

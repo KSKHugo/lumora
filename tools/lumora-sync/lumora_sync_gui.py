@@ -38,7 +38,8 @@ DIST = ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA"
 
 SYSTEM_NAMES = {"GBA": "Game Boy Advance", "GB": "Game Boy / Color", "NES": "NES / Famicom",
                 "SNES": "Super Nintendo", "MD": "Mega Drive", "SMS": "Master System", "GG": "Game Gear",
-                "NGP": "Neo Geo Pocket", "PCE": "PC Engine", "WS": "WonderSwan", "LYNX": "Atari Lynx"}
+                "NGP": "Neo Geo Pocket", "PCE": "PC Engine", "WS": "WonderSwan", "LYNX": "Atari Lynx",
+                "NEOGEO": "Neo Geo"}
 EXT_SYSTEM = {"gba": "GBA", "agb": "GBA", "gb": "GB", "gbc": "GB", "dmg": "GB", "nes": "NES", "fds": "NES",
               "unf": "NES", "unif": "NES", "smc": "SNES", "sfc": "SNES", "swc": "SNES", "fig": "SNES",
               "md": "MD", "gen": "MD", "smd": "MD", "68k": "MD", "sms": "SMS", "gg": "GG", "ngp": "NGP",
@@ -94,7 +95,11 @@ def summary(root: pathlib.Path) -> dict:
     lum = root / "LUMORA"
     systems = []
     for sid, name in SYSTEM_NAMES.items():
-        roms = count_files(lum / "ROMS" / sid, core.ROM_EXT)
+        if sid == "NEOGEO":
+            folder = lum / "ROMS" / "NEOGEO"
+            roms = sum(1 for p in folder.glob("*.zip") if p.stem.lower() != "neogeo") if folder.is_dir() else 0
+        else:
+            roms = count_files(lum / "ROMS" / sid, core.ROM_EXT)
         metas = list((lum / "META" / sid).glob("*.txt")) if (lum / "META" / sid).is_dir() else []
         texts = sum(1 for m in metas if "\ndescription=" in m.read_text(encoding="utf-8", errors="ignore"))
         systems.append({"id": sid, "name": name, "roms": roms, "meta": len(metas),
@@ -139,6 +144,9 @@ def import_file(root: pathlib.Path, name: str, data: bytes) -> list[dict]:
     """Legt eine Datei passend ab. ZIP-Archive werden entpackt."""
     name = safe_name(name)
     if name.lower().endswith(".zip"):
+        neo = neogeo_kind(name, data)
+        if neo:   # Neo-Geo-Romsets und das BIOS bleiben als ZIP erhalten (so erwartet es NJEMU)
+            return [store(root, "LUMORA/ROMS/NEOGEO", name, data, neo)]
         results = []
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -157,12 +165,38 @@ def import_file(root: pathlib.Path, name: str, data: bytes) -> list[dict]:
     if not target:
         return [{"file": name, "status": "Unbekannt", "detail": "System nicht erkannt"}]
     folder, kind = target
+    return [store(root, folder, name, data, kind)]
+
+
+NEO_NAMES: set[str] | None = None
+
+
+def neogeo_kind(name: str, data: bytes) -> str | None:
+    """'Neo-Geo-BIOS', 'Neo Geo' (Romset) oder None."""
+    global NEO_NAMES
+    stem = pathlib.Path(name).stem.lower()
+    if stem == "neogeo":
+        return "Neo-Geo-BIOS"
+    if NEO_NAMES is None:
+        NEO_NAMES = set(core.neogeo_names())
+    if stem in NEO_NAMES:
+        return "Neo Geo"
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            members = [m.lower() for m in z.namelist()]
+    except zipfile.BadZipFile:
+        return None
+    has = lambda tag: any(tag in m for m in members)
+    return "Neo Geo" if (has(".p1") or has("-p1")) and (has(".c1") or has("-c1")) else None
+
+
+def store(root: pathlib.Path, folder: str, name: str, data: bytes, kind: str) -> dict:
     dest_dir = root / folder
     dest_dir.mkdir(parents=True, exist_ok=True)
     crc = zlib.crc32(data) & 0xFFFFFFFF
     for existing in dest_dir.iterdir():
         if existing.is_file() and existing.stat().st_size == len(data) and zlib.crc32(existing.read_bytes()) & 0xFFFFFFFF == crc:
-            return [{"file": name, "status": "Duplikat", "system": kind, "detail": f"schon vorhanden als {existing.name}"}]
+            return {"file": name, "status": "Duplikat", "system": kind, "detail": f"schon vorhanden als {existing.name}"}
     dest = dest_dir / name
     n = 2
     while dest.exists():
@@ -171,7 +205,7 @@ def import_file(root: pathlib.Path, name: str, data: bytes) -> list[dict]:
     tmp = dest.with_suffix(dest.suffix + ".part")
     tmp.write_bytes(data)
     tmp.rename(dest)
-    return [{"file": name, "status": "Neu", "system": kind, "detail": str(dest.relative_to(root))}]
+    return {"file": name, "status": "Neu", "system": kind, "detail": str(dest.relative_to(root))}
 
 
 # ---------------------------------------------------------------- Hintergrundaufgaben

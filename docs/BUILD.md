@@ -35,8 +35,11 @@ LUMORA/CORES/<SYSTEM>/EBOOT.PBP ← Emulator-Kerne (werden vom Startbildschirm g
 | `PCE` | PC Engine / TurboGrafx-16 | `ROMS/PCE` | Beetle PCE Fast (GPL-2.0) |
 | `WS` | WonderSwan / Color | `ROMS/WS` | Beetle WonderSwan (GPL-2.0) |
 | `LYNX` | Atari Lynx | `ROMS/LYNX` | Handy (zlib) |
+| `NEOGEO` | Neo Geo (MVS/AES) | `ROMS/NEOGEO` (MAME-Romsets als ZIP + `neogeo.zip`) | NJEMU MVSPSP – eigenständiges Programm, nicht-kommerziell, nur PSP-2000 und neuer |
 
-Hinweis: EBOOTs mit Snes9x 2005 oder PicoDrive dürfen wegen der Kern-Lizenz nur nicht-kommerziell weitergegeben werden.
+Hinweis: EBOOTs mit Snes9x 2005 oder PicoDrive dürfen wegen der Kern-Lizenz nur nicht-kommerziell weitergegeben werden. NJEMU ist nicht mit der Lumora-Hülle verbunden, sondern ein eigenes Programm (Lizenzlage: `docs/RESEARCH.md`, Abschnitt 2.3); unsere Anpassungen liegen als `tools/njemu/lumora.patch` vor und werden beim Bauen angewendet. Neo-Geo-BIOS und Spiele bringt der Nutzer selbst mit.
+
+**Bekanntes Problem (offen):** In PPSSPP erscheint die Schrift von NJEMU unleserlich – auch beim direkten Start ohne Lumora und mit 16-Bit-Oberfläche. Ob das an PPSSPP oder am Bauen mit GCC 15 liegt, ist noch ungeklärt; Test auf echter PSP steht aus.
 
 Die Kerne liegen als Git-Submodule unter `third_party/cores/` und werden beim ersten Build automatisch mit ihrem eigenen Makefile (`platform=psp1`) übersetzt.
 

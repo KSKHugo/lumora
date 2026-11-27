@@ -56,6 +56,7 @@ static System s_sys[] = {
     { "PCE",  "PC Engine",            "PCE",  "Beetle PCE Fast",      "pce|cue|ccd|chd", RGB(0x8a,0x22,0x28), RGB(0x2b,0x07,0x09), 0, 0, {0}, 0 },
     { "WS",   "WonderSwan",           "WS",   "Beetle WonderSwan",    "ws|wsc",          RGB(0x36,0x6a,0x9a), RGB(0x0e,0x22,0x36), 0, 0, {0}, 0 },
     { "LYNX", "Atari Lynx",           "LYNX", "Handy",                "lnx|o",           RGB(0x6a,0x46,0x16), RGB(0x1c,0x11,0x05), 0, 0, {0}, 0 },
+    { "NEOGEO", "Neo Geo",            "NEOGEO", "NJEMU (MVSPSP)",     "zip",             RGB(0x9a,0x76,0x14), RGB(0x2a,0x1d,0x02), 0, 0, {0}, 0 },
 };
 #define NSYS ((int)(sizeof(s_sys) / sizeof(s_sys[0])))
 
@@ -168,6 +169,20 @@ static System *sys_by_id(const char *id)
     return NULL;
 }
 
+/* ROM-Liste eines Systems; bei Neo Geo ohne die BIOS-Datei neogeo.zip */
+static int list_roms(const System *s, const char *dir, FsEntry *out, int max)
+{
+    int n = lm_fs_list(dir, s->exts, out, max);
+    if (strcmp(s->id, "NEOGEO") == 0)
+        for (int i = 0; i < n; i++)
+            if (strcasecmp(out[i].name, "neogeo.zip") == 0) {
+                memmove(&out[i], &out[i + 1], (size_t)(n - i - 1) * sizeof(FsEntry));
+                n--;
+                break;
+            }
+    return n;
+}
+
 static void rom_dir(const System *s, char *out, size_t n)
 {
     snprintf(out, n, LUMORA_ROOT "/ROMS/%s", s->id);
@@ -188,7 +203,7 @@ static void count_all(void)
         char dir[FS_PATH_MAX];
         rom_dir(s, dir, sizeof(dir));
         lm_fs_mkdirs(dir);
-        s->count = lm_fs_list(dir, s->exts, tmp, MAX_ROMS);
+        s->count = list_roms(s, dir, tmp, MAX_ROMS);
     }
 }
 
@@ -442,7 +457,7 @@ static void open_system(void)
     }
     char dir[FS_PATH_MAX];
     rom_dir(s, dir, sizeof(dir));
-    s_rom_count = lm_fs_list(dir, s->exts, s_roms, MAX_ROMS);
+    s_rom_count = list_roms(s, dir, s_roms, MAX_ROMS);
     s_detail_row = -1;
     st.screen = SCR_LIST;
 }
@@ -453,7 +468,10 @@ static int count_states(const System *s, const char *rom_name)
     lm_fs_stem(rom_name, stem, sizeof(stem));
     int n = 0;
     for (int i = 0; i < 10; i++) {
-        snprintf(p, sizeof(p), LUMORA_ROOT "/SAVES/%s/%s.st%d", s->core_id, stem, i);
+        if (strcmp(s->core_id, "NEOGEO") == 0)   /* NJEMU: state/<spiel>.sv<n> */
+            snprintf(p, sizeof(p), LUMORA_ROOT "/SAVES/NEOGEO/state/%s.sv%d", stem, i);
+        else
+            snprintf(p, sizeof(p), LUMORA_ROOT "/SAVES/%s/%s.st%d", s->core_id, stem, i);
         n += lm_fs_exists(p);
     }
     return n;
@@ -964,9 +982,13 @@ int main(int argc, char *argv[])
         size_t n = 0;
         char *txt = lm_fs_read_all(LUMORA_ROOT "/launcher-selftest", &n);
         int detail = txt && n >= 6 && memcmp(txt, "detail", 6) == 0;
+        int cross = txt && n >= 5 && memcmp(txt, "cross", 5) == 0;   /* in aktueller Liste ✕ drücken */
+        static const InputStep cross_script[] = { { 60, 61, PSP_CTRL_CROSS } };
         free(txt);
         sceIoRemove(LUMORA_ROOT "/launcher-selftest");
-        if (detail) {
+        if (cross) {
+            lm_input_set_script(cross_script, 1);
+        } else if (detail) {
             lm_input_set_script(detail_script, sizeof(detail_script) / sizeof(detail_script[0]));
         } else {
             lm_input_set_script(script, sizeof(script) / sizeof(script[0]));
