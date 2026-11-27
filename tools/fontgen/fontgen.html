@@ -4,7 +4,8 @@
 <script>
 /* Rendert Inter in Glyphen-Atlanten (8-Bit-Alpha) für die PSP. Ausgabe: JSON in #out. */
 const CHARS = (() => { let s = ""; for (let c = 32; c < 127; c++) s += String.fromCharCode(c);
-  return s + "ÄÖÜäöüßéèêàáâçñ·„“”‘’–—…°©×€" ; })();
+  for (let c = 0xA0; c <= 0xFF; c++) s += String.fromCharCode(c);   /* Latin-1: alle westeuropäischen Zeichen */
+  return s + "‘’‚“”„–—…•€™‹›"; })();
 const FACES = [ ["regular", 500, [11, 13, 16]], ["bold", 700, [11, 13, 17]] ];
 const W = 256;
 function b64(u8){ let s=""; for (let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s); }

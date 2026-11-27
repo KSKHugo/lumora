@@ -6,7 +6,8 @@ Ablauf je ROM in <Memory Stick>/LUMORA/ROMS/<SYSTEM>/:
      libretro-Datenbank nachschlagen → offizieller Name.
   2. Metadaten aus der libretro-Datenbank: Entwickler, Publisher, Genre, Jahr, Spielerzahl.
   3. Box-Cover aus libretro-thumbnails (GitHub) laden und für die PSP verkleinern.
-  4. Schreiben nach <Memory Stick>/LUMORA/COVERS/<SYSTEM>/<ROM-Name>.png
+  4. Beschreibung: ScreenScraper (wenn Zugangsdaten gesetzt), sonst Wikipedia (de, sonst en).
+  5. Schreiben nach <Memory Stick>/LUMORA/COVERS/<SYSTEM>/<ROM-Name>.png
                 und <Memory Stick>/LUMORA/META/<SYSTEM>/<ROM-Name>.txt
 
 Nur Python-Standardbibliothek. Verkleinern über `sips` (macOS) oder ImageMagick.
@@ -32,7 +33,7 @@ import urllib.parse
 import urllib.request
 import zlib
 
-UA = "cover-sync/0.1 (+https://github.com/libretro/libretro-database)"
+UA = os.environ.get("LUMORA_SYNC_UA", "retro-metadata-sync/0.2 (personal game library tool)")
 DB_RAW = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat"
 THUMB_RAW = "https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/Named_Boxarts/{name}.png"
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "lumora-sync"
@@ -72,6 +73,102 @@ GENRE_DE = {
 
 def genre_de(g: str) -> str:
     return " / ".join(GENRE_DE.get(p.strip().lower(), p.strip()) for p in g.split("/")) if g else ""
+
+
+# ---------------------------------------------------------------- Beschreibungen (Wikipedia, CC BY-SA)
+
+WIKI_API = "https://{lang}.wikipedia.org/w/api.php"
+# Plattform-Kategorien zur Bestätigung, dass der Artikel das richtige Spiel beschreibt
+WIKI_PLATFORM = {
+    "de": {"GBA": "Game-Boy-Advance-Spiel", "GB": "Game-Boy-Spiel|Game-Boy-Color-Spiel", "NES": "NES-Spiel",
+           "SNES": "SNES-Spiel", "MD": "Mega-Drive-Spiel", "SMS": "Master-System-Spiel", "GG": "Game-Gear-Spiel",
+           "NGP": "Neo-Geo-Pocket", "PCE": "PC-Engine-Spiel", "WS": "WonderSwan-Spiel", "LYNX": "Lynx-Spiel"},
+    "en": {"GBA": "Game Boy Advance games", "GB": "Game Boy games|Game Boy Color games",
+           "NES": "Nintendo Entertainment System games", "SNES": "Super Nintendo Entertainment System games",
+           "MD": "Sega Genesis games|Mega Drive games", "SMS": "Master System games", "GG": "Game Gear games",
+           "NGP": "Neo Geo Pocket", "PCE": "TurboGrafx-16 games|PC Engine games", "WS": "WonderSwan",
+           "LYNX": "Atari Lynx games"},
+}
+GAME_CAT = {"de": re.compile(r"^(Computerspiel \d{4}|.*-Spiel)$"), "en": re.compile(r"^(\d{4} video games|.* games)$")}
+SERIES_CAT = re.compile(r"(Computerspielreihe|video game franchises|video game series)", re.I)
+NON_LATIN = re.compile(r"[\u0370-\u1FFF\u3000-\uFFFF]")
+
+
+def norm(t: str) -> str:
+    t = t.lower().replace("’", "'").replace("&", "and")
+    t = re.sub(r"\s*\((computerspiel|videospiel|video game|\d{4} video game)\)$", "", t)
+    return re.sub(r"[^a-z0-9äöüß]+", "", t)
+
+
+def wiki_query(lang: str, title: str) -> list[dict]:
+    params = {"action": "query", "format": "json", "generator": "search", "gsrsearch": f'intitle:"{title}"',
+              "gsrlimit": "6", "prop": "extracts|categories|info", "inprop": "url", "exintro": "1",
+              "explaintext": "1", "exlimit": "max", "cllimit": "max", "redirects": "1"}
+    data = fetch(WIKI_API.format(lang=lang) + "?" + urllib.parse.urlencode(params))
+    time.sleep(0.5)   # Wikimedia schonen
+    if not data:
+        return []
+    import json
+    pages = json.loads(data).get("query", {}).get("pages", {})
+    return sorted(pages.values(), key=lambda p: p.get("index", 0))
+
+
+def clean_text(text: str, limit: int = 900) -> str:
+    text = re.sub(r"\s*\([^()]*[\u0370-\u1FFF\u3000-\uFFFF][^()]*\)", "", text)   # z. B. (jap. メトロイド …)
+    text = re.sub(r"\s+", " ", text.replace("\n", " ")).strip()
+    if len(text) > limit:
+        cut = text[:limit]
+        end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        text = cut[:end + 1] if end > limit // 3 else cut.rstrip() + " …"
+    return text
+
+
+def wiki_description(title: str, sys_id: str) -> tuple[str, str, str] | None:
+    """Gibt (Text, Sprache, URL) zurück – nur bei eindeutigem Treffer."""
+    want = norm(title)
+    for lang in ("de", "en"):
+        best, best_score = None, 0
+        for p in wiki_query(lang, title):
+            cats = [c["title"].split(":", 1)[1] for c in p.get("categories", [])]
+            if any(SERIES_CAT.search(c) for c in cats) or not any(GAME_CAT[lang].match(c) for c in cats):
+                continue
+            if norm(p["title"]) != want:
+                continue
+            score = 1 + (2 if any(re.search(WIKI_PLATFORM[lang][sys_id], c) for c in cats) else 0)
+            if score > best_score and p.get("extract"):
+                best, best_score = p, score
+        if best:
+            return clean_text(best["extract"]), lang, best.get("fullurl", "")
+    return None
+
+
+# ---------------------------------------------------------------- Beschreibungen (ScreenScraper, optional mit Konto)
+
+def screenscraper_description(crc: str, rom: pathlib.Path, sys_id: str) -> tuple[str, str, str] | None:
+    """Nur mit Zugangsdaten in der Umgebung: SS_DEVID, SS_DEVPASSWORD (App-Zugang) und
+    SS_USER, SS_PASSWORD (Benutzerkonto). Liefert bevorzugt den deutschen Text."""
+    env = {k: os.environ.get(k) for k in ("SS_DEVID", "SS_DEVPASSWORD", "SS_USER", "SS_PASSWORD")}
+    if not all(env.values()):
+        return None
+    ids = {"GBA": 12, "GB": 9, "NES": 3, "SNES": 4, "MD": 1, "SMS": 2, "GG": 21, "NGP": 25,
+           "PCE": 31, "WS": 45, "LYNX": 28}
+    params = {"devid": env["SS_DEVID"], "devpassword": env["SS_DEVPASSWORD"], "softname": "lumora-sync",
+              "ssid": env["SS_USER"], "sspassword": env["SS_PASSWORD"], "output": "json",
+              "crc": crc, "systemeid": str(ids.get(sys_id, 0)), "romtype": "rom",
+              "romnom": rom.name, "romtaille": str(rom.stat().st_size)}
+    data = fetch("https://api.screenscraper.fr/api2/jeuInfos.php?" + urllib.parse.urlencode(params))
+    if not data:
+        return None
+    import json
+    try:
+        jeu = json.loads(data)["response"]["jeu"]
+    except (ValueError, KeyError):
+        return None
+    texts = {s.get("langue"): s.get("text", "") for s in jeu.get("synopsis", [])}
+    for lang in ("de", "en"):
+        if texts.get(lang):
+            return clean_text(texts[lang]), lang, "https://www.screenscraper.fr"
+    return None
 
 
 def log(msg: str) -> None:
@@ -185,6 +282,23 @@ def resize(src: pathlib.Path, dst: pathlib.Path) -> bool:
     return False
 
 
+# Zeichen, die die eingebettete Lumora-Schrift enthält (siehe tools/fontgen/fontgen.html)
+FONT_CHARS = set(chr(c) for c in range(32, 127)) | set(chr(c) for c in range(0xA0, 0x100)) | set("‘’‚“”„–—…•€™‹›")
+
+
+def to_font(text: str) -> str:
+    """Ersetzt Zeichen, die die PSP-Schrift nicht kennt (z. B. ō → o)."""
+    import unicodedata
+    out = []
+    for ch in text:
+        if ch in FONT_CHARS:
+            out.append(ch)
+            continue
+        base = "".join(c for c in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(c))
+        out.append(base if base and all(c in FONT_CHARS for c in base) else "")
+    return re.sub(r"\s{2,}", " ", "".join(out)).strip()
+
+
 def write_meta(path: pathlib.Path, fields: dict[str, str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(f"{k}={v.replace(chr(10), ' ')}\n" for k, v in fields.items() if v), encoding="utf-8")
@@ -192,14 +306,14 @@ def write_meta(path: pathlib.Path, fields: dict[str, str]) -> None:
 
 # ---------------------------------------------------------------- Hauptablauf
 
-def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool) -> int:
+def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, texts: bool = True) -> int:
     lumora = root / "LUMORA"
     roms_root = lumora / "ROMS"
     if not roms_root.is_dir():
         log(f"Kein Ordner {roms_root} – ist das der Memory Stick (bzw. ~/.config/ppsspp)?")
         return 2
     dbs: dict[str, SystemDB] = {}
-    stats = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "übersprungen": 0}
+    stats = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "texte": 0, "übersprungen": 0}
 
     for sys_id, mapping in SYSTEMS.items():
         if only and sys_id not in only:
@@ -241,6 +355,19 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool) -
                 "system": lr_system,
                 "source": f"libretro-database ({how})" if name else "Dateiname",
             }
+            if texts:
+                desc = screenscraper_description(crc, rom, sys_id)
+                source = "ScreenScraper"
+                if not desc:
+                    desc = wiki_description(fields["title"], sys_id)
+                    source = "Wikipedia"
+                if desc:
+                    text, lang, url = desc
+                    fields["description"] = to_font(text)
+                    fields["description_source"] = f"{source} ({lang})"
+                    fields["description_url"] = url
+                    fields["description_license"] = "CC BY-SA 4.0" if source == "Wikipedia" else ""
+                    stats["texte"] += 1
             write_meta(meta_path, fields)
             stats["meta"] += 1
 
@@ -261,10 +388,11 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool) -
                     stats["cover"] += 1
             mark = ("✓" if how == "Prüfsumme" else "≈") if name else "?"
             log(f"  {mark} {stem}  →  {fields['title']}"
-                f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}")
+                f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}"
+                f"{'  · Text (' + fields['description_source'] + ')' if fields.get('description') else ''}")
 
     log(f"\nFertig: {stats['roms']} Spiele, {stats['erkannt']} erkannt, {stats['meta']} Infos, "
-        f"{stats['cover']} Cover, {stats['übersprungen']} unverändert.")
+        f"{stats['cover']} Cover, {stats['texte']} Beschreibungen, {stats['übersprungen']} unverändert.")
     return 0
 
 
@@ -274,9 +402,10 @@ def main() -> int:
     ap.add_argument("--systems", help="nur diese Systeme, z. B. GBA,SNES")
     ap.add_argument("--force", action="store_true", help="vorhandene Daten neu laden")
     ap.add_argument("--no-covers", action="store_true", help="nur Spielinformationen, keine Cover")
+    ap.add_argument("--no-texts", action="store_true", help="keine Beschreibungstexte laden")
     a = ap.parse_args()
     only = {s.strip().upper() for s in a.systems.split(",")} if a.systems else None
-    return sync(a.memory_stick.expanduser(), only, a.force, not a.no_covers)
+    return sync(a.memory_stick.expanduser(), only, a.force, not a.no_covers, not a.no_texts)
 
 
 if __name__ == "__main__":

@@ -67,8 +67,11 @@ Was passiert:
 1. Jedes Spiel in `LUMORA/ROMS/<SYSTEM>/` wird per Prüfsumme (CRC32) in der No-Intro-Liste der [libretro-Datenbank](https://github.com/libretro/libretro-database) gesucht – der Dateiname ist egal. Klappt das nicht, hilft ein exakter No-Intro-Dateiname.
 2. Titel, Jahr, Genre (auf Deutsch), Entwickler, Publisher und Spielerzahl landen in `LUMORA/META/<SYSTEM>/<Spiel>.txt`.
 3. Das Box-Cover kommt aus [libretro-thumbnails](https://github.com/libretro-thumbnails) und wird auf 160 px verkleinert: `LUMORA/COVERS/<SYSTEM>/<Spiel>.png`.
+4. Die **Beschreibung** kommt aus der Wikipedia – zuerst der deutsche Artikel, sonst der englische. Übernommen wird nur ein Artikel, dessen Titel genau passt und der als Spiel (nicht als Spielreihe) kategorisiert ist. Lizenz und Quelle (CC BY-SA 4.0, Link zum Artikel) werden mitgespeichert und auf der PSP angezeigt. Zeichen, die die PSP-Schrift nicht kennt (z. B. japanische Schrift), werden entfernt bzw. vereinfacht.
 
-Optionen: `--systems GBA,SNES` (nur diese Systeme), `--force` (alles neu laden), `--no-covers` (nur Infos). Bereits vorhandene Daten werden übersprungen. Die Datenbanken werden eine Woche lang in `~/.cache/lumora-sync` zwischengespeichert. Benötigt nur Python 3; zum Verkleinern `sips` (macOS) oder ImageMagick.
+Optionen: `--systems GBA,SNES` (nur diese Systeme), `--force` (alles neu laden), `--no-covers` (keine Cover), `--no-texts` (keine Beschreibungen).
+
+**ScreenScraper (optional, ungetestet):** Wer dort ein Konto hat, kann deutsche Beschreibungen von ScreenScraper bevorzugen. Dazu die Umgebungsvariablen `SS_USER` und `SS_PASSWORD` (Benutzerkonto) sowie `SS_DEVID` und `SS_DEVPASSWORD` (App-Zugang, bei ScreenScraper zu beantragen) setzen. Ohne diese Angaben wird ScreenScraper nicht abgefragt. Bereits vorhandene Daten werden übersprungen. Die Datenbanken werden eine Woche lang in `~/.cache/lumora-sync` zwischengespeichert. Benötigt nur Python 3; zum Verkleinern `sips` (macOS) oder ImageMagick.
 
 PSP- und PS1-Spiele brauchen keinen Sync: Symbol, Hintergrund und Titel liest Lumora direkt aus den Spieldateien.
 
@@ -81,6 +84,7 @@ PSP- und PS1-Spiele brauchen keinen Sync: Symbol, Hintergrund und Titel liest Lu
 | ← / → | System wählen |
 | ✕ | System öffnen bzw. Spiel starten |
 | ↓ | „Zuletzt gespielt“ – mit ← / → wählen, ✕ startet |
+| △ | in der Spieleliste: Details mit Cover, Infos und Beschreibung (↑/↓ blättert den Text) |
 | L / R | in Listen seitenweise blättern; bei PSP-Spielen Kategorie PSP / PS1 / Homebrew |
 | ◯ | zurück bzw. Lumora beenden |
 
@@ -113,7 +117,7 @@ Das installiert das Paket samt eigenen Testinhalten auf den PPSSPP-Memory-Stick 
 
 Selbsttests (Dateien auf dem Memory Stick, werden nach dem Lesen gelöscht):
 
-- `ms0:/LUMORA/launcher-selftest` – Startbildschirm: PSP-Ansicht, Kategorien, GBA-Liste, Spiel starten
+- `ms0:/LUMORA/launcher-selftest` – Startbildschirm: PSP-Ansicht, Kategorien, GBA-Liste, Spiel starten; mit Inhalt `detail` stattdessen Details der aktuellen Liste öffnen und Text blättern
 - `ms0:/LUMORA/core-quit-after` mit einer Zahl – Kern beendet das Spiel nach so vielen Frames und kehrt zurück
 - `tools/run-ppsspp.sh <SYSTEM> selftest` – Pause-Menü, Speichern und Laden in einem Kern
 

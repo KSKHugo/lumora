@@ -72,7 +72,7 @@ static char s_base[FS_PATH_MAX];     /* Ordner der Launcher-EBOOT */
 
 /* ---------------------------------------------------------------- Zustand & Verlauf */
 
-typedef enum { SCR_HOME, SCR_LIST, SCR_PSP } Screen;
+typedef enum { SCR_HOME, SCR_LIST, SCR_PSP, SCR_DETAIL } Screen;
 static struct { Screen screen; int sys, row, focus_recent, recent_sel; } st = { SCR_HOME, 2, 0, 0, 0 };
 
 #define STATE_FILE   LUMORA_ROOT "/launcher.state"
@@ -102,7 +102,9 @@ static void load_state(void)
     tmp[k] = 0;
     free(buf);
     int scr, sys, row, grp = 0;
-    if (sscanf(tmp, "%d %d %d %d", &scr, &sys, &row, &grp) >= 3 && sys >= 0 && sys < NSYS && scr >= 0 && scr <= SCR_PSP) {
+    if (sscanf(tmp, "%d %d %d %d", &scr, &sys, &row, &grp) >= 3 && sys >= 0 && sys < NSYS && scr >= 0 && scr <= SCR_DETAIL) {
+        if (scr == SCR_DETAIL)
+            scr = SCR_LIST;
         st.screen = (Screen)scr;
         st.sys = sys;
         st.row = row < 0 ? 0 : row;
@@ -233,7 +235,7 @@ static void message(const char *title, const char *text)
 
 /* ---------------------------------------------------------------- Cover & Spielinfos (von Lumora Sync) */
 
-typedef struct { char title[96], year[8], genre[48], developer[64], publisher[64], players[8]; } Meta;
+typedef struct { char title[96], year[8], genre[48], developer[64], publisher[64], players[8], desc[1600], source[48], license[32]; } Meta;
 
 static void meta_path(const char *sys, const char *rom, const char *dir, const char *ext, char *out, size_t n)
 {
@@ -255,6 +257,8 @@ static int load_meta(const char *sys, const char *rom, Meta *m)
         { "title", m->title, sizeof(m->title) }, { "year", m->year, sizeof(m->year) },
         { "genre", m->genre, sizeof(m->genre) }, { "developer", m->developer, sizeof(m->developer) },
         { "publisher", m->publisher, sizeof(m->publisher) }, { "players", m->players, sizeof(m->players) },
+        { "description", m->desc, sizeof(m->desc) }, { "description_source", m->source, sizeof(m->source) },
+        { "description_license", m->license, sizeof(m->license) },
     };
     char *line = buf, *end = buf + n;
     while (line < end) {
@@ -330,6 +334,7 @@ static float s_anim = 2.0f;
 
 static int launch_rom(System *s, const char *path);
 static void open_system(void);
+static void open_detail(void);
 static int launch_recent(const Recent *r);
 
 static void draw_home(void)
@@ -526,10 +531,12 @@ static void draw_list(void)
         lm_text_draw(FONT_REGULAR, 296, y, 0.48f, C_DIM, ALIGN_LEFT, line);
         if (fresh && !s_has_meta)
             lm_text_draw(FONT_REGULAR, 296, y + 16, 0.45f, C_DIM, ALIGN_LEFT, "Infos & Cover: Lumora Sync am Computer");
+        else if (fresh && s_meta.desc[0])
+            lm_text_draw(FONT_REGULAR, 296, y + 16, 0.45f, C_CYAN, ALIGN_LEFT, "Beschreibung unter Details");
     }
-    static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
-    static const char *const l[] = { "Spielen", "Zurück" };
-    lm_theme_hints(2, g, l, "L/R blättern");
+    static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_CIRCLE };
+    static const char *const l[] = { "Spielen", "Details", "Zurück" };
+    lm_theme_hints(3, g, l, "L/R blättern");
 }
 
 static void list_input(uint32_t k)
@@ -541,10 +548,137 @@ static void list_input(uint32_t k)
     if (k & PSP_CTRL_DOWN) st.row = (st.row + 1) % s_rom_count;
     if (k & PSP_CTRL_LTRIGGER) st.row = st.row - ROWS < 0 ? 0 : st.row - ROWS;
     if (k & PSP_CTRL_RTRIGGER) st.row = st.row + ROWS >= s_rom_count ? s_rom_count - 1 : st.row + ROWS;
+    if (k & PSP_CTRL_TRIANGLE) {
+        open_detail();
+        return;
+    }
     if (k & PSP_CTRL_CROSS) {
         char dir[FS_PATH_MAX], path[FS_PATH_MAX];
         rom_dir(&s_sys[st.sys], dir, sizeof(dir));
         snprintf(path, sizeof(path), "%s/%s", dir, s_roms[st.row].name);
+        launch_rom(&s_sys[st.sys], path);
+    }
+}
+
+/* ---------------------------------------------------------------- Spieldetails mit Beschreibung */
+
+#define DESC_LINES 64
+#define DESC_W 318.0f
+#define DESC_SIZE 0.52f
+static char s_desc[DESC_LINES][160];
+static int s_desc_count, s_desc_top;
+
+/* Zeilenumbruch nach Wörtern anhand der tatsächlichen Textbreite */
+static int wrap_text(const char *text, float maxw, char out[][160], int max_lines)
+{
+    int n = 0;
+    char line[160] = "";
+    const char *p = text;
+    while (*p && n < max_lines) {
+        while (*p == ' ') p++;
+        const char *w = p;
+        while (*p && *p != ' ') p++;
+        char cand[320];
+        snprintf(cand, sizeof(cand), "%s%s%.*s", line, line[0] ? " " : "", (int)(p - w), w);
+        if (line[0] && (lm_text_width(FONT_REGULAR, DESC_SIZE, cand) > maxw || strlen(cand) >= sizeof(line))) {
+            snprintf(out[n++], 160, "%s", line);
+            snprintf(line, sizeof(line), "%.*s", (int)(p - w) < 159 ? (int)(p - w) : 159, w);
+        } else {
+            snprintf(line, sizeof(line), "%s", cand);
+        }
+    }
+    if (line[0] && n < max_lines)
+        snprintf(out[n++], 160, "%s", line);
+    return n;
+}
+
+static void open_detail(void)
+{
+    if (s_rom_count == 0)
+        return;
+    System *s = &s_sys[st.sys];
+    const FsEntry *e = &s_roms[st.row];
+    lm_image_free(&s_cover);
+    s_has_cover = load_cover(s->id, e->name, &s_cover);
+    s_has_meta = load_meta(s->id, e->name, &s_meta);
+    s_detail_row = st.row;
+    s_desc_count = s_has_meta && s_meta.desc[0] ? wrap_text(s_meta.desc, DESC_W, s_desc, DESC_LINES) : 0;
+    s_desc_top = 0;
+    st.screen = SCR_DETAIL;
+}
+
+#define DESC_VISIBLE 9
+
+static void draw_detail(void)
+{
+    System *s = &s_sys[st.sys];
+    const FsEntry *e = &s_roms[st.row];
+    lm_theme_background(lerp_color(C_NAVY_TOP, s->c1, 0.45f), C_NAVY_BOT);
+    lm_theme_header(s->name, NULL);
+
+    /* Cover links */
+    if (s_has_cover) {
+        lm_gfx_rect(10, 30, 124, 150, RGBA(0, 0, 0, 0x40));
+        draw_fit(&s_cover, 12, 32, 120, 146);
+    } else {
+        draw_tile(s, 72, 80, 116, 76, 0, 1.0f);
+    }
+
+    /* Kopfdaten rechts */
+    char title[96], line[160];
+    lm_fs_stem(e->name, title, sizeof(title));
+    if (s_has_meta && s_meta.title[0])
+        snprintf(title, sizeof(title), "%s", s_meta.title);
+    if (strlen(title) > 30) { title[29] = 0; strcat(title, "…"); }
+    lm_text_draw(FONT_BOLD, 146, 46, 0.78f, C_TEXT, ALIGN_LEFT, title);
+    line[0] = 0;
+    if (s_has_meta) {
+        snprintf(line, sizeof(line), "%s%s%s%s%s", s_meta.year, s_meta.year[0] && s_meta.genre[0] ? " · " : "", s_meta.genre,
+                 s_meta.players[0] ? " · " : "", s_meta.players[0] ? s_meta.players : "");
+        if (s_meta.players[0]) strncat(line, " Spieler", sizeof(line) - strlen(line) - 1);
+    }
+    lm_text_draw(FONT_REGULAR, 146, 64, 0.52f, C_MUTED, ALIGN_LEFT, line);
+    if (s_has_meta && (s_meta.developer[0] || s_meta.publisher[0])) {
+        snprintf(line, sizeof(line), "%s%s%s", s_meta.developer,
+                 s_meta.publisher[0] && strcmp(s_meta.publisher, s_meta.developer) ? " · " : "",
+                 s_meta.publisher[0] && strcmp(s_meta.publisher, s_meta.developer) ? s_meta.publisher : "");
+        if (strlen(line) > 52) { line[51] = 0; strcat(line, "…"); }
+        lm_text_draw(FONT_REGULAR, 146, 79, 0.48f, C_DIM, ALIGN_LEFT, line);
+    }
+    lm_gfx_rect_hgrad(146, 88, 324, 1, RGBA(0x38, 0xE1, 0xFF, 0x90), RGBA(0xF4, 0x72, 0xB6, 0x10));
+
+    /* Beschreibung */
+    if (s_desc_count == 0) {
+        lm_text_draw(FONT_REGULAR, 146, 108, DESC_SIZE, C_DIM, ALIGN_LEFT,
+                     s_has_meta ? "Keine Beschreibung gefunden." : "Noch keine Infos – Lumora Sync am Computer ausführen.");
+    } else {
+        for (int i = 0; i < DESC_VISIBLE && s_desc_top + i < s_desc_count; i++)
+            lm_text_draw(FONT_REGULAR, 146, 106 + i * 14, DESC_SIZE, C_TEXT, ALIGN_LEFT, s_desc[s_desc_top + i]);
+        if (s_desc_count > DESC_VISIBLE) {   /* Scrollbalken */
+            float h = 126.0f * DESC_VISIBLE / s_desc_count;
+            float y = 96 + (126.0f - h) * s_desc_top / (float)(s_desc_count - DESC_VISIBLE);
+            lm_gfx_rect(474, 96, 2, 126, RGBA(0xFF, 0xFF, 0xFF, 0x20));
+            lm_gfx_rect(474, y, 2, h, C_CYAN);
+        }
+        snprintf(line, sizeof(line), "Text: %s%s%s", s_meta.source, s_meta.license[0] ? " · " : "", s_meta.license);
+        lm_text_draw(FONT_REGULAR, 146, 240, 0.42f, C_DIM, ALIGN_LEFT, line);
+    }
+    static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
+    static const char *const l[] = { "Spielen", "Zurück" };
+    lm_theme_hints(2, g, l, s_desc_count > DESC_VISIBLE ? "Hoch/Runter: Text blättern" : NULL);
+}
+
+static void detail_input(uint32_t k)
+{
+    if (k & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { st.screen = SCR_LIST; return; }
+    int max_top = s_desc_count > DESC_VISIBLE ? s_desc_count - DESC_VISIBLE : 0;
+    if (k & PSP_CTRL_UP) s_desc_top = s_desc_top > 0 ? s_desc_top - 1 : 0;
+    if (k & PSP_CTRL_DOWN) s_desc_top = s_desc_top < max_top ? s_desc_top + 1 : max_top;
+    if (k & PSP_CTRL_CROSS) {
+        char dir[FS_PATH_MAX], path[FS_PATH_MAX];
+        rom_dir(&s_sys[st.sys], dir, sizeof(dir));
+        snprintf(path, sizeof(path), "%s/%s", dir, s_roms[st.row].name);
+        st.screen = SCR_LIST;   /* nach dem Spiel wieder in der Liste */
         launch_rom(&s_sys[st.sys], path);
     }
 }
@@ -822,11 +956,24 @@ int main(int argc, char *argv[])
             { 500, 501, PSP_CTRL_CROSS },                              /* ROM-Liste */
             { 640, 641, PSP_CTRL_CROSS },                              /* Spiel starten */
         };
+        /* Variante "detail": in der aktuellen Liste Details öffnen und Text blättern */
+        static const InputStep detail_script[] = {
+            { 40, 41, PSP_CTRL_TRIANGLE }, { 260, 261, PSP_CTRL_DOWN }, { 275, 276, PSP_CTRL_DOWN },
+            { 290, 291, PSP_CTRL_DOWN },
+        };
+        size_t n = 0;
+        char *txt = lm_fs_read_all(LUMORA_ROOT "/launcher-selftest", &n);
+        int detail = txt && n >= 6 && memcmp(txt, "detail", 6) == 0;
+        free(txt);
         sceIoRemove(LUMORA_ROOT "/launcher-selftest");
-        lm_input_set_script(script, sizeof(script) / sizeof(script[0]));
-        st.screen = SCR_HOME;
-        st.sys = 2;
-        s_anim = 2.0f;
+        if (detail) {
+            lm_input_set_script(detail_script, sizeof(detail_script) / sizeof(detail_script[0]));
+        } else {
+            lm_input_set_script(script, sizeof(script) / sizeof(script[0]));
+            st.screen = SCR_HOME;
+            st.sys = 2;
+            s_anim = 2.0f;
+        }
         lm_fs_log("[Lumora] Startbildschirm-Selbsttest aktiv\n");
     }
 
@@ -835,7 +982,7 @@ int main(int argc, char *argv[])
     lm_input_wait_release();
     while (!g_quit) {
         if (st.screen != prev || (st.screen == SCR_PSP && s_psp_group != prev_group)) {
-            static const char *names[] = { "Start", "ROM-Liste", "PSP-Spiele" };
+            static const char *names[] = { "Start", "ROM-Liste", "PSP-Spiele", "Details" };
             lm_fs_log("[Lumora] Ansicht: %s (System %s, Kategorie %d)\n", names[st.screen], s_sys[st.sys].id, s_psp_group);
             prev = st.screen;
             prev_group = s_psp_group;
@@ -846,6 +993,7 @@ int main(int argc, char *argv[])
         case SCR_HOME: home_input(k); break;
         case SCR_LIST: list_input(k); break;
         case SCR_PSP:  psp_input(k); break;
+        case SCR_DETAIL: detail_input(k); break;
         }
         lm_theme_tick();
         lm_gfx_begin(C_NAVY_BOT);
@@ -853,6 +1001,7 @@ int main(int argc, char *argv[])
         case SCR_HOME: draw_home(); break;
         case SCR_LIST: draw_list(); break;
         case SCR_PSP:  draw_psp(); break;
+        case SCR_DETAIL: draw_detail(); break;
         }
         lm_gfx_end(1);
     }
