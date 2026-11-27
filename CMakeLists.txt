@@ -21,12 +21,32 @@ add_library(lumora_shell STATIC
   src/ui/theme.c
   src/ui/screens.c
   src/platform/mman_psp.c
+  src/platform/exec.c
 )
 target_include_directories(lumora_shell PUBLIC src)
 
 set(LUMORA_PSP_LIBS
   pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu
-  stdc++ z m pspdebug pspnet pspnet_inet)
+  stdc++ z m pspdebug pspnet pspnet_inet pspsystemctrl_user)
+
+# Fertiges Paket: build/dist/PSP/GAME/LUMORA/{EBOOT.PBP, CORES/<SYSTEM>/EBOOT.PBP}
+set(LUMORA_DIST ${CMAKE_BINARY_DIR}/dist/PSP/GAME/LUMORA)
+
+# ---------------------------------------------------------------- Startbildschirm
+add_executable(lumora_launcher
+  src/launcher/launcher.c
+  src/launcher/pspcontent.c
+  src/launcher/image.c
+  src/launcher/launch.c)
+set_target_properties(lumora_launcher PROPERTIES LINKER_LANGUAGE C)
+target_link_libraries(lumora_launcher PRIVATE lumora_shell png ${LUMORA_PSP_LIBS})
+create_pbp_file(
+  TARGET lumora_launcher
+  TITLE "Lumora"
+  ICON_PATH ${CMAKE_SOURCE_DIR}/assets/eboot/LUMORA/ICON0.PNG
+  BACKGROUND_PATH ${CMAKE_SOURCE_DIR}/assets/eboot/LUMORA/PIC1.PNG
+  OUTPUT_DIR ${LUMORA_DIST}
+  VERSION 00.20)
 
 # ---------------------------------------------------------------- Kerne
 # Teile von libretro-common, die Kerne bei statischem Linken vom Frontend erwarten.
@@ -98,7 +118,7 @@ function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
     TITLE "Lumora · ${SYS_NAME}"
     ICON_PATH ${icon}
     BACKGROUND_PATH ${pic}
-    OUTPUT_DIR ${CMAKE_BINARY_DIR}/LUMORA_${SYS_ID}
+    OUTPUT_DIR ${LUMORA_DIST}/CORES/${SYS_ID}
     VERSION 00.10)
 endfunction()
 

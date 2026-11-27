@@ -9,6 +9,7 @@
  * Lumora-Startbildschirm); ohne Argument erscheint die ROM-Auswahl. */
 #include <pspctrl.h>
 #include <pspdisplay.h>
+#include <pspiofilemgr.h>
 #include <pspkernel.h>
 #include <psppower.h>
 #include <stdio.h>
@@ -17,6 +18,7 @@
 
 #include "core/core.h"
 #include "platform/audio.h"
+#include "platform/exec.h"
 #include "platform/fs.h"
 #include "platform/gfx.h"
 #include "platform/input.h"
@@ -29,6 +31,7 @@ PSP_MAIN_THREAD_STACK_SIZE_KB(1024);
 PSP_HEAP_SIZE_KB(-1024);
 
 volatile int g_quit_requested;
+int g_has_launcher;   /* vom Lumora-Startbildschirm gestartet */
 
 #ifndef LUMORA_ROM_DIRS
 #define LUMORA_ROM_DIRS LUMORA_SYSTEM_ID
@@ -72,7 +75,28 @@ static void run_game(const char *path)
     lm_input_wait_release();
     lm_core_osd("SELECT + START: Menü", 180);
 
+    /* Entwickler-Selbsttest: ms0:/LUMORA/core-quit-after (Zahl) beendet das Spiel nach N Frames. */
+    int quit_after = 0;
+    {
+        size_t n = 0;
+        char *txt = lm_fs_read_all(LUMORA_ROOT "/core-quit-after", &n);
+        if (txt) {
+            char tmp[16];
+            size_t k = n < sizeof(tmp) - 1 ? n : sizeof(tmp) - 1;
+            memcpy(tmp, txt, k);
+            tmp[k] = 0;
+            quit_after = atoi(tmp);
+            free(txt);
+            sceIoRemove(LUMORA_ROOT "/core-quit-after");
+        }
+    }
+    int frames = 0;
+
     while (!g_quit_requested) {
+        if (quit_after > 0 && ++frames >= quit_after) {
+            lm_fs_log("[Lumora] Selbsttest: Spiel nach %d Frames beendet\n", frames);
+            break;
+        }
         lm_input_update();
         if ((lm_input_held() & MENU_COMBO) == MENU_COMBO && (lm_input_pressed() & MENU_COMBO)) {
             if (lm_screen_pause(title) == PAUSE_QUIT_GAME)
@@ -118,7 +142,9 @@ int main(int argc, char *argv[])
 
     char path[FS_PATH_MAX];
     char autostart[FS_PATH_MAX] = "";
-    int direct = argc > 1 && argv[1] && strncmp(argv[1], "ms0:", 4) == 0;
+    int direct = argc > 1 && argv[1] && (strncmp(argv[1], "ms0:", 4) == 0 || strncmp(argv[1], "ef0:", 4) == 0);
+    const char *return_pbp = argc > 2 && argv[2] && argv[2][0] ? argv[2] : NULL;
+    g_has_launcher = return_pbp != NULL;
 
     /* Entwickler-Hilfe: ms0:/LUMORA/autostart.txt mit einem ROM-Pfad startet das Spiel direkt. */
     if (!direct) {
@@ -169,6 +195,15 @@ int main(int argc, char *argv[])
 
     lm_core_deinit();
     lm_audio_shutdown();
+
+    /* Zurück zum Lumora-Startbildschirm (nicht bei HOME → Beenden) */
+    if (return_pbp && !g_quit_requested) {
+        lm_gfx_begin(C_NAVY_BOT);
+        lm_theme_background(C_NAVY_TOP, C_NAVY_BOT);
+        lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 140, 0.8f, C_TEXT, ALIGN_CENTER, "Zurück zu Lumora …");
+        lm_gfx_end(1);
+        lm_exec_homebrew(return_pbp, return_pbp, (unsigned)strlen(return_pbp) + 1);
+    }
     lm_theme_shutdown();
     lm_gfx_shutdown();
     sceKernelExitGame();

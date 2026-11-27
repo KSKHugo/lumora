@@ -21,4 +21,4 @@ if [[ -n ${ROM[$SYS]} ]]; then
     selftest)  print "ms0:/LUMORA/ROMS/$1/$2\nselftest" > "$MS/LUMORA/autostart.txt" ;;
   esac
 fi
-exec /Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL "$ROOT/build/LUMORA_$SYS/EBOOT.PBP"
+exec /Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL "$ROOT/build/dist/PSP/GAME/LUMORA/CORES/$SYS/EBOOT.PBP"

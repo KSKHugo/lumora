@@ -254,7 +254,7 @@ PauseResult lm_screen_pause(const char *game_title)
         snprintf(items[P_VIEW], 64, "Bildformat");
         snprintf(items[P_FILTER], 64, "Bildfilter");
         snprintf(items[P_RESET], 64, "Neu starten");
-        snprintf(items[P_QUIT], 64, "Spiel beenden");
+        snprintf(items[P_QUIT], 64, g_has_launcher ? "Zurück zu Lumora" : "Spiel beenden");
 
         for (int i = 0; i < P_COUNT; i++) {
             float y = 34 + i * 25;

@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0}body{overflow:hidden}
+.icon{width:144px;height:80px;background:radial-gradient(120% 120% at 70% 0%,#2b2f7a,#0a0d24 75%);display:flex;align-items:center;justify-content:center}
+.icon img{width:124px}
+.pic{width:480px;height:272px;position:relative;background:radial-gradient(120% 100% at 75% 10%,#1a2150,#070a19 75%);overflow:hidden}
+.pic svg{position:absolute;inset:0}
+</style></head><body><script>
+const k=new URLSearchParams(location.search).get("kind");
+document.write(k==="icon"?`<div class="icon"><img src="../../assets/brand/lumora-logo-dark.svg"></div>`:
+`<div class="pic"><svg viewBox="0 0 480 272" preserveAspectRatio="none"><g fill="none"><path d="M-40 190 C80 130 180 240 280 180 S420 120 520 170" stroke="rgba(56,225,255,.5)" stroke-width="2"/><path d="M-40 205 C90 160 190 250 300 200 S430 150 520 190" stroke="rgba(139,92,246,.45)" stroke-width="1.4"/><path d="M-40 180 C70 120 200 230 290 165 S410 110 520 150" stroke="rgba(244,114,182,.14)" stroke-width="16"/></g></svg></div>`);
+</script></body></html>

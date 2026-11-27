@@ -30,5 +30,10 @@ void lm_gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
               int src_w, int src_h,
               float dx, float dy, float dw, float dh,
               int linear, uint32_t modulate);
+/* Wie lm_gfx_blit, berücksichtigt aber den Alphakanal der Textur (Logos, Symbole). */
+void lm_gfx_blit_alpha(const void *tex, int psm, int tw, int th, int tbw,
+                       int src_w, int src_h,
+                       float dx, float dy, float dw, float dh,
+                       int linear, uint32_t modulate);
 
 #endif

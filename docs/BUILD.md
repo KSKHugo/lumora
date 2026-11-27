@@ -17,19 +17,24 @@ psp-cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j8
 ```
 
-Ergebnis – eine EBOOT pro Kern:
+Ergebnis ist ein fertiges Paket unter `build/dist/PSP/GAME/LUMORA/`:
 
-| Ordner | System | ROM-Ordner auf der PSP | Kern (Lizenz) |
+```
+LUMORA/EBOOT.PBP                ← Lumora-Startbildschirm (erscheint im PSP-Menü)
+LUMORA/CORES/<SYSTEM>/EBOOT.PBP ← Emulator-Kerne (werden vom Startbildschirm gestartet)
+```
+
+| Kern-Ordner `CORES/…` | System | ROM-Ordner auf der PSP | Kern (Lizenz) |
 |---|---|---|---|
-| `build/LUMORA_GBA` | Game Boy Advance | `ROMS/GBA` | gpSP (GPL-2.0) |
-| `build/LUMORA_GB` | Game Boy / Color | `ROMS/GB` | Gambatte (GPL-2.0) |
-| `build/LUMORA_NES` | NES / Famicom | `ROMS/NES` | FCEUmm (GPL-2.0) |
-| `build/LUMORA_SNES` | Super Nintendo | `ROMS/SNES` | Snes9x 2005 (nicht-kommerziell) |
-| `build/LUMORA_SEGA` | Mega Drive, Master System, Game Gear | `ROMS/MD`, `ROMS/SMS`, `ROMS/GG` | PicoDrive (nicht-kommerziell) |
-| `build/LUMORA_NGP` | Neo Geo Pocket (Color) | `ROMS/NGP` | RACE (GPL-2.0) |
-| `build/LUMORA_PCE` | PC Engine / TurboGrafx-16 | `ROMS/PCE` | Beetle PCE Fast (GPL-2.0) |
-| `build/LUMORA_WS` | WonderSwan / Color | `ROMS/WS` | Beetle WonderSwan (GPL-2.0) |
-| `build/LUMORA_LYNX` | Atari Lynx | `ROMS/LYNX` | Handy (zlib) |
+| `GBA` | Game Boy Advance | `ROMS/GBA` | gpSP (GPL-2.0) |
+| `GB` | Game Boy / Color | `ROMS/GB` | Gambatte (GPL-2.0) |
+| `NES` | NES / Famicom | `ROMS/NES` | FCEUmm (GPL-2.0) |
+| `SNES` | Super Nintendo | `ROMS/SNES` | Snes9x 2005 (nicht-kommerziell) |
+| `SEGA` | Mega Drive, Master System, Game Gear | `ROMS/MD`, `ROMS/SMS`, `ROMS/GG` | PicoDrive (nicht-kommerziell) |
+| `NGP` | Neo Geo Pocket (Color) | `ROMS/NGP` | RACE (GPL-2.0) |
+| `PCE` | PC Engine / TurboGrafx-16 | `ROMS/PCE` | Beetle PCE Fast (GPL-2.0) |
+| `WS` | WonderSwan / Color | `ROMS/WS` | Beetle WonderSwan (GPL-2.0) |
+| `LYNX` | Atari Lynx | `ROMS/LYNX` | Handy (zlib) |
 
 Hinweis: EBOOTs mit Snes9x 2005 oder PicoDrive dürfen wegen der Kern-Lizenz nur nicht-kommerziell weitergegeben werden.
 
@@ -40,22 +45,38 @@ Die Kerne liegen als Git-Submodule unter `third_party/cores/` und werden beim er
 Memory Stick am Computer anschließen (USB-Modus der PSP) und:
 
 ```
-ms0:/PSP/GAME/LUMORA_<SYSTEM>/EBOOT.PBP  ← build/LUMORA_<SYSTEM>/EBOOT.PBP
-ms0:/LUMORA/ROMS/<ORDNER>/               ← Spiele des Systems (siehe Tabelle)
-ms0:/LUMORA/BIOS/                        ← optionale BIOS-Dateien (z. B. gba_bios.bin, lynxboot.img)
+ms0:/PSP/GAME/LUMORA/        ← kompletter Ordner build/dist/PSP/GAME/LUMORA
+ms0:/LUMORA/ROMS/<ORDNER>/   ← Spiele der Systeme (siehe Tabelle)
+ms0:/LUMORA/BIOS/            ← optionale BIOS-Dateien (z. B. gba_bios.bin, lynxboot.img)
+ms0:/ISO/                    ← PSP-Spiele als ISO oder CSO (auch in Unterordnern)
+ms0:/PSP/GAME/…/EBOOT.PBP    ← PSN-, PS1- und Homebrew-Spiele
 ```
 
 Die Ordner unter `ms0:/LUMORA/` legt Lumora beim ersten Start selbst an. Benötigt wird eine Custom Firmware (z. B. ARK-5).
 
 ## Bedienung
 
+**Startbildschirm**
+
+| Taste | Funktion |
+|---|---|
+| ← / → | System wählen |
+| ✕ | System öffnen bzw. Spiel starten |
+| ↓ | „Zuletzt gespielt“ – mit ← / → wählen, ✕ startet |
+| L / R | in Listen seitenweise blättern; bei PSP-Spielen Kategorie PSP / PS1 / Homebrew |
+| ◯ | zurück bzw. Lumora beenden |
+
+PSP-, PS1- und Homebrew-Spiele startet Lumora über die Custom Firmware (ARK-5); ohne CFW werden sie nur angezeigt.
+
+**Im Spiel**
+
 | Taste | Funktion |
 |---|---|
 | ✕ / ◯ / □ / △ | B / A / Y / X des emulierten Systems |
-| SELECT + START gleichzeitig | Pause-Menü: Spielstand speichern/laden (10 Slots), Bildformat, Filter, Neustart, Beenden |
+| SELECT + START gleichzeitig | Pause-Menü: Spielstand speichern/laden (10 Slots), Bildformat, Filter, Neustart, zurück zu Lumora |
 | HOME | Lumora beenden (Batteriespeicher wird vorher gesichert) |
 
-Spielstände und Batteriespeicher liegen in `ms0:/LUMORA/SAVES/<SYSTEM>/`, ein Protokoll in `ms0:/LUMORA/lumora.log`.
+Spielstände und Batteriespeicher liegen in `ms0:/LUMORA/SAVES/<KERN>/`, ein Protokoll in `ms0:/LUMORA/lumora.log`.
 
 ## Testen in PPSSPP (macOS)
 
@@ -64,13 +85,19 @@ brew install --cask ppsspp-emulator
 ```
 
 ```bash
-tools/run-ppsspp.sh GB selftest
+tools/install-ppsspp.sh --reset
 ```
 
-`tools/run-ppsspp.sh <SYSTEM> [autostart|selftest]` erzeugt die eigenen Test-ROMs (`tests/roms/`: GBA, GB/GBC, NES, Master System – Farbwechsel, Ton, Taste A/1 ändert die Farbe), legt sie auf den PPSSPP-Memory-Stick (`~/.config/ppsspp`) und startet die EBOOT. Für SNES, NGP, PCE, WS und LYNX gibt es noch keine Test-ROM; dort öffnet sich die ROM-Auswahl.
+Das installiert das Paket samt eigenen Testinhalten auf den PPSSPP-Memory-Stick (`~/.config/ppsspp`) und startet Lumora:
 
-- `autostart`: startet die Test-ROM direkt.
-- `selftest`: drückt simuliert SELECT + START, speichert in Slot 0 und lädt wieder. Ergebnis in `~/.config/ppsspp/LUMORA/lumora.log`.
+- Test-ROMs (`tests/roms/`): GBA, GB/GBC, NES, Master System – Farbwechsel, Ton, Taste A/1 ändert die Farbe
+- PSP-Testinhalte (`tests/psp/`, erzeugt mit `tools/testcontent/make_testcontent.sh`): ein ISO, ein CSO, ein PS1-artiges und ein Homebrew-EBOOT – nur zum Auflisten, nicht spielbar
+
+Selbsttests (Dateien auf dem Memory Stick, werden nach dem Lesen gelöscht):
+
+- `ms0:/LUMORA/launcher-selftest` – Startbildschirm: PSP-Ansicht, Kategorien, GBA-Liste, Spiel starten
+- `ms0:/LUMORA/core-quit-after` mit einer Zahl – Kern beendet das Spiel nach so vielen Frames und kehrt zurück
+- `tools/run-ppsspp.sh <SYSTEM> selftest` – Pause-Menü, Speichern und Laden in einem Kern
 
 Steuerung in PPSSPP (Standard): Pfeiltasten, **Y** = ✕, **X** = ◯, **A** = □, **S** = △, Leertaste = START, Enter = SELECT, Q/W = L/R.
 

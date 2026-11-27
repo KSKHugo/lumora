@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0}body{overflow:hidden;font-family:"Sora","Inter",system-ui,sans-serif;color:#fff}
+.i{width:144px;height:80px;display:flex;align-items:flex-end;padding:8px;box-sizing:border-box;font-weight:800;font-size:15px;line-height:1.05}
+.p{width:480px;height:272px;position:relative}
+.p span{position:absolute;right:24px;bottom:28px;font-weight:800;font-size:40px;opacity:.35}
+</style></head><body><script>
+const q=new URLSearchParams(location.search),k=q.get("kind"),t=q.get("t"),c1=q.get("c1"),c2=q.get("c2");
+const bg=`background:linear-gradient(135deg,${c1},${c2})`;
+document.write(k==="icon"?`<div class="i" style="${bg}">${t}</div>`:`<div class="p" style="${bg}"><span>${t}</span></div>`);
+</script></body></html>

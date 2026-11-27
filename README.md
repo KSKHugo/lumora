@@ -14,7 +14,7 @@ GBA, Game Boy, SNES, NES, Mega Drive, Neo Geo, PC Engine & mehr – plus deine P
   <img alt="CFW" src="https://img.shields.io/badge/ben%C3%B6tigt-ARK--5%20CFW-F472B6">
 </p>
 
-![Startbildschirm](docs/screenshots/view1.png)
+![Lumora-Startbildschirm in PPSSPP](docs/screenshots/psp-start.jpg)
 
 ## Idee
 
@@ -37,7 +37,7 @@ Auf der PSP gibt es für fast jede klassische Konsole einen guten Emulator – a
 
 ## Mockup
 
-Interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mockup/index.html`](mockup/index.html). Bedienung mit Pfeiltasten, Enter (✕), Esc (◯) und Leertaste (START).
+Ursprüngliches interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mockup/index.html`](mockup/index.html). Bedienung mit Pfeiltasten, Enter (✕), Esc (◯) und Leertaste (START).
 
 | Spieleliste | Spieldetails |
 |---|---|
@@ -52,17 +52,21 @@ Interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mo
 **Version 0.1 (in Entwicklung).** Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
 
 Fertig:
-- Hülle für libretro-Kerne: Grafik über die PSP-GPU, Ton mit Ratenanpassung, Tasten, Batteriespeicher
-- ROM-Auswahl, Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter, Standbild als Hintergrund
-- **9 Kerne** als eigene EBOOTs: GBA (gpSP), Game Boy/Color (Gambatte), NES (FCEUmm), SNES (Snes9x 2005), Sega Mega Drive/Master System/Game Gear (PicoDrive), Neo Geo Pocket (RACE), PC Engine (Beetle PCE Fast), WonderSwan (Beetle WonderSwan), Atari Lynx (Handy)
-- In PPSSPP 1.20.4 geprüft: alle 9 starten; GBA, GB, NES und Master System spielen eigene Test-ROMs, Speichern/Laden per Selbsttest bestätigt
+- **Startbildschirm** im XMB-Stil: Systeme mit Logos, Spielezahl, „Zuletzt gespielt“, ROM-Listen
+- **PSP-Spiele vom Memory Stick**: ISO, CSO und EBOOTs (PSP, PS1, Homebrew) mit Titel, Game-ID, Symbol und Hintergrundbild direkt aus den Dateien; Start über ARK-5
+- **9 Emulator-Kerne** mit eigener Lumora-Hülle: GBA (gpSP), Game Boy/Color (Gambatte), NES (FCEUmm), SNES (Snes9x 2005), Mega Drive/Master System/Game Gear (PicoDrive), Neo Geo Pocket (RACE), PC Engine (Beetle PCE Fast), WonderSwan (Beetle WonderSwan), Atari Lynx (Handy)
+- Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter; Rückkehr zum Startbildschirm
+- In PPSSPP 1.20.4 geprüft: Startbildschirm → Kern → Spiel → zurück; Speichern/Laden in GBA, GB, NES und Master System
 - Eigene Schrift (Inter, eingebettet) – unabhängig von den PSP-Systemschriften
+
+| ROM-Liste | PSP-Spiele vom Memory Stick |
+|---|---|
+| ![ROM-Liste](docs/screenshots/psp-romliste.jpg) | ![PSP-Spiele](docs/screenshots/psp-memorystick.jpg) |
 
 Als Nächstes:
 - Test auf echter PSP-Hardware (Ton und Geschwindigkeit)
 - Neo Geo (MVS/AES) über NJEMU, Atari 2600
 - Spielstand-Vorschaubilder, Einstellungen pro Spiel, Kern-Optionen
-- Lumora-Startbildschirm, der alle Systeme und die PSP-/PS1-Spiele vom Memory Stick listet
 - Cover und Beschreibungen, Lumora Sync
 
 Bauen und Installieren: **[docs/BUILD.md](docs/BUILD.md)** · Recherche: **[docs/RESEARCH.md](docs/RESEARCH.md)**
@@ -80,7 +84,7 @@ assets/consoles/     Illustrationen der PSP-Modelle (SVG, eigene Arbeit)
 assets/third-party/  Logos der Systeme (Wikimedia Commons) mit Quellen- und Markenhinweis
 docs/                Recherche, Screenshots
 mockup/              Interaktives HTML-Mockup
-src/                 Lumora-Hülle (C): platform/ (GPU, Ton, Tasten, Dateien), core/ (libretro), ui/
+src/                 Lumora (C): launcher/ (Startbildschirm), core/ (libretro-Hülle), platform/, ui/
 third_party/cores/   Emulator-Kerne als Git-Submodule (9 Kerne)
 assets/eboot/        ICON0/PIC1 für das PSP-Menü
 tools/               Generatoren für Logo und Grafiken, Logo-Übersicht

@@ -14,6 +14,7 @@ typedef struct {
 
 extern Settings g_settings;
 extern volatile int g_quit_requested;
+extern int g_has_launcher;
 
 /* ROM-Auswahl. Rückgabe: 1 = Pfad gewählt, 0 = Programm beenden. */
 int lm_screen_browser(const char *system_name, char *out_path, size_t out_size);

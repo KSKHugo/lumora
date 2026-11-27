@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><pre id="out">PENDING</pre>
+<script>
+/* Rastert die System-Logos (SVG) zu RGBA-Bildern 192×48 für den Lumora-Startbildschirm. */
+const W = 192, H = 48;
+const LOGOS = [
+  ["PSP",  "sony/psp-logo.svg",           "mono"],
+  ["PS1",  "systems/playstation.svg",     "mono"],
+  ["GBA",  "systems/gba.svg",             "color"],
+  ["GB",   "systems/gbc.svg",             "mono"],
+  ["NES",  "systems/nes.svg",             "chip"],
+  ["SNES", "systems/snes.svg",            "mono"],
+  ["MD",   "systems/megadrive.svg",       "color"],
+  ["SMS",  "systems/mastersystem.svg",    "mono"],
+  ["NGP",  "systems/ngpc.svg",            "mono"],
+  ["WS",   "systems/wonderswan.svg",      "mono"],
+];
+const load = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = "../../assets/third-party/" + src; });
+function b64(u8){ let s=""; for (let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s); }
+async function main(){
+  const out = [];
+  for (const [id, src, mode] of LOGOS) {
+    const img = await load(src);
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    const pad = mode === "chip" ? 6 : 0;
+    const iw = img.naturalWidth || 300, ih = img.naturalHeight || 100;
+    const s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih);
+    const w = Math.round(iw * s), h = Math.round(ih * s), x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
+    if (mode === "chip") {
+      ctx.fillStyle = "#fff"; const r = 6;
+      ctx.beginPath(); ctx.roundRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad, r); ctx.fill();
+    }
+    if (mode === "mono") ctx.filter = "brightness(0) invert(1)";
+    ctx.drawImage(img, x, y, w, h);
+    out.push({ id, w: W, h: H, rgba: b64(new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer)) });
+  }
+  document.getElementById("out").textContent = JSON.stringify(out);
+}
+main().catch(e => document.getElementById("out").textContent = "ERROR " + e);
+</script></body></html>

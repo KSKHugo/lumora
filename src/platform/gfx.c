@@ -142,10 +142,29 @@ void lm_gfx_circle(float cx, float cy, float r, uint32_t color, int filled)
     sceGuDrawArray(filled ? GU_TRIANGLE_FAN : GU_LINE_STRIP, FMT_C, n, 0, v);
 }
 
+static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
+                      int src_w, int src_h, float dx, float dy, float dw, float dh,
+                      int linear, uint32_t modulate, int use_alpha);
+
 void lm_gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
               int src_w, int src_h,
               float dx, float dy, float dw, float dh,
               int linear, uint32_t modulate)
+{
+    blit_impl(tex, psm, tw, th, tbw, src_w, src_h, dx, dy, dw, dh, linear, modulate, 0);
+}
+
+void lm_gfx_blit_alpha(const void *tex, int psm, int tw, int th, int tbw,
+                       int src_w, int src_h,
+                       float dx, float dy, float dw, float dh,
+                       int linear, uint32_t modulate)
+{
+    blit_impl(tex, psm, tw, th, tbw, src_w, src_h, dx, dy, dw, dh, linear, modulate, 1);
+}
+
+static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
+                      int src_w, int src_h, float dx, float dy, float dw, float dh,
+                      int linear, uint32_t modulate, int use_alpha)
 {
     enum { SLICE = 64 };
     int slices = (src_w + SLICE - 1) / SLICE;
@@ -153,7 +172,7 @@ void lm_gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
     sceGuEnable(GU_TEXTURE_2D);
     sceGuTexMode(psm, 0, 0, GU_FALSE);
     sceGuTexImage(0, tw, th, tbw, tex);
-    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
+    sceGuTexFunc(GU_TFX_MODULATE, use_alpha ? GU_TCC_RGBA : GU_TCC_RGB);
     sceGuTexFilter(linear ? GU_LINEAR : GU_NEAREST, linear ? GU_LINEAR : GU_NEAREST);
     sceGuTexWrap(GU_CLAMP, GU_CLAMP);
     sceGuTexFlush();
