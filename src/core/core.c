@@ -23,13 +23,17 @@ static struct retro_system_info s_info;
 static struct retro_system_av_info s_av;
 static enum retro_pixel_format s_fmt = RETRO_PIXEL_FORMAT_0RGB1555;
 
-static char s_sys_dir[FS_PATH_MAX], s_save_dir[FS_PATH_MAX], s_rom_dir[FS_PATH_MAX];
+static char s_sys_dir[FS_PATH_MAX], s_save_dir[FS_PATH_MAX];
+static char s_rom_dirs[CORE_MAX_DIRS][FS_PATH_MAX];
+static char s_rom_labels[CORE_MAX_DIRS][16];
+static int s_rom_dir_count;
 static char s_game_path[FS_PATH_MAX], s_game_stem[256];
 static void *s_game_data;
 static int s_loaded;
 
-/* Frame-Textur: max. 512 × 256 bei 32 Bit. */
-static uint8_t __attribute__((aligned(64))) s_tex[512 * 256 * 4];
+/* Frame-Textur: max. 512 × 256 bei 32 Bit. Groß genug (512 × 272 × 4), um im
+ * Pause-Menü auch als Standbild-Puffer zu dienen – spart über ein halbes MB. */
+static uint8_t __attribute__((aligned(64))) s_tex[512 * 272 * 4];
 static CoreFrame s_frame;
 
 static char s_osd[128];
@@ -37,7 +41,7 @@ static int s_osd_frames;
 
 /* ---------------------------------------------------------------- Logging */
 
-static void RETRO_CALLCONV core_log(enum retro_log_level level, const char *fmt, ...)
+static void RETRO_CALLCONV lm_core_log(enum retro_log_level level, const char *fmt, ...)
 {
     static const char *lv[] = { "DEBUG", "INFO", "WARN", "ERROR" };
     if (level == RETRO_LOG_DEBUG)
@@ -47,10 +51,15 @@ static void RETRO_CALLCONV core_log(enum retro_log_level level, const char *fmt,
     va_start(ap, fmt);
     vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
-    fs_log("[%s] %s", lv[level & 3], line);
+    lm_fs_log("[%s] %s", lv[level & 3], line);
 }
 
 /* ---------------------------------------------------------------- Video */
+
+static int lm_fmt_is16(void)
+{
+    return s_fmt == RETRO_PIXEL_FORMAT_RGB565 || s_fmt == RETRO_PIXEL_FORMAT_0RGB1555;
+}
 
 static int next_pow2(int v)
 {
@@ -66,6 +75,20 @@ static void RETRO_CALLCONV video_refresh(const void *data, unsigned width, unsig
         return;   /* Frame doppelt anzeigen */
     if (width > 512) width = 512;
     if (height > 256) height = 256;
+
+    /* PSP-Sonderweg einiger Kerne (FCEUmm): 8-Bit-Palettenbild direkt im VRAM,
+     * Palette (CLUT) ist bereits in der GPU geladen. Erkennbar an pitch < width × 2. */
+    if (lm_fmt_is16() && pitch < width * 2) {
+        s_frame.pixels = data;
+        s_frame.psm = GU_PSM_T8;
+        s_frame.tex_w = 256;
+        s_frame.tex_h = 256;
+        s_frame.stride = (int)pitch;
+        s_frame.width = (int)width;
+        s_frame.height = (int)height;
+        s_frame.valid = 1;
+        return;
+    }
 
     int tw = next_pow2(width), th = next_pow2(height);
     int stride = tw;
@@ -128,15 +151,15 @@ static void RETRO_CALLCONV video_refresh(const void *data, unsigned width, unsig
 
 /* ---------------------------------------------------------------- Audio */
 
-static void RETRO_CALLCONV audio_sample(int16_t left, int16_t right)
+static void RETRO_CALLCONV lm_audio_sample(int16_t left, int16_t right)
 {
     int16_t s[2] = { left, right };
-    audio_push(s, 1);
+    lm_audio_push(s, 1);
 }
 
-static size_t RETRO_CALLCONV audio_sample_batch(const int16_t *data, size_t frames)
+static size_t RETRO_CALLCONV lm_audio_sample_batch(const int16_t *data, size_t frames)
 {
-    return audio_push(data, frames);
+    return lm_audio_push(data, frames);
 }
 
 /* ---------------------------------------------------------------- Eingabe */
@@ -157,14 +180,14 @@ static const struct { uint32_t psp; unsigned id; } s_map[] = {
     { PSP_CTRL_RIGHT,    RETRO_DEVICE_ID_JOYPAD_RIGHT },
 };
 
-static void RETRO_CALLCONV input_poll(void) { /* Abfrage erfolgt einmal pro Frame in der Hauptschleife */ }
+static void RETRO_CALLCONV lm_input_poll(void) { /* Abfrage erfolgt einmal pro Frame in der Hauptschleife */ }
 
-static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device, unsigned index, unsigned id)
+static int16_t RETRO_CALLCONV lm_input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 {
     (void)index;
     if (port != 0 || (device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD)
         return 0;
-    uint32_t held = input_held();
+    uint32_t held = lm_input_held();
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
         int16_t mask = 0;
         for (unsigned i = 0; i < sizeof(s_map) / sizeof(s_map[0]); i++)
@@ -209,7 +232,7 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
         *(const char **)data = s_save_dir;
         return true;
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
-        ((struct retro_log_callback *)data)->log = core_log;
+        ((struct retro_log_callback *)data)->log = lm_core_log;
         return true;
     case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
         return true;
@@ -250,11 +273,11 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
         s_av = *(const struct retro_system_av_info *)data;
         update_aspect();
-        audio_set_input_rate(s_av.timing.sample_rate);
+        lm_audio_set_input_rate(s_av.timing.sample_rate);
         return true;
     case RETRO_ENVIRONMENT_SET_MESSAGE: {
         const struct retro_message *m = data;
-        core_osd(m->msg, (int)m->frames);
+        lm_core_osd(m->msg, (int)m->frames);
         return true;
     }
     default:
@@ -264,39 +287,60 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
 
 /* ---------------------------------------------------------------- API */
 
-void core_init(const LumoraSystem *sys)
+void lm_core_init(const LumoraSystem *sys)
 {
     s_sys = sys;
     snprintf(s_sys_dir, sizeof(s_sys_dir), LUMORA_ROOT "/BIOS");
     snprintf(s_save_dir, sizeof(s_save_dir), LUMORA_ROOT "/SAVES/%s", sys->id);
-    snprintf(s_rom_dir, sizeof(s_rom_dir), LUMORA_ROOT "/ROMS/%s", sys->id);
-    fs_mkdirs(s_sys_dir);
-    fs_mkdirs(s_save_dir);
-    fs_mkdirs(s_rom_dir);
+    lm_fs_mkdirs(s_sys_dir);
+    lm_fs_mkdirs(s_save_dir);
+    const char *p = sys->rom_dirs && *sys->rom_dirs ? sys->rom_dirs : sys->id;
+    s_rom_dir_count = 0;
+    while (*p && s_rom_dir_count < CORE_MAX_DIRS) {
+        size_t n = strcspn(p, ",");
+        if (n > 0 && n < sizeof(s_rom_labels[0])) {
+            memcpy(s_rom_labels[s_rom_dir_count], p, n);
+            s_rom_labels[s_rom_dir_count][n] = 0;
+            snprintf(s_rom_dirs[s_rom_dir_count], FS_PATH_MAX, LUMORA_ROOT "/ROMS/%s", s_rom_labels[s_rom_dir_count]);
+            lm_fs_mkdirs(s_rom_dirs[s_rom_dir_count]);
+            s_rom_dir_count++;
+        }
+        p += n;
+        if (*p == ',')
+            p++;
+    }
 
     retro_set_environment(environment);
     retro_set_video_refresh(video_refresh);
-    retro_set_audio_sample(audio_sample);
-    retro_set_audio_sample_batch(audio_sample_batch);
-    retro_set_input_poll(input_poll);
-    retro_set_input_state(input_state);
+    retro_set_audio_sample(lm_audio_sample);
+    retro_set_audio_sample_batch(lm_audio_sample_batch);
+    retro_set_input_poll(lm_input_poll);
+    retro_set_input_state(lm_input_state);
     retro_init();
     retro_get_system_info(&s_info);
-    fs_log("[Lumora] Kern %s %s, System %s\n", s_info.library_name, s_info.library_version, sys->name);
+    lm_fs_log("[Lumora] Kern %s %s, System %s\n", s_info.library_name, s_info.library_version, sys->name);
 }
 
-void core_deinit(void)
+void lm_core_deinit(void)
 {
-    core_unload();
+    lm_core_unload();
     retro_deinit();
 }
 
-const char *core_name(void) { return s_info.library_name; }
-const char *core_extensions(void) { return s_info.valid_extensions; }
-const char *core_rom_dir(void) { return s_rom_dir; }
-const CoreFrame *core_frame(void) { return &s_frame; }
+const char *lm_core_name(void) { return s_info.library_name; }
+const char *lm_core_extensions(void) { return s_info.valid_extensions; }
+int lm_core_rom_dir_count(void) { return s_rom_dir_count; }
+const char *lm_core_rom_dir(int i) { return s_rom_dirs[i]; }
+const char *lm_core_rom_dir_label(int i) { return s_rom_labels[i]; }
+const CoreFrame *lm_core_frame(void) { return &s_frame; }
 
-int core_load(const char *path)
+void *lm_core_borrow_frame_buffer(void)
+{
+    s_frame.valid = 0;   /* Inhalt wird überschrieben; nächster retro_run liefert neu */
+    return s_tex;
+}
+
+int lm_core_load(const char *path)
 {
     struct retro_game_info gi;
     memset(&gi, 0, sizeof(gi));
@@ -304,9 +348,9 @@ int core_load(const char *path)
 
     if (!s_info.need_fullpath) {
         size_t size = 0;
-        s_game_data = fs_read_all(path, &size);
+        s_game_data = lm_fs_read_all(path, &size);
         if (!s_game_data) {
-            fs_log("[Lumora] Datei nicht lesbar: %s\n", path);
+            lm_fs_log("[Lumora] Datei nicht lesbar: %s\n", path);
             return -1;
         }
         gi.data = s_game_data;
@@ -315,17 +359,17 @@ int core_load(const char *path)
 
     s_frame.valid = 0;
     if (!retro_load_game(&gi)) {
-        fs_log("[Lumora] Kern konnte Spiel nicht laden: %s\n", path);
+        lm_fs_log("[Lumora] Kern konnte Spiel nicht laden: %s\n", path);
         free(s_game_data);
         s_game_data = NULL;
         return -1;
     }
 
     snprintf(s_game_path, sizeof(s_game_path), "%s", path);
-    fs_stem(path, s_game_stem, sizeof(s_game_stem));
+    lm_fs_stem(path, s_game_stem, sizeof(s_game_stem));
     retro_get_system_av_info(&s_av);
     update_aspect();
-    audio_set_input_rate(s_av.timing.sample_rate);
+    lm_audio_set_input_rate(s_av.timing.sample_rate);
 
     /* Batteriespeicher (SRAM) laden */
     size_t sram = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
@@ -333,14 +377,14 @@ int core_load(const char *path)
     if (sram && ptr) {
         char p[FS_PATH_MAX];
         snprintf(p, sizeof(p), "%s/%s.srm", s_save_dir, s_game_stem);
-        fs_read_into(p, ptr, sram);
+        lm_fs_read_into(p, ptr, sram);
     }
     s_loaded = 1;
-    fs_log("[Lumora] Gestartet: %s (%.0f Hz Ton, %.2f fps)\n", path, s_av.timing.sample_rate, s_av.timing.fps);
+    lm_fs_log("[Lumora] Gestartet: %s (%.0f Hz Ton, %.2f fps)\n", path, s_av.timing.sample_rate, s_av.timing.fps);
     return 0;
 }
 
-int core_sram_save(void)
+int lm_core_sram_save(void)
 {
     if (!s_loaded)
         return -1;
@@ -350,14 +394,14 @@ int core_sram_save(void)
         return 0;
     char p[FS_PATH_MAX];
     snprintf(p, sizeof(p), "%s/%s.srm", s_save_dir, s_game_stem);
-    return fs_write_all(p, ptr, sram);
+    return lm_fs_write_all(p, ptr, sram);
 }
 
-void core_unload(void)
+void lm_core_unload(void)
 {
     if (!s_loaded)
         return;
-    core_sram_save();
+    lm_core_sram_save();
     retro_unload_game();
     free(s_game_data);
     s_game_data = NULL;
@@ -365,12 +409,12 @@ void core_unload(void)
     s_frame.valid = 0;
 }
 
-void core_run_frame(void)
+void lm_core_run_frame(void)
 {
     retro_run();
 }
 
-void core_reset(void)
+void lm_core_reset(void)
 {
     retro_reset();
 }
@@ -380,7 +424,7 @@ static void state_path(int slot, char *out, size_t n)
     snprintf(out, n, "%s/%s.st%d", s_save_dir, s_game_stem, slot);
 }
 
-int core_state_save(int slot)
+int lm_core_state_save(int slot)
 {
     size_t size = retro_serialize_size();
     if (!size)
@@ -392,42 +436,42 @@ int core_state_save(int slot)
     if (retro_serialize(buf, size)) {
         char p[FS_PATH_MAX];
         state_path(slot, p, sizeof(p));
-        rc = fs_write_all(p, buf, size);
+        rc = lm_fs_write_all(p, buf, size);
     }
     free(buf);
     return rc;
 }
 
-int core_state_load(int slot)
+int lm_core_state_load(int slot)
 {
     char p[FS_PATH_MAX];
     state_path(slot, p, sizeof(p));
     size_t size = 0;
-    void *buf = fs_read_all(p, &size);
+    void *buf = lm_fs_read_all(p, &size);
     if (!buf)
         return -1;
     int rc = retro_unserialize(buf, size) ? 0 : -1;
     free(buf);
-    audio_clear();
+    lm_audio_clear();
     return rc;
 }
 
-int core_state_exists(int slot)
+int lm_core_state_exists(int slot)
 {
     char p[FS_PATH_MAX];
     state_path(slot, p, sizeof(p));
-    return fs_exists(p);
+    return lm_fs_exists(p);
 }
 
-const char *core_osd_text(void) { return s_osd_frames > 0 ? s_osd : NULL; }
+const char *lm_core_osd_text(void) { return s_osd_frames > 0 ? s_osd : NULL; }
 
-void core_osd(const char *text, int frames)
+void lm_core_osd(const char *text, int frames)
 {
     snprintf(s_osd, sizeof(s_osd), "%s", text ? text : "");
     s_osd_frames = frames > 0 ? frames : 120;
 }
 
-void core_osd_tick(void)
+void lm_core_osd_tick(void)
 {
     if (s_osd_frames > 0)
         s_osd_frames--;

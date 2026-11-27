@@ -53,13 +53,15 @@ Interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mo
 
 Fertig:
 - Hülle für libretro-Kerne: Grafik über die PSP-GPU, Ton mit Ratenanpassung, Tasten, Batteriespeicher
-- ROM-Auswahl, Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter
-- **Game Boy Advance** (gpSP) und **Game Boy / Color** (Gambatte) bauen als EBOOT und laufen in PPSSPP 1.20.4 (Bild, Pause-Menü, Speichern/Laden per Selbsttest geprüft)
+- ROM-Auswahl, Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter, Standbild als Hintergrund
+- **9 Kerne** als eigene EBOOTs: GBA (gpSP), Game Boy/Color (Gambatte), NES (FCEUmm), SNES (Snes9x 2005), Sega Mega Drive/Master System/Game Gear (PicoDrive), Neo Geo Pocket (RACE), PC Engine (Beetle PCE Fast), WonderSwan (Beetle WonderSwan), Atari Lynx (Handy)
+- In PPSSPP 1.20.4 geprüft: alle 9 starten; GBA, GB, NES und Master System spielen eigene Test-ROMs, Speichern/Laden per Selbsttest bestätigt
 - Eigene Schrift (Inter, eingebettet) – unabhängig von den PSP-Systemschriften
 
 Als Nächstes:
 - Test auf echter PSP-Hardware (Ton und Geschwindigkeit)
-- Weitere Kerne (FCEUmm, Snes9x 2005, PicoDrive, RACE, Beetle PCE/WonderSwan, Handy)
+- Neo Geo (MVS/AES) über NJEMU, Atari 2600
+- Spielstand-Vorschaubilder, Einstellungen pro Spiel, Kern-Optionen
 - Lumora-Startbildschirm, der alle Systeme und die PSP-/PS1-Spiele vom Memory Stick listet
 - Cover und Beschreibungen, Lumora Sync
 
@@ -79,7 +81,7 @@ assets/third-party/  Logos der Systeme (Wikimedia Commons) mit Quellen- und Mark
 docs/                Recherche, Screenshots
 mockup/              Interaktives HTML-Mockup
 src/                 Lumora-Hülle (C): platform/ (GPU, Ton, Tasten, Dateien), core/ (libretro), ui/
-third_party/cores/   Emulator-Kerne als Git-Submodule (gpSP, Gambatte)
+third_party/cores/   Emulator-Kerne als Git-Submodule (9 Kerne)
 assets/eboot/        ICON0/PIC1 für das PSP-Menü
 tools/               Generatoren für Logo und Grafiken, Logo-Übersicht
 ```

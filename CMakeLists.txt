@@ -20,12 +20,13 @@ add_library(lumora_shell STATIC
   src/platform/fs.c
   src/ui/theme.c
   src/ui/screens.c
+  src/platform/mman_psp.c
 )
 target_include_directories(lumora_shell PUBLIC src)
 
 set(LUMORA_PSP_LIBS
   pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu
-  stdc++ m pspdebug pspnet pspnet_inet)
+  stdc++ z m pspdebug pspnet pspnet_inet)
 
 # ---------------------------------------------------------------- Kerne
 # Teile von libretro-common, die Kerne bei statischem Linken vom Frontend erwarten.
@@ -34,17 +35,29 @@ set(LIBRETRO_COMMON_FILES
   compat/compat_strl.c compat/fopen_utf8.c encodings/encoding_utf.c
   file/file_path.c file/file_path_io.c streams/file_stream.c
   streams/file_stream_transforms.c string/stdstring.c time/rtime.c
-  vfs/vfs_implementation.c)
+  vfs/vfs_implementation.c encodings/encoding_crc32.c
+  formats/png/rpng.c streams/trans_stream.c streams/trans_stream_zlib.c streams/trans_stream_pipe.c)
 
 # lumora_core(<name> <system-id> <anzeigename> <kern-verzeichnis>
-#             [COMMON <libretro-common-pfad im kern>] [MAKE_ARGS …])
+#             [DIRS <ROM-Ordner, kommagetrennt>] [COMMON <libretro-common-pfad im kern>]
+#             [NOSPACE_MAKEFILE <makefile>] [MAKE_ARGS …])
+# NOSPACE_MAKEFILE: erzeugt Makefile.lumora ohne realpath-Include (Projektpfad enthält Leerzeichen).
 function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
-  cmake_parse_arguments(LC "" "COMMON" "MAKE_ARGS" ${ARGN})
+  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE" "MAKE_ARGS" ${ARGN})
+  if(NOT LC_DIRS)
+    set(LC_DIRS ${SYS_ID})
+  endif()
+  set(pre_cmd "")
+  if(LC_NOSPACE_MAKEFILE)
+    set(pre_cmd COMMAND sh ${CMAKE_SOURCE_DIR}/tools/nospace_makefile.sh ${LC_NOSPACE_MAKEFILE} Makefile.lumora)
+    list(APPEND LC_MAKE_ARGS -f Makefile.lumora)
+  endif()
   set(core_src ${CMAKE_SOURCE_DIR}/third_party/cores/${CORE_DIR})
   set(core_lib ${core_src}/${NAME}_libretro_psp1.a)
 
   add_custom_command(
     OUTPUT ${core_lib}
+    ${pre_cmd}
     COMMAND ${CMAKE_COMMAND} -E env PSPDEV=$ENV{PSPDEV} PATH=$ENV{PSPDEV}/bin:$ENV{PATH}
             make ${LC_MAKE_ARGS} platform=psp1 -j8
     WORKING_DIRECTORY ${core_src}
@@ -59,15 +72,21 @@ function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
   target_compile_definitions(${target} PRIVATE
     LUMORA_SYSTEM_ID="${SYS_ID}"
     LUMORA_SYSTEM_NAME="${SYS_NAME}"
+    LUMORA_ROM_DIRS="${LC_DIRS}"
     LUMORA_MODULE_NAME="Lumora ${SYS_ID}")
   set(extra_libs "")
   if(LC_COMMON)
     set(common_dir ${core_src}/${LC_COMMON})
-    list(TRANSFORM LIBRETRO_COMMON_FILES PREPEND ${common_dir}/ OUTPUT_VARIABLE common_src)
+    set(common_src "")
+    foreach(f ${LIBRETRO_COMMON_FILES})
+      if(EXISTS ${common_dir}/${f})
+        list(APPEND common_src ${common_dir}/${f})
+      endif()
+    endforeach()
     add_library(retro_common_${NAME} STATIC ${common_src})
     target_include_directories(retro_common_${NAME} PRIVATE ${common_dir}/include)
     target_compile_options(retro_common_${NAME} PRIVATE -w)
-    target_compile_definitions(retro_common_${NAME} PRIVATE __LIBRETRO__ HAVE_STRINGS_H)
+    target_compile_definitions(retro_common_${NAME} PRIVATE __LIBRETRO__ HAVE_STRINGS_H HAVE_ZLIB)
     set(extra_libs retro_common_${NAME})
   endif()
   target_link_libraries(${target} PRIVATE lumora_shell ${core_lib} ${extra_libs} ${LUMORA_PSP_LIBS})
@@ -86,3 +105,12 @@ endfunction()
 lumora_core(gpsp     GBA "Game Boy Advance" gpsp)
 lumora_core(gambatte GB  "Game Boy / Color" gambatte
   COMMON libgambatte/libretro-common MAKE_ARGS -f Makefile.libretro)
+lumora_core(fceumm NES "NES / Famicom" fceumm
+  COMMON src/drivers/libretro/libretro-common MAKE_ARGS -f Makefile.libretro)
+lumora_core(snes9x2005 SNES "Super Nintendo" snes9x2005 COMMON libretro-common)
+lumora_core(picodrive SEGA "Sega MD · SMS · GG" picodrive
+  DIRS "MD,SMS,GG" NOSPACE_MAKEFILE Makefile.libretro COMMON platform/libretro/libretro-common)
+lumora_core(race NGP "Neo Geo Pocket" race COMMON libretro-common)
+lumora_core(mednafen_pce_fast PCE "PC Engine" beetle-pce-fast COMMON libretro-common)
+lumora_core(mednafen_wswan WS "WonderSwan" beetle-wswan COMMON libretro-common)
+lumora_core(handy LYNX "Atari Lynx" handy COMMON libretro-common)

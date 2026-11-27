@@ -9,7 +9,7 @@
 #include <string.h>
 #include <strings.h>
 
-void fs_mkdirs(const char *path)
+void lm_fs_mkdirs(const char *path)
 {
     char tmp[FS_PATH_MAX];
     snprintf(tmp, sizeof(tmp), "%s", path);
@@ -27,13 +27,13 @@ void fs_mkdirs(const char *path)
     sceIoMkdir(tmp, 0777);
 }
 
-int fs_exists(const char *path)
+int lm_fs_exists(const char *path)
 {
     SceIoStat st;
     return sceIoGetstat(path, &st) >= 0;
 }
 
-void *fs_read_all(const char *path, size_t *out_size)
+void *lm_fs_read_all(const char *path, size_t *out_size)
 {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     if (fd < 0)
@@ -51,7 +51,7 @@ void *fs_read_all(const char *path, size_t *out_size)
     return buf;
 }
 
-int fs_read_into(const char *path, void *buf, size_t size)
+int lm_fs_read_into(const char *path, void *buf, size_t size)
 {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     if (fd < 0)
@@ -61,7 +61,7 @@ int fs_read_into(const char *path, void *buf, size_t size)
     return n;
 }
 
-int fs_write_all(const char *path, const void *buf, size_t size)
+int lm_fs_write_all(const char *path, const void *buf, size_t size)
 {
     SceUID fd = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (fd < 0)
@@ -96,7 +96,7 @@ static int cmp_entry(const void *a, const void *b)
     return strcasecmp(((const FsEntry *)a)->name, ((const FsEntry *)b)->name);
 }
 
-int fs_list(const char *dir, const char *exts, FsEntry *out, int max)
+int lm_fs_list(const char *dir, const char *exts, FsEntry *out, int max)
 {
     SceUID d = sceIoDopen(dir);
     if (d < 0)
@@ -108,6 +108,7 @@ int fs_list(const char *dir, const char *exts, FsEntry *out, int max)
         if (FIO_S_ISREG(ent.d_stat.st_mode) && ent.d_name[0] != '.' && ext_allowed(ent.d_name, exts)) {
             snprintf(out[count].name, sizeof(out[count].name), "%s", ent.d_name);
             out[count].size = (unsigned long)ent.d_stat.st_size;
+            out[count].tag = 0;
             count++;
         }
         memset(&ent, 0, sizeof(ent));
@@ -117,7 +118,12 @@ int fs_list(const char *dir, const char *exts, FsEntry *out, int max)
     return count;
 }
 
-void fs_stem(const char *path, char *out, size_t out_size)
+void lm_fs_sort(FsEntry *entries, int count)
+{
+    qsort(entries, count, sizeof(FsEntry), cmp_entry);
+}
+
+void lm_fs_stem(const char *path, char *out, size_t out_size)
 {
     const char *slash = strrchr(path, '/');
     const char *name = slash ? slash + 1 : path;
@@ -127,7 +133,7 @@ void fs_stem(const char *path, char *out, size_t out_size)
         *dot = 0;
 }
 
-void fs_log(const char *fmt, ...)
+void lm_fs_log(const char *fmt, ...)
 {
     char line[512];
     va_list ap;

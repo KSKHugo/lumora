@@ -26,7 +26,7 @@ static double s_in_rate = 32768.0;
 static double s_pos;           /* Position im aktuellen Eingabeblock, >= -1 */
 static int16_t s_prev_l, s_prev_r;
 
-static int audio_thread(SceSize args, void *argp)
+static int lm_audio_thread(SceSize args, void *argp)
 {
     (void)args; (void)argp;
     static int16_t __attribute__((aligned(64))) out[CHUNK * 2];
@@ -47,16 +47,16 @@ static int audio_thread(SceSize args, void *argp)
     return 0;
 }
 
-void audio_init(void)
+void lm_audio_init(void)
 {
     sceAudioSRCChReserve(CHUNK, OUT_RATE, 2);
     s_running = 1;
-    s_thread = sceKernelCreateThread("lumora_audio", audio_thread, 0x12, 0x4000, PSP_THREAD_ATTR_USER, NULL);
+    s_thread = sceKernelCreateThread("lumora_audio", lm_audio_thread, 0x12, 0x4000, PSP_THREAD_ATTR_USER, NULL);
     if (s_thread >= 0)
         sceKernelStartThread(s_thread, 0, NULL);
 }
 
-void audio_shutdown(void)
+void lm_audio_shutdown(void)
 {
     s_running = 0;
     if (s_thread >= 0) {
@@ -67,20 +67,20 @@ void audio_shutdown(void)
     sceAudioSRCChRelease();
 }
 
-void audio_set_input_rate(double rate)
+void lm_audio_set_input_rate(double rate)
 {
     s_in_rate = rate > 1000.0 ? rate : 32768.0;
-    audio_clear();
+    lm_audio_clear();
 }
 
-void audio_clear(void)
+void lm_audio_clear(void)
 {
     s_rd = s_wr;
     s_pos = 0.0;
     s_prev_l = s_prev_r = 0;
 }
 
-size_t audio_push(const int16_t *data, size_t frames)
+size_t lm_audio_push(const int16_t *data, size_t frames)
 {
     if (!frames)
         return 0;

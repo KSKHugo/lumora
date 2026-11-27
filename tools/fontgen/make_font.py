@@ -29,7 +29,7 @@ lines = ["/* Automatisch erzeugt von tools/fontgen/make_font.py – nicht von Ha
 faces = []
 for i, f in enumerate(data["faces"]):
     alpha = base64.b64decode(f["alpha"])
-    lines.append(f"static const uint8_t __attribute__((aligned(16))) font_atlas_{i}[{len(alpha)}] = {{")
+    lines.append(f"static const uint8_t __attribute__((aligned(64))) font_atlas_{i}[{len(alpha)}] = {{")
     for j in range(0, len(alpha), 32):
         lines.append("  " + ",".join(str(b) for b in alpha[j:j + 32]) + ",")
     lines.append("};")

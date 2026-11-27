@@ -14,22 +14,22 @@ static const InputStep *s_script;
 static int s_script_len;
 static uint32_t s_frame;
 
-void input_set_script(const InputStep *steps, int count)
+void lm_input_set_script(const InputStep *steps, int count)
 {
     s_script = steps;
     s_script_len = count;
     s_frame = 0;
 }
 
-uint32_t input_frame(void) { return s_frame; }
+uint32_t lm_input_frame(void) { return s_frame; }
 
-void input_init(void)
+void lm_input_init(void)
 {
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
 }
 
-void input_update(void)
+void lm_input_update(void)
 {
     SceCtrlData pad;
     sceCtrlPeekBufferPositive(&pad, 1);
@@ -55,23 +55,23 @@ void input_update(void)
         s_repeat_timer = 0;
 }
 
-uint32_t input_held(void) { return s_held; }
+uint32_t lm_input_held(void) { return s_held; }
 
-uint32_t input_pressed(void) { return s_held & ~s_prev; }
+uint32_t lm_input_pressed(void) { return s_held & ~s_prev; }
 
-uint32_t input_repeat(void)
+uint32_t lm_input_repeat(void)
 {
-    uint32_t r = input_pressed();
+    uint32_t r = lm_input_pressed();
     const uint32_t dirs = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT | PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER;
     if (s_repeat_timer > REPEAT_DELAY && ((s_repeat_timer - REPEAT_DELAY) % REPEAT_RATE) == 0)
         r |= s_held & dirs;
     return r;
 }
 
-void input_wait_release(void)
+void lm_input_wait_release(void)
 {
     do {
         sceDisplayWaitVblankStart();
-        input_update();
+        lm_input_update();
     } while (s_held);
 }

@@ -6,3 +6,24 @@
 	path = third_party/cores/gpsp
 	url = https://github.com/libretro/gpsp.git
 	ignore = dirty
+[submodule "third_party/cores/fceumm"]
+	path = third_party/cores/fceumm
+	url = https://github.com/libretro/libretro-fceumm.git
+[submodule "third_party/cores/snes9x2005"]
+	path = third_party/cores/snes9x2005
+	url = https://github.com/libretro/snes9x2005.git
+[submodule "third_party/cores/picodrive"]
+	path = third_party/cores/picodrive
+	url = https://github.com/libretro/picodrive.git
+[submodule "third_party/cores/race"]
+	path = third_party/cores/race
+	url = https://github.com/libretro/RACE.git
+[submodule "third_party/cores/beetle-pce-fast"]
+	path = third_party/cores/beetle-pce-fast
+	url = https://github.com/libretro/beetle-pce-fast-libretro.git
+[submodule "third_party/cores/beetle-wswan"]
+	path = third_party/cores/beetle-wswan
+	url = https://github.com/libretro/beetle-wswan-libretro.git
+[submodule "third_party/cores/handy"]
+	path = third_party/cores/handy
+	url = https://github.com/libretro/libretro-handy.git

@@ -21,19 +21,20 @@ typedef enum { FONT_REGULAR, FONT_BOLD } FontKind;
 typedef enum { ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT } TextAlign;
 typedef enum { BTN_CROSS, BTN_CIRCLE, BTN_TRIANGLE, BTN_SQUARE } ButtonGlyph;
 
-void theme_init(void);
-void theme_shutdown(void);
-void theme_tick(void);   /* Animationszeit weiterzählen */
+void lm_theme_init(void);
+void lm_theme_shutdown(void);
+void lm_theme_tick(void);
+void lm_theme_debug(const char *when);   /* Animationszeit weiterzählen */
 
-float text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s);
-float text_width(FontKind f, float size, const char *s);
+float lm_text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s);
+float lm_text_width(FontKind f, float size, const char *s);
 
-void theme_background(uint32_t top, uint32_t bottom);
-void theme_header(const char *title, const char *subtitle);
+void lm_theme_background(uint32_t top, uint32_t bottom);
+void lm_theme_header(const char *title, const char *subtitle);
 /* Fußzeile: abwechselnd Glyph-Typ und Text, z. B. BTN_CROSS, "Spielen", -1 */
-void theme_hints(int count, const ButtonGlyph *glyphs, const char *const *labels, const char *right);
-void theme_glyph(ButtonGlyph g, float cx, float cy);
-void theme_row(float x, float y, float w, float h, int selected);
-void theme_toast(const char *text);
+void lm_theme_hints(int count, const ButtonGlyph *glyphs, const char *const *labels, const char *right);
+void lm_theme_glyph(ButtonGlyph g, float cx, float cy);
+void lm_theme_row(float x, float y, float w, float h, int selected);
+void lm_theme_toast(const char *text);
 
 #endif

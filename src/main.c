@@ -26,11 +26,14 @@
 PSP_MODULE_INFO(LUMORA_MODULE_NAME, PSP_MODULE_USER, 0, 1);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 PSP_MAIN_THREAD_STACK_SIZE_KB(1024);
-PSP_HEAP_SIZE_KB(-2048);
+PSP_HEAP_SIZE_KB(-1024);
 
 volatile int g_quit_requested;
 
-static const LumoraSystem k_system = { LUMORA_SYSTEM_ID, LUMORA_SYSTEM_NAME };
+#ifndef LUMORA_ROM_DIRS
+#define LUMORA_ROM_DIRS LUMORA_SYSTEM_ID
+#endif
+static const LumoraSystem k_system = { LUMORA_SYSTEM_ID, LUMORA_SYSTEM_NAME, LUMORA_ROM_DIRS };
 
 /* ---------------------------------------------------------------- HOME-Taste */
 
@@ -65,28 +68,28 @@ static void setup_callbacks(void)
 static void run_game(const char *path)
 {
     char title[256];
-    fs_stem(path, title, sizeof(title));
-    input_wait_release();
-    core_osd("SELECT + START: Menü", 180);
+    lm_fs_stem(path, title, sizeof(title));
+    lm_input_wait_release();
+    lm_core_osd("SELECT + START: Menü", 180);
 
     while (!g_quit_requested) {
-        input_update();
-        if ((input_held() & MENU_COMBO) == MENU_COMBO && (input_pressed() & MENU_COMBO)) {
-            if (screen_pause(title) == PAUSE_QUIT_GAME)
+        lm_input_update();
+        if ((lm_input_held() & MENU_COMBO) == MENU_COMBO && (lm_input_pressed() & MENU_COMBO)) {
+            if (lm_screen_pause(title) == PAUSE_QUIT_GAME)
                 break;
-            audio_clear();
+            lm_audio_clear();
             continue;
         }
 
-        core_run_frame();
-        core_osd_tick();
-        theme_tick();
+        lm_core_run_frame();
+        lm_core_osd_tick();
+        lm_theme_tick();
 
-        gfx_begin(RGB(0, 0, 0));
+        lm_gfx_begin(RGB(0, 0, 0));
         draw_game_frame(0xFFFFFFFF);
-        if (core_osd_text())
-            theme_toast(core_osd_text());
-        gfx_end(1);
+        if (lm_core_osd_text())
+            lm_theme_toast(lm_core_osd_text());
+        lm_gfx_end(1);
     }
 }
 
@@ -106,12 +109,12 @@ int main(int argc, char *argv[])
     setup_callbacks();
     scePowerSetClockFrequency(333, 333, 166);
 
-    fs_mkdirs(LUMORA_ROOT);
-    gfx_init();
-    theme_init();
-    input_init();
-    audio_init();
-    core_init(&k_system);
+    lm_fs_mkdirs(LUMORA_ROOT);
+    lm_gfx_init();
+    lm_theme_init();
+    lm_input_init();
+    lm_audio_init();
+    lm_core_init(&k_system);
 
     char path[FS_PATH_MAX];
     char autostart[FS_PATH_MAX] = "";
@@ -120,7 +123,7 @@ int main(int argc, char *argv[])
     /* Entwickler-Hilfe: ms0:/LUMORA/autostart.txt mit einem ROM-Pfad startet das Spiel direkt. */
     if (!direct) {
         size_t n = 0;
-        char *txt = fs_read_all(LUMORA_ROOT "/autostart.txt", &n);
+        char *txt = lm_fs_read_all(LUMORA_ROOT "/autostart.txt", &n);
         if (txt) {
             size_t len = 0;   /* Puffer ist nicht nullterminiert */
             while (len < n && txt[len] != '\r' && txt[len] != '\n')
@@ -138,8 +141,8 @@ int main(int argc, char *argv[])
                         { 520, 521, PSP_CTRL_DOWN },                      /* → Laden */
                         { 550, 551, PSP_CTRL_CROSS },                     /* laden, zurück ins Spiel */
                     };
-                    input_set_script(script, sizeof(script) / sizeof(script[0]));
-                    fs_log("[Lumora] Selbsttest aktiv\n");
+                    lm_input_set_script(script, sizeof(script) / sizeof(script[0]));
+                    lm_fs_log("[Lumora] Selbsttest aktiv\n");
                 }
             }
             free(txt);
@@ -150,24 +153,24 @@ int main(int argc, char *argv[])
     while (!g_quit_requested) {
         if (direct) {
             snprintf(path, sizeof(path), "%s", direct_path);
-        } else if (!screen_browser(k_system.name, path, sizeof(path))) {
+        } else if (!lm_screen_browser(k_system.name, path, sizeof(path))) {
             break;
         }
 
-        if (core_load(path) == 0) {
+        if (lm_core_load(path) == 0) {
             run_game(path);
-            core_unload();
+            lm_core_unload();
         } else {
-            screen_message("Spiel konnte nicht gestartet werden", "Details stehen in ms0:/LUMORA/lumora.log");
+            lm_screen_message("Spiel konnte nicht gestartet werden", "Details stehen in ms0:/LUMORA/lumora.log");
         }
         if (direct)
             break;
     }
 
-    core_deinit();
-    audio_shutdown();
-    theme_shutdown();
-    gfx_shutdown();
+    lm_core_deinit();
+    lm_audio_shutdown();
+    lm_theme_shutdown();
+    lm_gfx_shutdown();
     sceKernelExitGame();
     return 0;
 }

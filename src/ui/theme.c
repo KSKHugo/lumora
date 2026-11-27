@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "font_data.h"
+#include "../platform/fs.h"
 
 static float s_time;
 
@@ -17,12 +18,12 @@ static float s_time;
  * Die Atlanten sind 8-Bit-Alphawerte (GU_PSM_T8). Eine Graustufen-CLUT macht daraus
  * weiße Pixel mit Alpha; die Textfarbe kommt per GU_TFX_MODULATE aus der Vertex-Farbe. */
 
-static uint32_t __attribute__((aligned(16))) s_clut[256];
+static uint32_t __attribute__((aligned(64))) s_clut[256];
 static uint8_t s_glyph_of[0x2200];   /* Codepoint → Glyphindex + 1 (0 = fehlt) */
 
 typedef struct { float u, v; uint32_t color; float x, y, z; } GlyphVert;
 
-void theme_init(void)
+void lm_theme_init(void)
 {
     for (int i = 0; i < 256; i++)
         s_clut[i] = ((uint32_t)i << 24) | 0x00FFFFFFu;
@@ -35,9 +36,21 @@ void theme_init(void)
             s_glyph_of[font_codepoints[i]] = (uint8_t)(i + 1);
 }
 
-void theme_shutdown(void) {}
+void lm_theme_shutdown(void) {}
 
-void theme_tick(void) { s_time += 1.0f / 60.0f; }
+void lm_theme_debug(const char *when)
+{
+    uint32_t a = 0, c = 0;
+    for (int f = 0; f < FONT_FACES; f++)
+        for (int i = 0; i < font_faces[f].w * font_faces[f].h; i++)
+            a += font_faces[f].atlas[i];
+    for (int i = 0; i < 256; i++)
+        c += s_clut[i];
+    lm_fs_log("[Lumora] Debug %s: Atlas-Summe=%u CLUT-Summe=%u clut=%p atlas0=%p\n", when, (unsigned)a, (unsigned)c,
+              (void *)s_clut, (const void *)font_faces[0].atlas);
+}
+
+void lm_theme_tick(void) { s_time += 1.0f / 60.0f; }
 
 /* size wie bisher (0,5–0,8) → Pixelhöhe ≈ size × 20 */
 static const FontFace *pick_face(FontKind f, float size, float *scale)
@@ -76,7 +89,7 @@ static int glyph_index(uint32_t cp)
     return g ? g - 1 : s_glyph_of['?'] - 1;
 }
 
-float text_width(FontKind f, float size, const char *s)
+float lm_text_width(FontKind f, float size, const char *s)
 {
     if (!s)
         return 0.0f;
@@ -109,13 +122,13 @@ static void draw_run(const FontFace *ff, float scale, float x, float y, uint32_t
     sceGuDrawArray(GU_SPRITES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, k, 0, v);
 }
 
-float text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s)
+float lm_text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s)
 {
     if (!s || !*s)
         return x;
     float scale;
     const FontFace *ff = pick_face(f, size, &scale);
-    float w = text_width(f, size, s);
+    float w = lm_text_width(f, size, s);
     if (a == ALIGN_CENTER) x -= w / 2.0f;
     if (a == ALIGN_RIGHT) x -= w;
     if (scale == 1.0f) { x = floorf(x + 0.5f); y = floorf(y + 0.5f); }
@@ -151,12 +164,12 @@ static void wave(float base, float amp, float freq, float speed, float phase, ui
         pts[2 * i] = x;
         pts[2 * i + 1] = base + sinf(x * freq + t) * amp + sinf(x * freq * 0.37f - t * 0.6f) * amp * 0.5f;
     }
-    gfx_line_strip(pts, N, color);
+    lm_gfx_line_strip(pts, N, color);
 }
 
-void theme_background(uint32_t top, uint32_t bottom)
+void lm_theme_background(uint32_t top, uint32_t bottom)
 {
-    gfx_rect_vgrad(0, 0, SCR_W, SCR_H, top, bottom);
+    lm_gfx_rect_vgrad(0, 0, SCR_W, SCR_H, top, bottom);
     wave(186, 18, 0.012f, 0.6f, 0.0f, RGBA(0x38, 0xE1, 0xFF, 0x70));
     wave(194, 14, 0.010f, 0.45f, 1.7f, RGBA(0x8B, 0x5C, 0xF6, 0x60));
     wave(200, 20, 0.008f, 0.35f, 3.1f, RGBA(0xF4, 0x72, 0xB6, 0x40));
@@ -168,19 +181,19 @@ void theme_background(uint32_t top, uint32_t bottom)
 static void logo_mark(float x, float y)
 {
     /* Kleines Lumora-Zeichen: Kapsel mit Welle */
-    gfx_rect_hgrad(x, y, 18, 10, C_CYAN, C_PINK);
-    gfx_rect(x + 1.5f, y + 1.5f, 15, 7, C_NAVY_TOP);
+    lm_gfx_rect_hgrad(x, y, 18, 10, C_CYAN, C_PINK);
+    lm_gfx_rect(x + 1.5f, y + 1.5f, 15, 7, C_NAVY_TOP);
     float pts[] = { x + 2, y + 7, x + 6, y + 3.5f, x + 9, y + 5, x + 12, y + 6.5f, x + 16, y + 3 };
-    gfx_line_strip(pts, 5, C_CYAN);
+    lm_gfx_line_strip(pts, 5, C_CYAN);
 }
 
-void theme_header(const char *title, const char *subtitle)
+void lm_theme_header(const char *title, const char *subtitle)
 {
-    gfx_rect_vgrad(0, 0, SCR_W, 22, RGBA(0, 0, 0, 0x50), RGBA(0, 0, 0, 0x00));
+    lm_gfx_rect_vgrad(0, 0, SCR_W, 22, RGBA(0, 0, 0, 0x50), RGBA(0, 0, 0, 0x00));
     logo_mark(8, 6);
-    float x = text_draw(FONT_BOLD, 32, 15, 0.62f, C_TEXT, ALIGN_LEFT, title);
+    float x = lm_text_draw(FONT_BOLD, 32, 15, 0.62f, C_TEXT, ALIGN_LEFT, title);
     if (subtitle)
-        text_draw(FONT_REGULAR, x + 8, 15, 0.55f, C_MUTED, ALIGN_LEFT, subtitle);
+        lm_text_draw(FONT_REGULAR, x + 8, 15, 0.55f, C_MUTED, ALIGN_LEFT, subtitle);
 
     char right[64];
     ScePspDateTime t;
@@ -190,65 +203,65 @@ void theme_header(const char *title, const char *subtitle)
         snprintf(right, sizeof(right), "%d %%   %02d:%02d", bat, t.hour, t.minute);
     else
         snprintf(right, sizeof(right), "%02d:%02d", t.hour, t.minute);
-    text_draw(FONT_REGULAR, SCR_W - 8, 15, 0.55f, C_TEXT, ALIGN_RIGHT, right);
+    lm_text_draw(FONT_REGULAR, SCR_W - 8, 15, 0.55f, C_TEXT, ALIGN_RIGHT, right);
 }
 
 /* ---------------------------------------------------------------- Tasten-Symbole */
 
-void theme_glyph(ButtonGlyph g, float cx, float cy)
+void lm_theme_glyph(ButtonGlyph g, float cx, float cy)
 {
-    gfx_circle(cx, cy, 6.0f, RGBA(0xFF, 0xFF, 0xFF, 0x28), 1);
+    lm_gfx_circle(cx, cy, 6.0f, RGBA(0xFF, 0xFF, 0xFF, 0x28), 1);
     switch (g) {
     case BTN_CROSS: {
         float a[] = { cx - 3, cy - 3, cx + 3, cy + 3 };
         float b[] = { cx + 3, cy - 3, cx - 3, cy + 3 };
-        gfx_line_strip(a, 2, RGB(0x9C, 0xC2, 0xFF));
-        gfx_line_strip(b, 2, RGB(0x9C, 0xC2, 0xFF));
+        lm_gfx_line_strip(a, 2, RGB(0x9C, 0xC2, 0xFF));
+        lm_gfx_line_strip(b, 2, RGB(0x9C, 0xC2, 0xFF));
         break;
     }
     case BTN_CIRCLE:
-        gfx_circle(cx, cy, 3.4f, RGB(0xFF, 0x8A, 0x9B), 0);
+        lm_gfx_circle(cx, cy, 3.4f, RGB(0xFF, 0x8A, 0x9B), 0);
         break;
     case BTN_TRIANGLE: {
         float t[] = { cx, cy - 3.6f, cx + 3.6f, cy + 2.6f, cx - 3.6f, cy + 2.6f, cx, cy - 3.6f };
-        gfx_line_strip(t, 4, RGB(0x6E, 0xF0, 0xBD));
+        lm_gfx_line_strip(t, 4, RGB(0x6E, 0xF0, 0xBD));
         break;
     }
     case BTN_SQUARE: {
         float s[] = { cx - 3, cy - 3, cx + 3, cy - 3, cx + 3, cy + 3, cx - 3, cy + 3, cx - 3, cy - 3 };
-        gfx_line_strip(s, 5, RGB(0xFF, 0xA3, 0xE3));
+        lm_gfx_line_strip(s, 5, RGB(0xFF, 0xA3, 0xE3));
         break;
     }
     }
 }
 
-void theme_hints(int count, const ButtonGlyph *glyphs, const char *const *labels, const char *right)
+void lm_theme_hints(int count, const ButtonGlyph *glyphs, const char *const *labels, const char *right)
 {
-    gfx_rect_vgrad(0, SCR_H - 24, SCR_W, 24, RGBA(0, 0, 0, 0x00), RGBA(0, 0, 0, 0x90));
+    lm_gfx_rect_vgrad(0, SCR_H - 24, SCR_W, 24, RGBA(0, 0, 0, 0x00), RGBA(0, 0, 0, 0x90));
     float x = 12;
     for (int i = 0; i < count; i++) {
-        theme_glyph(glyphs[i], x + 6, SCR_H - 11);
-        x = text_draw(FONT_REGULAR, x + 15, SCR_H - 7, 0.55f, C_TEXT, ALIGN_LEFT, labels[i]) + 12;
+        lm_theme_glyph(glyphs[i], x + 6, SCR_H - 11);
+        x = lm_text_draw(FONT_REGULAR, x + 15, SCR_H - 7, 0.55f, C_TEXT, ALIGN_LEFT, labels[i]) + 12;
     }
     if (right)
-        text_draw(FONT_REGULAR, SCR_W - 10, SCR_H - 7, 0.55f, C_MUTED, ALIGN_RIGHT, right);
+        lm_text_draw(FONT_REGULAR, SCR_W - 10, SCR_H - 7, 0.55f, C_MUTED, ALIGN_RIGHT, right);
 }
 
-void theme_row(float x, float y, float w, float h, int selected)
+void lm_theme_row(float x, float y, float w, float h, int selected)
 {
     if (selected) {
-        gfx_rect_hgrad(x, y, w, h, RGBA(0xFF, 0xFF, 0xFF, 0xF2), RGBA(0xFF, 0xFF, 0xFF, 0xD0));
-        gfx_rect_vgrad(x, y, 3, h, C_CYAN, C_PINK);
+        lm_gfx_rect_hgrad(x, y, w, h, RGBA(0xFF, 0xFF, 0xFF, 0xF2), RGBA(0xFF, 0xFF, 0xFF, 0xD0));
+        lm_gfx_rect_vgrad(x, y, 3, h, C_CYAN, C_PINK);
     }
 }
 
-void theme_toast(const char *text)
+void lm_theme_toast(const char *text)
 {
     if (!text || !*text)
         return;
-    float w = text_width(FONT_REGULAR, 0.6f, text) + 24;
+    float w = lm_text_width(FONT_REGULAR, 0.6f, text) + 24;
     float x = (SCR_W - w) / 2;
-    gfx_rect(x, 30, w, 22, RGBA(0x07, 0x0A, 0x19, 0xD8));
-    gfx_rect_hgrad(x, 50, w, 2, C_CYAN, C_PINK);
-    text_draw(FONT_REGULAR, SCR_W / 2.0f, 45, 0.6f, C_TEXT, ALIGN_CENTER, text);
+    lm_gfx_rect(x, 30, w, 22, RGBA(0x07, 0x0A, 0x19, 0xD8));
+    lm_gfx_rect_hgrad(x, 50, w, 2, C_CYAN, C_PINK);
+    lm_text_draw(FONT_REGULAR, SCR_W / 2.0f, 45, 0.6f, C_TEXT, ALIGN_CENTER, text);
 }

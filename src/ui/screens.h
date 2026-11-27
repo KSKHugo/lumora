@@ -16,14 +16,14 @@ extern Settings g_settings;
 extern volatile int g_quit_requested;
 
 /* ROM-Auswahl. Rückgabe: 1 = Pfad gewählt, 0 = Programm beenden. */
-int screen_browser(const char *system_name, char *out_path, size_t out_size);
+int lm_screen_browser(const char *system_name, char *out_path, size_t out_size);
 
 typedef enum { PAUSE_RESUME, PAUSE_QUIT_GAME } PauseResult;
-PauseResult screen_pause(const char *game_title);
+PauseResult lm_screen_pause(const char *game_title);
 
 /* Spielbild gemäß Einstellungen zeichnen (dim: 0xFFFFFFFF = normal). */
 void draw_game_frame(unsigned int modulate);
 
-void screen_message(const char *title, const char *text);
+void lm_screen_message(const char *title, const char *text);
 
 #endif

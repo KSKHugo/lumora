@@ -11,20 +11,22 @@
 #define RGBA(r, g, b, a) ((uint32_t)(((a) & 0xFF) << 24 | ((b) & 0xFF) << 16 | ((g) & 0xFF) << 8 | ((r) & 0xFF)))
 #define RGB(r, g, b) RGBA(r, g, b, 0xFF)
 
-void gfx_init(void);
-void gfx_shutdown(void);
-void gfx_begin(uint32_t clear_color);
-void gfx_end(int vsync);
+void lm_gfx_init(void);
+void lm_gfx_shutdown(void);
+void lm_gfx_begin(uint32_t clear_color);
+void lm_gfx_end(int vsync);
+/* Kopiert das gerade angezeigte Bild (512 × 272 Pixel, 8888) nach dst (≥ 557 056 Bytes, 64-Byte-ausgerichtet). */
+void lm_gfx_snapshot(void *dst);
 
-void gfx_rect(float x, float y, float w, float h, uint32_t color);
-void gfx_rect_vgrad(float x, float y, float w, float h, uint32_t top, uint32_t bottom);
-void gfx_rect_hgrad(float x, float y, float w, float h, uint32_t left, uint32_t right);
-void gfx_line_strip(const float *xy, int points, uint32_t color);
-void gfx_circle(float cx, float cy, float r, uint32_t color, int filled);
+void lm_gfx_rect(float x, float y, float w, float h, uint32_t color);
+void lm_gfx_rect_vgrad(float x, float y, float w, float h, uint32_t top, uint32_t bottom);
+void lm_gfx_rect_hgrad(float x, float y, float w, float h, uint32_t left, uint32_t right);
+void lm_gfx_line_strip(const float *xy, int points, uint32_t color);
+void lm_gfx_circle(float cx, float cy, float r, uint32_t color, int filled);
 
 /* Zeichnet eine Textur (im RAM, Cache bereits zurückgeschrieben).
  * psm: GU_PSM_5650 / GU_PSM_5551 / GU_PSM_8888, tw/th: Zweierpotenzen, tbw: Pufferbreite in Pixeln. */
-void gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
+void lm_gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
               int src_w, int src_h,
               float dx, float dy, float dw, float dh,
               int linear, uint32_t modulate);

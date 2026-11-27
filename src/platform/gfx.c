@@ -5,6 +5,7 @@
 #include <pspdisplay.h>
 #include <pspgu.h>
 #include <pspkernel.h>
+#include <string.h>
 
 #define BUF_W 512
 
@@ -15,8 +16,11 @@ typedef struct { float u, v; uint32_t color; float x, y, z; } VertTC;
 #define FMT_TC (GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D)
 
 static unsigned int __attribute__((aligned(16))) s_list[256 * 1024];
+static uint32_t s_front = BUF_W * SCR_H * 4;   /* VRAM-Offset des angezeigten Puffers */
 
-void gfx_init(void)
+#define VRAM_UNCACHED 0x44000000u
+
+void lm_gfx_init(void)
 {
     /* VRAM-Aufteilung: 2 × Farbpuffer 8888 + Tiefenpuffer (ungenutzt, aber gesetzt). */
     void *draw = (void *)0;
@@ -45,28 +49,45 @@ void gfx_init(void)
     sceGuDisplay(GU_TRUE);
 }
 
-void gfx_shutdown(void)
+void lm_gfx_shutdown(void)
 {
     sceGuTerm();
 }
 
-void gfx_begin(uint32_t clear_color)
+void lm_gfx_begin(uint32_t clear_color)
 {
     sceGuStart(GU_DIRECT, s_list);
+    /* Zustand jedes Mal neu setzen: manche Kerne (z. B. FCEUmm) verändern ihn. */
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGuShadeModel(GU_SMOOTH);
+    sceGuEnable(GU_SCISSOR_TEST);
+    sceGuScissor(0, 0, SCR_W, SCR_H);
     sceGuClearColor(clear_color);
     sceGuClear(GU_COLOR_BUFFER_BIT);
 }
 
-void gfx_end(int vsync)
+void lm_gfx_snapshot(void *dst)
+{
+    /* Angezeigten Puffer (512 × 272, 8888) in den RAM kopieren. */
+    const void *src = (const void *)(VRAM_UNCACHED + s_front);
+    memcpy(dst, src, BUF_W * SCR_H * 4);
+    sceKernelDcacheWritebackRange(dst, BUF_W * SCR_H * 4);
+}
+
+void lm_gfx_end(int vsync)
 {
     sceGuFinish();
     sceGuSync(0, 0);
     if (vsync)
         sceDisplayWaitVblankStartCB();
     sceGuSwapBuffers();
+    s_front = s_front ? 0 : BUF_W * SCR_H * 4;
 }
 
-void gfx_rect(float x, float y, float w, float h, uint32_t color)
+void lm_gfx_rect(float x, float y, float w, float h, uint32_t color)
 {
     VertC *v = sceGuGetMemory(2 * sizeof(VertC));
     v[0] = (VertC){ color, x, y, 0 };
@@ -86,17 +107,17 @@ static void quad4(float x, float y, float w, float h, uint32_t tl, uint32_t tr, 
     sceGuDrawArray(GU_TRIANGLE_STRIP, FMT_C, 4, 0, v);
 }
 
-void gfx_rect_vgrad(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
+void lm_gfx_rect_vgrad(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
 {
     quad4(x, y, w, h, top, top, bottom, bottom);
 }
 
-void gfx_rect_hgrad(float x, float y, float w, float h, uint32_t left, uint32_t right)
+void lm_gfx_rect_hgrad(float x, float y, float w, float h, uint32_t left, uint32_t right)
 {
     quad4(x, y, w, h, left, right, left, right);
 }
 
-void gfx_line_strip(const float *xy, int points, uint32_t color)
+void lm_gfx_line_strip(const float *xy, int points, uint32_t color)
 {
     VertC *v = sceGuGetMemory(points * sizeof(VertC));
     for (int i = 0; i < points; i++)
@@ -105,7 +126,7 @@ void gfx_line_strip(const float *xy, int points, uint32_t color)
     sceGuDrawArray(GU_LINE_STRIP, FMT_C, points, 0, v);
 }
 
-void gfx_circle(float cx, float cy, float r, uint32_t color, int filled)
+void lm_gfx_circle(float cx, float cy, float r, uint32_t color, int filled)
 {
     enum { SEG = 20 };
     int n = filled ? SEG + 2 : SEG + 1;
@@ -121,7 +142,7 @@ void gfx_circle(float cx, float cy, float r, uint32_t color, int filled)
     sceGuDrawArray(filled ? GU_TRIANGLE_FAN : GU_LINE_STRIP, FMT_C, n, 0, v);
 }
 
-void gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
+void lm_gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
               int src_w, int src_h,
               float dx, float dy, float dw, float dh,
               int linear, uint32_t modulate)
