@@ -1,0 +1,7 @@
+.DS_Store
+*.iso
+*.cso
+*.chd
+*.pbp
+/build/
+/.cache/

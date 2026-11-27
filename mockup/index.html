@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumora – UI-Mockup</title>
+<link rel="icon" href="../assets/brand/lumora-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080b1c; --bg2:#0d1230; --panel:rgba(255,255,255,.04); --panel2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+  --text:#eef1ff; --muted:#9aa3c7; --dim:#6b7398;
+  --cyan:#38E1FF; --violet:#8B5CF6; --pink:#F472B6; --green:#34d399; --amber:#fbbf24; --red:#f87171;
+  --grad:linear-gradient(135deg,var(--cyan),var(--violet) 55%,var(--pink));
+  --radius:16px; --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --display:"Sora",var(--font);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;grid-template-columns:248px 1fr;height:100vh}
+/* ---------- sidebar ---------- */
+.side{background:linear-gradient(180deg,#0b1030,#070a1a);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 14px}
+.side .brand{padding:0 10px 22px}
+.side .brand img{height:34px;display:block}
+.nav-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:14px 12px 6px}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:12px;color:var(--muted);font-weight:500;transition:.15s}
+.nav button:hover{background:var(--panel);color:var(--text)}
+.nav button.on{background:linear-gradient(90deg,rgba(56,225,255,.14),rgba(139,92,246,.10));color:#fff;box-shadow:inset 0 0 0 1px rgba(139,92,246,.25)}
+.nav button.on svg{color:var(--cyan)}
+.nav .count{margin-left:auto;font-size:12px;color:var(--dim)}
+.side .foot{margin-top:auto;padding:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--muted);display:grid;gap:8px}
+.side .foot b{color:var(--text);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 10px var(--green)}
+.row{display:flex;align-items:center;gap:8px}
+/* ---------- main ---------- */
+main{overflow:auto;position:relative}
+.view{display:none;min-height:100%}
+.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:16px 32px;background:rgba(8,11,28,.72);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--dim)}
+.search input{all:unset;flex:1;color:var(--text)}
+.kbd{font-size:11px;padding:2px 6px;border-radius:6px;border:1px solid var(--line2);color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;font-weight:600;background:var(--panel2);border:1px solid var(--line2);transition:.15s;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.primary{background:var(--grad);border:0;color:#0a0d22;box-shadow:0 8px 30px -8px rgba(139,92,246,.7)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.spacer{flex:1}
+.wrap{padding:28px 32px 48px}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.01em}
+h2{font-size:20px;font-weight:600}
+.sub{color:var(--muted)}
+.badge{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.badge.g{color:var(--green);border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.08)}
+.badge.a{color:var(--amber);border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.08)}
+.badge.r{color:var(--red);border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.08)}
+.badge.v{color:#c4b5fd;border-color:rgba(139,92,246,.35);background:rgba(139,92,246,.1)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+/* ---------- hero ---------- */
+.hero{position:relative;margin:24px 32px 0;border-radius:24px;overflow:hidden;min-height:300px;display:flex;align-items:flex-end;border:1px solid var(--line)}
+.hero .bg{position:absolute;inset:0}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,8,22,.92) 0%,rgba(6,8,22,.55) 55%,rgba(6,8,22,.15)),linear-gradient(0deg,rgba(6,8,22,.8),transparent 60%)}
+.hero .content{position:relative;display:flex;gap:28px;align-items:flex-end;padding:32px;width:100%}
+.hero .cover{width:150px;flex:none;box-shadow:0 20px 50px -10px rgba(0,0,0,.8)}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);font-weight:600}
+.hero h1{font-size:34px;line-height:1.15;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:13px}
+.meta span{display:inline-flex;align-items:center;gap:6px}
+.meta svg.i{width:15px;height:15px}
+.hero .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.states{margin-left:auto;display:flex;gap:10px}
+.state{width:120px;flex:none}
+.state .shot{aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--line2)}
+.state small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
+/* waves */
+.waves path{animation:drift 14s ease-in-out infinite alternate}
+.waves path:nth-child(2){animation-duration:18s}.waves path:nth-child(3){animation-duration:22s}
+@keyframes drift{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+/* ---------- library ---------- */
+.toolbar{display:flex;align-items:center;gap:8px;margin:28px 0 18px;flex-wrap:wrap}
+.chip{padding:7px 14px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:500;font-size:13px}
+.chip.on{background:#fff;color:#0a0d22;border-color:#fff}
+.chip:hover:not(.on){border-color:var(--line2);color:var(--text)}
+.select{padding:7px 12px;border-radius:10px;border:1px solid var(--line);color:var(--muted);font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px}
+.game{cursor:pointer;text-align:left}
+.game .cover{transition:transform .2s, box-shadow .2s}
+.game:hover .cover{transform:translateY(-4px);box-shadow:0 18px 40px -12px rgba(0,0,0,.9),0 0 0 2px rgba(56,225,255,.6)}
+.game .play{position:absolute;inset:auto 10px 10px auto;width:40px;height:40px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#0a0d22;opacity:0;transform:scale(.8);transition:.2s}
+.game:hover .play{opacity:1;transform:none}
+.game h4{font-size:13.5px;font-weight:600;margin-top:10px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.game p{font-size:12px;color:var(--dim)}
+.prog{height:3px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--grad)}
+.dropzone-mini{border:1.5px dashed var(--line2);border-radius:14px;display:grid;place-items:center;text-align:center;color:var(--dim);aspect-ratio:104/180;padding:12px;font-size:12px}
+.dropzone-mini:hover{border-color:var(--cyan);color:var(--cyan)}
+/* cover art (procedural placeholder) */
+.cover{position:relative;aspect-ratio:104/180;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 10px 30px -12px rgba(0,0,0,.8)}
+.cover .band{position:absolute;inset:0 0 auto 0;height:9%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:space-between;padding:0 8%;font-size:8px;letter-spacing:.12em;color:rgba(255,255,255,.7);font-weight:600}
+.cover .art{position:absolute;inset:9% 0 0 0}
+.cover .t{position:absolute;left:8%;right:8%;bottom:7%;font-family:var(--display);font-weight:700;color:#fff;line-height:1.05;text-shadow:0 2px 12px rgba(0,0,0,.5);font-size:clamp(12px,1.25vw,17px)}
+.cover .t small{display:block;font-family:var(--font);font-weight:600;font-size:.55em;letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin-bottom:4px}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 35%);pointer-events:none}
+/* ---------- detail ---------- */
+.backdrop{position:relative;height:340px;overflow:hidden}
+.backdrop .shade{position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 2%,rgba(8,11,28,.4) 60%,rgba(8,11,28,.2))}
+.back{position:absolute;top:20px;left:32px;z-index:2}
+.dhead{display:flex;gap:32px;padding:0 32px;margin-top:-170px;position:relative;align-items:flex-end}
+.dhead .cover{width:200px;flex:none;box-shadow:0 30px 60px -12px rgba(0,0,0,.9)}
+.dhead h1{font-size:38px;line-height:1.1;margin:6px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:28px 32px 0}
+.tabs button{padding:12px 16px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:#fff;border-color:var(--cyan)}
+.dgrid{display:grid;grid-template-columns:1fr 360px;gap:24px;padding:24px 32px 48px}
+.prose{color:#cdd3ee;font-size:15px;line-height:1.7;max-width:70ch}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.shots>div{aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:13px}
+.kv dt{color:var(--dim)}
+.kv dd{color:var(--text);text-align:right}
+.panel{padding:20px}
+.panel h3{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.src{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.src:first-of-type{border-top:0}
+.src .ico{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--panel2);color:var(--cyan)}
+.src .ico svg{width:15px;height:15px}
+.src em{font-style:normal;color:var(--dim);margin-left:auto;font-size:12px}
+.ach{display:flex;align-items:center;gap:14px}
+.ring{--p:61;width:64px;height:64px;border-radius:50%;background:conic-gradient(var(--violet) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}
+.ring b{width:50px;height:50px;border-radius:50%;background:#0d1230;display:grid;place-items:center;font-size:13px}
+/* ---------- import ---------- */
+.steps{display:flex;gap:10px;margin:8px 0 24px;flex-wrap:wrap}
+.step{flex:1;min-width:150px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);display:flex;gap:12px;align-items:center}
+.step .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--panel2);color:var(--muted);flex:none}
+.step.done .n{background:var(--green);color:#052e1f}
+.step.cur{border-color:rgba(56,225,255,.4);box-shadow:0 0 0 3px rgba(56,225,255,.08)}
+.step.cur .n{background:var(--grad);color:#0a0d22}
+.step b{display:block;font-size:13px}.step small{color:var(--dim);font-size:12px}
+.drop{border:2px dashed rgba(56,225,255,.35);border-radius:22px;padding:40px;text-align:center;background:radial-gradient(600px 200px at 50% 0,rgba(56,225,255,.08),transparent);position:relative;overflow:hidden}
+.drop .big{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:var(--grad);display:grid;place-items:center;color:#0a0d22;box-shadow:0 12px 40px -10px rgba(56,225,255,.6)}
+.drop .big svg{width:30px;height:30px}
+.drop h2{font-size:22px;margin-bottom:6px}
+.formats{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.queue{margin-top:24px}
+.qrow{display:grid;grid-template-columns:36px minmax(0,1.6fr) minmax(0,1fr) 170px 150px;gap:16px;align-items:center;padding:14px 18px;border-top:1px solid var(--line);font-size:13px}
+.qrow:first-child{border-top:0}
+.qrow .fi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--panel2);color:var(--muted)}
+.qrow b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow small{color:var(--dim);font-size:12px}
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--grad);border-radius:6px;transition:width .6s}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
+.toggle{width:40px;height:22px;border-radius:22px;background:var(--line2);position:relative;flex:none;transition:.2s}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.toggle.on{background:var(--violet)}
+.toggle.on::after{left:21px}
+.line{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.line:first-of-type{border-top:0}
+.line .grow{flex:1;min-width:0}
+.line small{display:block;color:var(--dim);font-size:12px}
+/* ---------- console ---------- */
+.sony{height:30px;filter:invert(1);opacity:.9}
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;margin-top:18px}
+.model{padding:16px;border-radius:18px;border:1px solid var(--line);background:var(--panel);text-align:left;transition:.15s;position:relative}
+.model:hover{border-color:var(--line2)}
+.model.on{border-color:rgba(56,225,255,.55);background:linear-gradient(180deg,rgba(56,225,255,.08),rgba(139,92,246,.05));box-shadow:0 0 0 3px rgba(56,225,255,.08)}
+.model img{width:100%;display:block;margin-bottom:10px}
+.model b{font-family:var(--display);font-size:15px}
+.model small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.model .tick{position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;background:var(--grad);display:none;place-items:center;color:#0a0d22}
+.model.on .tick{display:grid}
+.model .tick svg{width:13px;height:13px;stroke-width:3}
+.cores{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.core{padding:18px;border-radius:18px;border:1px solid var(--line);background:var(--panel);text-align:left}
+.core.on{border-color:rgba(139,92,246,.6);box-shadow:0 0 0 3px rgba(139,92,246,.12)}
+.core h4{font-family:var(--display);font-size:15px;margin:10px 0 4px}
+.core p{color:var(--muted);font-size:12.5px}
+.core ul{list-style:none;margin-top:10px;display:grid;gap:4px;font-size:12.5px}
+.core li{display:flex;gap:8px;color:#cdd3ee}
+.core li.minus{color:var(--dim)}
+.core li::before{content:"+";color:var(--green);font-weight:700;width:10px}
+.core li.minus::before{content:"–";color:var(--red)}
+.slider{height:6px;border-radius:6px;background:var(--line);position:relative;margin:12px 0 4px}
+.slider i{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--grad);border-radius:6px}
+.slider i::after{content:"";position:absolute;right:-8px;top:-5px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.seg button{padding:6px 12px;border-radius:9px;color:var(--muted);font-size:13px;font-weight:500}
+.seg button.on{background:#fff;color:#0a0d22}
+/* ---------- sources ---------- */
+.prov{display:grid;grid-template-columns:20px 44px minmax(0,1fr) 190px 120px 40px;gap:16px;align-items:center;padding:16px 20px;border-top:1px solid var(--line)}
+.prov:first-child{border-top:0}
+.prov .logo{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:14px;color:#fff}
+.prov b{display:block}
+.prov small{color:var(--dim);font-size:12px}
+.prov .what{display:flex;flex-wrap:wrap;gap:4px}
+.prov .what span{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--muted)}
+.grip{color:var(--dim);cursor:grab}
+.note{font-size:12px;color:var(--dim);margin-top:14px}
+.callout{display:flex;gap:14px;padding:16px 18px;border-radius:14px;background:linear-gradient(90deg,rgba(56,225,255,.08),rgba(139,92,246,.06));border:1px solid rgba(56,225,255,.2);margin-bottom:20px;color:#cdd3ee;font-size:13px}
+.callout svg{color:var(--cyan);margin-top:2px}
+.mock-flag{position:fixed;right:16px;bottom:16px;z-index:20;font-size:11px;color:var(--dim);background:rgba(8,11,28,.85);border:1px solid var(--line);padding:6px 10px;border-radius:999px;backdrop-filter:blur(8px)}
+@media (max-width:1100px){.dgrid{grid-template-columns:1fr}.cores{grid-template-columns:1fr}.cols2{grid-template-columns:1fr}.states{display:none}.qrow{grid-template-columns:36px 1fr 150px}.qrow>:nth-child(3),.qrow>:nth-child(4){display:none}.prov{grid-template-columns:44px 1fr 40px}.prov>.grip,.prov>.what,.prov>.req{display:none}}
+@media (max-width:760px){.app{grid-template-columns:1fr}.side{display:none}.topbar,.wrap{padding-left:16px;padding-right:16px}.hero{margin:16px 16px 0}.hero .content{flex-direction:column;align-items:flex-start;padding:20px}.hero .cover{width:110px}.dhead{flex-direction:column;align-items:flex-start;padding:0 16px}.dhead .cover{width:140px}.tabs,.dgrid{margin-left:16px;margin-right:16px;padding-left:0;padding-right:0}.back{left:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="../assets/brand/lumora-logo-dark.svg" alt="Lumora"></div>
+    <nav class="nav" id="nav">
+      <button data-v="library" class="on"><svg class="i"><use href="#i-grid"/></svg>Bibliothek<span class="count">12</span></button>
+      <button data-v="import"><svg class="i"><use href="#i-import"/></svg>Spiele hinzufügen</button>
+      <div class="nav-label">Emulation</div>
+      <button data-v="console"><svg class="i"><use href="#i-pad"/></svg>Konsole &amp; Kern</button>
+      <button data-v="sources"><svg class="i"><use href="#i-db"/></svg>Metadaten-Quellen</button>
+      <div class="nav-label">Sammlungen</div>
+      <button data-v="library" data-f="fav"><svg class="i"><use href="#i-heart"/></svg>Favoriten<span class="count">4</span></button>
+      <button data-v="library" data-f="recent"><svg class="i"><use href="#i-clock"/></svg>Zuletzt gespielt</button>
+      <button data-v="library" data-f="ra"><svg class="i"><use href="#i-trophy"/></svg>Mit Erfolgen</button>
+    </nav>
+    <div class="foot">
+      <div class="row"><span class="dot"></span><span>Kern: <b>PPSSPP 1.20.4</b> (libretro)</span></div>
+      <div class="row"><svg class="i" style="width:15px;height:15px"><use href="#i-pad"/></svg><span>DualSense verbunden</span></div>
+      <div class="row"><svg class="i" style="width:15px;height:15px"><use href="#i-trophy"/></svg><span>RetroAchievements: angemeldet</span></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <!-- ================= LIBRARY ================= -->
+    <section class="view on" id="v-library">
+      <div class="topbar">
+        <div class="search"><svg class="i"><use href="#i-search"/></svg><input placeholder="Spiele, Genres, Entwickler durchsuchen …"><span class="kbd">⌘K</span></div>
+        <div class="spacer"></div>
+        <button class="btn ghost"><svg class="i"><use href="#i-refresh"/></svg>Ordner neu scannen</button>
+        <button class="btn primary" data-go="import"><svg class="i"><use href="#i-plus"/></svg>Spiele hinzufügen</button>
+      </div>
+      <div class="hero" id="hero"></div>
+      <div class="wrap" style="padding-top:0">
+        <div class="toolbar" id="chips">
+          <button class="chip on" data-f="all">Alle · 12</button>
+          <button class="chip" data-f="recent">Zuletzt gespielt</button>
+          <button class="chip" data-f="fav">Favoriten</button>
+          <button class="chip" data-f="new">Noch nicht gespielt</button>
+          <button class="chip" data-f="ra">Mit Erfolgen</button>
+          <div class="spacer"></div>
+          <span class="select">Genre: Alle <svg class="i" style="width:14px;height:14px"><use href="#i-down"/></svg></span>
+          <span class="select">Sortieren: Zuletzt gespielt <svg class="i" style="width:14px;height:14px"><use href="#i-down"/></svg></span>
+        </div>
+        <div class="grid" id="grid"></div>
+        <p class="note">Cover sind generierte Platzhalter. In der App kommen sie aus libretro-thumbnails / ScreenScraper oder direkt aus dem Spiel (ICON0/PIC1).</p>
+      </div>
+    </section>
+
+    <!-- ================= DETAIL ================= -->
+    <section class="view" id="v-detail"></section>
+
+    <!-- ================= IMPORT ================= -->
+    <section class="view" id="v-import">
+      <div class="topbar"><h2>Spiele hinzufügen</h2><div class="spacer"></div><button class="btn ghost" data-go="library">Abbrechen</button><button class="btn primary" data-go="library"><svg class="i"><use href="#i-check"/></svg>Zur Bibliothek</button></div>
+      <div class="wrap">
+        <div class="steps">
+          <div class="step done"><span class="n">✓</span><div><b>Hinzufügen</b><small>6 Dateien abgelegt</small></div></div>
+          <div class="step cur"><span class="n">2</span><div><b>Erkennen</b><small>Game-ID &amp; Redump-Prüfung</small></div></div>
+          <div class="step"><span class="n">3</span><div><b>Anreichern</b><small>Cover, Texte, Erfolge</small></div></div>
+          <div class="step"><span class="n">4</span><div><b>Fertig</b><small>Sofort spielbar</small></div></div>
+        </div>
+        <div class="drop">
+          <svg class="waves" viewBox="0 0 1200 200" preserveAspectRatio="none" style="position:absolute;inset:auto 0 0 0;width:100%;height:120px;opacity:.35"><path d="M0 120 C200 60 400 170 600 110 S1000 60 1200 120" fill="none" stroke="url(#g-wave)" stroke-width="2"/><path d="M0 150 C250 100 450 190 650 140 S1000 110 1200 150" fill="none" stroke="url(#g-wave)" stroke-width="1.5" opacity=".6"/></svg>
+          <div class="big"><svg class="i"><use href="#i-import"/></svg></div>
+          <h2>Dateien oder Ordner hierher ziehen</h2>
+          <p class="sub">… oder <a href="#" style="color:var(--cyan)">Ordner auswählen</a>. Archive werden automatisch entpackt, Duplikate erkannt.</p>
+          <div class="formats"><span class="badge">ISO</span><span class="badge">CSO</span><span class="badge">CHD</span><span class="badge">PBP</span><span class="badge">ELF / PRX</span><span class="badge">ZIP</span><span class="badge">7z</span></div>
+        </div>
+        <div class="card queue" id="queue"></div>
+        <div class="cols2">
+          <div class="card panel">
+            <h3><svg class="i"><use href="#i-folder"/></svg>Überwachte Ordner</h3>
+            <div class="line"><div class="grow"><b>~/Spiele/PSP</b><small>9 Spiele · zuletzt geprüft vor 2 Min.</small></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>/Volumes/SD-Karte/ISO</b><small>3 Spiele · Wechseldatenträger</small></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>~/Downloads</b><small>Nur neue PSP-Dateien übernehmen</small></div><span class="toggle"></span></div>
+            <button class="btn" style="margin-top:12px"><svg class="i"><use href="#i-plus"/></svg>Ordner hinzufügen</button>
+          </div>
+          <div class="card panel">
+            <h3><svg class="i"><use href="#i-sliders"/></svg>Beim Import automatisch …</h3>
+            <div class="line"><div class="grow"><b>Spiel anhand von PARAM.SFO + Prüfsumme erkennen</b><small>Funktioniert auch bei falschen Dateinamen</small></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>Metadaten &amp; Cover herunterladen</b><small>Reihenfolge unter „Metadaten-Quellen“</small></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>ISO platzsparend in CHD umwandeln</b><small>Verlustfrei, ca. 30–60 % kleiner, Original bleibt bis zur Bestätigung</small></div><span class="toggle"></span></div>
+            <div class="line"><div class="grow"><b>Dateien einheitlich benennen</b><small>„Titel (Region) [Game-ID].iso“</small></div><span class="toggle"></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CONSOLE ================= -->
+    <section class="view" id="v-console">
+      <div class="topbar"><h2>Konsole &amp; Emulationskern</h2><div class="spacer"></div><span class="badge v">Gilt für alle Spiele · pro Spiel überschreibbar</span></div>
+      <div class="wrap">
+        <div class="row" style="gap:16px;align-items:center">
+          <img class="sony" src="../assets/third-party/sony/psp-logo.svg" alt="PlayStation Portable">
+          <div><h2>Welche PSP soll emuliert werden?</h2><p class="sub">Beeinflusst Arbeitsspeicher, Systemverhalten und die Darstellung im Menü.</p></div>
+        </div>
+        <div class="models" id="models"></div>
+
+        <h2 style="margin:36px 0 6px">Emulationskern</h2>
+        <p class="sub" style="margin-bottom:16px">Architektur-Entscheidung des Projekts – siehe <code>docs/RESEARCH.md</code>. <span class="badge a">Entscheidung offen</span></p>
+        <div class="cores" id="cores">
+          <button class="core on" data-k="0"><span class="badge g">Empfohlen</span><h4>PPSSPP · libretro-Kern</h4><p>Lumora lädt PPSSPP als Bibliothek über die libretro-API und rendert selbst.</p>
+            <ul><li>Eine nahtlose Oberfläche</li><li>Updates von PPSSPP einfach übernehmbar</li><li>Erprobt (RetroArch, OpenEmu)</li><li class="minus">Einige PPSSPP-Extras fehlen im Kern</li></ul></button>
+          <button class="core" data-k="1"><span class="badge">Maximale Features</span><h4>PPSSPP · eigener Fork</h4><p>Lumora ist ein PPSSPP-Fork mit neuer Oberfläche.</p>
+            <ul><li>Alle Funktionen &amp; Optimierungen</li><li>Beste Leistung auf Mobilgeräten</li><li class="minus">Hoher Pflegeaufwand bei Upstream-Merges</li><li class="minus">UI-Code tief verwoben</li></ul></button>
+          <button class="core" data-k="2"><span class="badge v">Ergänzung</span><h4>JPCSP · Zweitkern</h4><p>Optionaler Java-Kern für einzelne Problemfälle.</p>
+            <ul><li>Unabhängige Implementierung</li><li>Hilft bei vereinzelten Spielen</li><li class="minus">Java-Laufzeit nötig, langsamer</li><li class="minus">LLE braucht echte Firmware-Dumps</li></ul></button>
+        </div>
+
+        <div class="cols2">
+          <div class="card panel">
+            <h3><svg class="i"><use href="#i-cpu"/></svg>Grafik</h3>
+            <div class="line"><div class="grow"><b>Renderer</b><small>Automatisch je Plattform gewählt</small></div><div class="seg"><button class="on">Vulkan</button><button>Metal</button><button>OpenGL</button></div></div>
+            <div class="line"><div class="grow"><b>Interne Auflösung</b><small>4× · 1920 × 1088</small><div class="slider" style="--w:38%"><i></i></div></div></div>
+            <div class="line"><div class="grow"><b>Texturen hochskalieren</b><small>xBRZ · 2×</small></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>Bildschirmfilter</b><small>Scharf, LCD-Raster oder CRT</small></div><div class="seg"><button class="on">Scharf</button><button>LCD</button><button>CRT</button></div></div>
+          </div>
+          <div class="card panel">
+            <h3><svg class="i"><use href="#i-pad"/></svg>System</h3>
+            <div class="line"><div class="grow"><b>Systemsprache</b><small>Viele Spiele übernehmen sie automatisch</small></div><span class="select">Deutsch</span></div>
+            <div class="line"><div class="grow"><b>Tastenbelegung Bestätigen</b><small>Japanische oder westliche Belegung</small></div><div class="seg"><button class="on">Westlich</button><button>Japanisch</button></div></div>
+            <div class="line"><div class="grow"><b>Ad-hoc-Multiplayer (Netzwerk)</b><small>Über PPSSPPs eingebauten Ad-hoc-Server</small></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>Spielstände in der Cloud sichern</b><small>Optional: eigener Ordner (iCloud, Nextcloud …)</small></div><span class="toggle"></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SOURCES ================= -->
+    <section class="view" id="v-sources">
+      <div class="topbar"><h2>Metadaten-Quellen</h2><div class="spacer"></div><button class="btn"><svg class="i"><use href="#i-refresh"/></svg>Alle Spiele aktualisieren</button></div>
+      <div class="wrap">
+        <div class="callout"><svg class="i"><use href="#i-spark"/></svg><div><b style="color:#fff">Offline zuerst.</b> Jedes PSP-Spiel bringt bereits Titel, Symbol (ICON0), Hintergrundbild (PIC1) und Menümusik (SND0) mit – Lumora zeigt das sofort an, auch ohne Internet. Online-Quellen ergänzen Cover, Beschreibung, Screenshots und Erfolge. Reihenfolge per Ziehen ändern.</div></div>
+        <div class="card" id="providers"></div>
+        <div class="cols2">
+          <div class="card panel">
+            <h3><svg class="i"><use href="#i-globe"/></svg>Sprache &amp; Region</h3>
+            <div class="line"><div class="grow"><b>Beschreibungen bevorzugt in</b><small>Fallback: Englisch</small></div><span class="select">Deutsch</span></div>
+            <div class="line"><div class="grow"><b>Cover-Region</b><small>Wenn mehrere Cover existieren</small></div><div class="seg"><button class="on">EU</button><button>US</button><button>JP</button></div></div>
+          </div>
+          <div class="card panel">
+            <h3><svg class="i"><use href="#i-image"/></svg>Was soll geladen werden?</h3>
+            <div class="line"><div class="grow"><b>Cover, Titelbild, Screenshots</b></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>Beschreibung, Genre, Entwickler, Erscheinungsjahr</b></div><span class="toggle on"></span></div>
+            <div class="line"><div class="grow"><b>Video-Vorschau</b><small>Größerer Download</small></div><span class="toggle"></span></div>
+            <div class="line"><div class="grow"><b>Menümusik (SND0) in der Bibliothek abspielen</b></div><span class="toggle on"></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="mock-flag">Mockup · keine echte Funktion</div>
+
+<!-- ================= ICON SPRITE ================= -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="g-wave" x1="0" x2="1"><stop offset="0" stop-color="#38E1FF"/><stop offset=".5" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+  </defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.9 8.1A2.5 2.5 0 0 0 4.29 19.5c.86 0 1.67-.43 2.15-1.15L8 16h8l1.56 2.35c.48.72 1.29 1.15 2.15 1.15a2.5 2.5 0 0 0 2.49-2.81l-.9-8.1A4 4 0 0 0 17.32 5z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><path d="M12 3c4.97 0 9 1.34 9 3s-4.03 3-9 3-9-1.34-9-3 4.03-3 9-3zM3 6v6c0 1.66 4.03 3 9 3s9-1.34 9-3V6M3 12v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M9 9h6v6H9zM4 4h16v16H4zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 12h.01M19 12h.01M5 12h.01"/></symbol>
+</svg>
+
+<script>
+/* Sample data – titles are real PSP games, IDs/years illustrative; artwork is procedural. */
+const GAMES = [
+  {id:"ULUS10512",t:"Persona 3 Portable",dev:"Atlus",y:2010,g:"JRPG",c:["#0b3d91","#4fb3ff"],m:"rings",h:42,last:"Gestern",ra:[21,58],fav:1,compat:"Perfekt"},
+  {id:"ULUS10336",t:"Crisis Core",s:"Final Fantasy VII",dev:"Square Enix",y:2008,g:"Action-RPG",c:["#0c1a2e","#5fa8d3"],m:"wave",h:31,last:"Vor 3 Tagen",ra:[34,56],fav:1,compat:"Perfekt"},
+  {id:"ULUS10391",t:"Monster Hunter",s:"Freedom Unite",dev:"Capcom",y:2009,g:"Action-RPG",c:["#5a2a0c","#e0a84b"],m:"sun",h:118,last:"Letzte Woche",ra:[12,80],fav:1,compat:"Perfekt"},
+  {id:"UCUS98711",t:"Patapon",dev:"Pyramid / Japan Studio",y:2008,g:"Rhythmus",c:["#1a1a1a","#d6312f"],m:"stripes",h:9,last:"Letzte Woche",ra:[0,0],compat:"Perfekt"},
+  {id:"ULUS10509",t:"Metal Gear Solid",s:"Peace Walker",dev:"Kojima Productions",y:2010,g:"Stealth-Action",c:["#262f1a","#9aab7a"],m:"grid",h:22,last:"Okt. 2026",ra:[9,47],compat:"Spielbar"},
+  {id:"UCUS98662",t:"LocoRoco",dev:"Japan Studio",y:2006,g:"Plattformer",c:["#ff8a00","#ffd23f"],m:"rings",h:0,ra:[0,0],compat:"Perfekt"},
+  {id:"UCUS98653",t:"God of War",s:"Chains of Olympus",dev:"Ready at Dawn",y:2008,g:"Action",c:["#2a0808","#c9971a"],m:"sun",h:7,last:"Sep. 2026",ra:[18,40],fav:1,compat:"Perfekt"},
+  {id:"ULUS10505",t:"Kingdom Hearts",s:"Birth by Sleep",dev:"Square Enix",y:2010,g:"Action-RPG",c:["#1b1f4b","#f5d06f"],m:"diamond",h:0,ra:[0,0],compat:"Perfekt"},
+  {id:"ULUS10046",t:"Lumines",dev:"Q Entertainment",y:2005,g:"Puzzle",c:["#0d0d14","#ff3cac"],m:"grid",h:15,last:"Aug. 2026",ra:[22,30],compat:"Perfekt"},
+  {id:"UCUS98618",t:"Daxter",dev:"Ready at Dawn",y:2006,g:"Plattformer",c:["#5b2a86","#f08a24"],m:"wave",h:0,ra:[0,0],compat:"Perfekt"},
+  {id:"UCUS98612",t:"WipEout Pure",dev:"Studio Liverpool",y:2005,g:"Rennspiel",c:["#050505","#00d2ff"],m:"stripes",h:3,last:"Jul. 2026",ra:[0,0],compat:"Spielbar"},
+  {id:"ULUS10551",t:"Ys Seven",dev:"Nihon Falcom",y:2010,g:"Action-RPG",c:["#3b0a2a","#ff6f61"],m:"diamond",h:0,ra:[0,0],compat:"Perfekt"},
+];
+
+function motif(m,c){
+  const w='rgba(255,255,255,';
+  switch(m){
+    case "rings": return `<svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">${[50,38,26,14].map((r,i)=>`<circle cx="70" cy="55" r="${r}" fill="none" stroke="${w}${.08+i*.06})" stroke-width="${6-i}"/>`).join("")}<circle cx="70" cy="55" r="8" fill="${w}.5)"/></svg>`;
+    case "wave": return `<svg viewBox="0 0 100 160" preserveAspectRatio="none" width="100%" height="100%">${[0,1,2,3,4].map(i=>`<path d="M-5 ${60+i*12} C25 ${40+i*12} 50 ${85+i*12} 105 ${50+i*12}" fill="none" stroke="${w}${.12+i*.05})" stroke-width="${1.5+i*.4}"/>`).join("")}</svg>`;
+    case "sun": return `<svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><g transform="translate(50 62)">${Array.from({length:18},(_,i)=>`<path d="M0 0 L${Math.cos(i/18*6.283)*90} ${Math.sin(i/18*6.283)*90} L${Math.cos((i+.4)/18*6.283)*90} ${Math.sin((i+.4)/18*6.283)*90}z" fill="${w}.07)"/>`).join("")}<circle r="18" fill="${w}.35)"/></g></svg>`;
+    case "stripes": return `<svg viewBox="0 0 100 160" preserveAspectRatio="none" width="100%" height="100%">${[0,1,2,3,4,5,6].map(i=>`<path d="M${-40+i*24} 160 L${40+i*24} 0" stroke="${w}${i%2?.05:.14})" stroke-width="9"/>`).join("")}</svg>`;
+    case "grid": return `<svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">${Array.from({length:36},(_,i)=>{const x=(i%6)*17+4,y=Math.floor(i/6)*17+12;return `<rect x="${x}" y="${y}" width="13" height="13" rx="2" fill="${w}${[.04,.12,.22,.06][ (i*7)%4 ]})"/>`}).join("")}</svg>`;
+    case "diamond": return `<svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><g transform="translate(50 60) rotate(45)">${[60,44,28].map((s,i)=>`<rect x="${-s/2}" y="${-s/2}" width="${s}" height="${s}" fill="none" stroke="${w}${.1+i*.1})" stroke-width="2"/>`).join("")}<rect x="-6" y="-6" width="12" height="12" fill="${w}.6)"/></g></svg>`;
+  }
+}
+const cover = g => `<div class="cover" style="--c1:${g.c[0]};--c2:${g.c[1]}"><div class="band"><span>${g.id}</span><span>EU</span></div><div class="art">${motif(g.m)}</div><div class="t">${g.s?`<small>${g.t}</small>${g.s}`:g.t}</div></div>`;
+const scene = (g,seed=0) => `<svg viewBox="0 0 480 272" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><defs><linearGradient id="sc${g.id}${seed}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g.c[0]}"/><stop offset="1" stop-color="${g.c[1]}"/></linearGradient></defs><rect width="480" height="272" fill="url(#sc${g.id}${seed})"/><g class="waves" opacity=".55">${[0,1,2].map(i=>`<path d="M-40 ${170+i*24-seed*12} C100 ${110+i*20} 220 ${230+i*10} 300 ${160+i*16} S440 ${120+i*14} 540 ${150+i*20}" fill="none" stroke="rgba(255,255,255,${.35-i*.09})" stroke-width="${3-i*.6}"/>`).join("")}</g><circle cx="${360-seed*90}" cy="${80+seed*20}" r="${46-seed*8}" fill="rgba(255,255,255,.12)"/></svg>`;
+
+const compatBadge = c => `<span class="badge ${c==="Perfekt"?"g":"a"}">${c}</span>`;
+
+/* ---------- hero ---------- */
+function renderHero(){
+  const g=GAMES[0];
+  document.getElementById("hero").innerHTML=`<div class="bg">${scene(g,0)}</div><div class="shade"></div>
+  <div class="content"><div class="game" data-open="${g.id}">${cover(g)}</div>
+  <div><div class="eyebrow">Weiterspielen</div><h1>${g.t}</h1>
+  <div class="meta"><span><svg class="i"><use href="#i-clock"/></svg>${g.h} Std. gespielt</span><span><svg class="i"><use href="#i-save"/></svg>Schnellspeicherung · ${g.last}, 23:41</span><span><svg class="i"><use href="#i-trophy"/></svg>${g.ra[0]}/${g.ra[1]} Erfolge</span></div>
+  <div class="actions"><button class="btn primary"><svg class="i"><use href="#i-play"/></svg>Weiterspielen</button><button class="btn"><svg class="i"><use href="#i-save"/></svg>Spielstand wählen</button><button class="btn ghost" data-open="${g.id}">Details</button></div></div>
+  <div class="states">${[0,1,2].map(i=>`<div class="state"><div class="shot">${scene(g,i)}</div><small>Slot ${i+1} · ${["Gestern","Mo.","12. Nov."][i]}</small></div>`).join("")}</div></div>`;
+}
+
+/* ---------- grid ---------- */
+function renderGrid(f="all"){
+  let list=GAMES;
+  if(f==="fav")list=GAMES.filter(g=>g.fav);
+  if(f==="recent")list=GAMES.filter(g=>g.h>0);
+  if(f==="new")list=GAMES.filter(g=>!g.h);
+  if(f==="ra")list=GAMES.filter(g=>g.ra[1]>0);
+  document.getElementById("grid").innerHTML=list.map(g=>`<button class="game" data-open="${g.id}"><div style="position:relative">${cover(g)}<span class="play"><svg class="i"><use href="#i-play"/></svg></span></div>
+    <h4>${g.t}${g.s?": "+g.s:""}</h4><p>${g.g} · ${g.y}${g.h?` · ${g.h} Std.`:" · Neu"}</p>${g.ra[1]?`<div class="prog"><i style="width:${g.ra[0]/g.ra[1]*100}%"></i></div>`:""}</button>`).join("")
+    + (f==="all"?`<button class="dropzone-mini" data-go="import"><div><svg class="i" style="width:26px;height:26px;margin-bottom:8px"><use href="#i-plus"/></svg><br>Spiele hierher ziehen<br>oder klicken</div></button>`:"");
+  document.querySelectorAll("#chips .chip").forEach(c=>c.classList.toggle("on",c.dataset.f===f));
+}
+
+/* ---------- detail ---------- */
+const DESC = {
+  ULUS10336:"Das Prequel zu Final Fantasy VII begleitet den SOLDAT-Rekruten Zack Fair auf seinem Weg zum Elitekämpfer. Echtzeitkämpfe treffen auf ein slotmaschinenartiges „DMW“-System, das Limit-Techniken und Beschwörungen auslöst. Neben der Hauptgeschichte warten hunderte Nebenmissionen.",
+};
+function renderDetail(id){
+  const g=GAMES.find(x=>x.id===id)||GAMES[1];
+  const desc=DESC[g.id]||`${g.t}${g.s?": "+g.s:""} ist ein ${g.g}-Titel von ${g.dev} aus dem Jahr ${g.y}. Hier erscheint die automatisch geladene Beschreibung in deiner Sprache – mit Quellenangabe und der Möglichkeit, sie selbst zu bearbeiten.`;
+  document.getElementById("v-detail").innerHTML=`
+  <div class="backdrop">${scene(g,1)}<div class="shade"></div><button class="btn back" data-go="library"><svg class="i"><use href="#i-back"/></svg>Bibliothek</button></div>
+  <div class="dhead">${cover(g)}<div style="flex:1;min-width:0">
+    <div class="eyebrow">${g.dev} · ${g.y}</div><h1>${g.t}${g.s?`<br><span style="color:var(--muted);font-weight:500;font-size:.7em">${g.s}</span>`:""}</h1>
+    <div class="chips"><span class="badge">${g.g}</span><span class="badge"><svg class="i" style="width:13px;height:13px"><use href="#i-users"/></svg>1–4 Spieler (Ad-hoc)</span><span class="badge">Region: USA</span><span class="badge">${g.id}</span>${compatBadge(g.compat)}</div>
+    <div class="row" style="flex-wrap:wrap;gap:10px"><button class="btn primary"><svg class="i"><use href="#i-play"/></svg>${g.h?"Weiterspielen":"Spielen"}</button><button class="btn"><svg class="i"><use href="#i-sliders"/></svg>Spiel-Einstellungen</button><button class="btn"><svg class="i"><use href="#i-heart"/></svg>${g.fav?"Favorit":"Zu Favoriten"}</button><button class="btn ghost"><svg class="i"><use href="#i-more"/></svg></button></div>
+  </div></div>
+  <div class="tabs"><button class="on">Übersicht</button><button>Spielstände · 4</button><button>Erfolge</button><button>Dateien</button></div>
+  <div class="dgrid"><div>
+    <p class="prose">${desc}</p>
+    <div class="shots">${[0,1,2].map(i=>`<div>${scene(g,i)}</div>`).join("")}</div>
+    <h2 style="margin:28px 0 12px;font-size:16px">Spielstände</h2>
+    <div class="row" style="gap:12px;flex-wrap:wrap">${["Schnellspeicher","Slot 1","Slot 2","Speicherkarte"].map((n,i)=>`<div class="state" style="width:150px"><div class="shot">${scene(g,i%3)}</div><small><b style="color:var(--text)">${n}</b> · ${["Gestern 23:41","Mo. 19:02","12. Nov.","Ingame-Save"][i]}</small></div>`).join("")}</div>
+  </div><div style="display:grid;gap:16px;align-content:start">
+    <div class="card panel"><h3><svg class="i"><use href="#i-trophy"/></svg>RetroAchievements</h3><div class="ach"><div class="ring" style="--p:${g.ra[1]?Math.round(g.ra[0]/g.ra[1]*100):0}"><b>${g.ra[1]?Math.round(g.ra[0]/g.ra[1]*100):0}%</b></div><div><b>${g.ra[0]} von ${g.ra[1]||"–"} Erfolgen</b><br><small class="sub">Hardcore-Modus aus · 245 Punkte</small></div></div></div>
+    <div class="card panel"><h3><svg class="i"><use href="#i-disc"/></svg>Spieldatei</h3><dl class="kv">
+      <dt>Datei</dt><dd>${g.t.replace(/[^A-Za-z0-9 ]/g,"")} (USA).chd</dd><dt>Format</dt><dd>CHD · 1,02 GB <span style="color:var(--green)">(−38 %)</span></dd>
+      <dt>Prüfsumme</dt><dd><span class="badge g">✓ Redump-verifiziert</span></dd><dt>Game-ID</dt><dd>${g.id}</dd><dt>Firmware benötigt</dt><dd>keine (HLE)</dd><dt>Kompatibilität</dt><dd>${compatBadge(g.compat)}</dd></dl></div>
+    <div class="card panel"><h3><svg class="i"><use href="#i-db"/></svg>Woher kommen die Daten?</h3>
+      <div class="src"><span class="ico"><svg class="i"><use href="#i-disc"/></svg></span>Titel, Symbol, Hintergrund<em>aus dem Spiel (PARAM.SFO)</em></div>
+      <div class="src"><span class="ico"><svg class="i"><use href="#i-image"/></svg></span>Cover &amp; Screenshots<em>libretro-thumbnails</em></div>
+      <div class="src"><span class="ico"><svg class="i"><use href="#i-globe"/></svg></span>Beschreibung (DE)<em>ScreenScraper</em></div>
+      <div class="src"><span class="ico"><svg class="i"><use href="#i-trophy"/></svg></span>Erfolge<em>RetroAchievements</em></div>
+      <div class="src"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span>Kompatibilität<em>report.ppsspp.org</em></div>
+      <div class="src"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span>Menümusik<em>aus dem Spiel (SND0)</em></div>
+    </div>
+  </div></div>`;
+  show("detail");
+}
+
+/* ---------- import queue ---------- */
+const QUEUE=[
+  {f:"Crisis Core - Final Fantasy VII (USA).iso",sz:"1,64 GB",ic:"disc",who:"Crisis Core: Final Fantasy VII",id:"ULUS10336",p:100,st:`<span class="badge g">✓ Redump-verifiziert</span>`,act:`<span class="badge v">CHD spart 620 MB</span>`},
+  {f:"patapon.cso",sz:"412 MB",ic:"disc",who:"Patapon",id:"UCUS98711",p:100,st:`<span class="badge g">✓ Erkannt</span>`,act:`<span class="sub" style="font-size:12px">Cover geladen</span>`},
+  {f:"P3P_backup.zip",sz:"1,1 GB",ic:"zip",who:"Persona 3 Portable",id:"ULUS10512",p:72,st:`<span class="badge">Entpacke … 72 %</span>`,act:`<span class="sub" style="font-size:12px">Archiv wird geprüft</span>`},
+  {f:"game (1).iso",sz:"918 MB",ic:"disc",who:"Unbekannter Dump",id:"ULES00151 ?",p:100,st:`<span class="badge a">Prüfsumme weicht ab</span>`,act:`<button class="btn" style="padding:6px 10px;font-size:12px">Manuell zuordnen</button>`},
+  {f:"EBOOT.PBP",sz:"4,2 MB",ic:"code",who:"Homebrew-Anwendung",id:"Homebrew",p:100,st:`<span class="badge v">Homebrew</span>`,act:`<span class="sub" style="font-size:12px">Symbol aus PBP</span>`},
+  {f:"Lumines (Europe).iso",sz:"230 MB",ic:"copy",who:"Lumines",id:"ULES00043",p:100,st:`<span class="badge r">Duplikat</span>`,act:`<button class="btn" style="padding:6px 10px;font-size:12px">Überspringen</button>`},
+];
+function renderQueue(){
+  document.getElementById("queue").innerHTML=QUEUE.map(q=>`<div class="qrow"><span class="fi"><svg class="i"><use href="#i-${q.ic}"/></svg></span>
+  <div style="min-width:0"><b>${q.f}</b><small>${q.sz}</small></div>
+  <div style="min-width:0"><b style="font-weight:500">${q.who}</b><small>${q.id}</small></div>
+  <div><div class="bar"><i style="width:${q.p}%"></i></div><div style="margin-top:6px">${q.st}</div></div><div>${q.act}</div></div>`).join("");
+}
+
+/* ---------- console models ---------- */
+const MODELS=[
+  {k:"psp-1000",n:"PSP-1000",s:"2004 · „Fat“ · 32 MB RAM"},
+  {k:"psp-2000",n:"PSP-2000",s:"2007 · „Slim & Lite“ · 64 MB RAM",on:1},
+  {k:"psp-3000",n:"PSP-3000",s:"2008 · „Brite“ · 64 MB RAM"},
+  {k:"psp-n1000",n:"PSP Go (N1000)",s:"2009 · Slider · 64 MB RAM"},
+  {k:"psp-e1000",n:"PSP Street (E1000)",s:"2011 · ohne WLAN · 64 MB RAM"},
+];
+function renderModels(){
+  document.getElementById("models").innerHTML=MODELS.map(m=>`<button class="model${m.on?" on":""}"><span class="tick"><svg class="i"><use href="#i-check"/></svg></span><img src="../assets/consoles/${m.k}.svg" alt="${m.n}"><b>${m.n}</b><small>${m.s}</small></button>`).join("");
+  document.querySelectorAll(".model").forEach(b=>b.onclick=()=>{document.querySelectorAll(".model").forEach(x=>x.classList.remove("on"));b.classList.add("on")});
+}
+
+/* ---------- providers ---------- */
+const PROV=[
+  {n:"Aus dem Spiel selbst",d:"PARAM.SFO, ICON0, PIC1, SND0 – immer verfügbar, offline",c:"linear-gradient(135deg,#38E1FF,#8B5CF6)",l:"◎",w:["Titel","Symbol","Hintergrund","Musik"],r:`<span class="badge g">Kein Konto</span>`,on:1},
+  {n:"libretro-thumbnails",d:"Community-Archiv auf GitHub, nach Redump-Namen sortiert",c:"#1f2a44",l:"lr",w:["Cover","Titelbild","Screenshot"],r:`<span class="badge g">Kein Konto</span>`,on:1},
+  {n:"ScreenScraper",d:"Größte Retro-Datenbank, Suche per Prüfsumme, mehrsprachig",c:"#b4382f",l:"SS",w:["Beschreibung DE","Cover","Video","Wheel"],r:`<span class="badge a">Kostenloses Konto</span>`,on:1},
+  {n:"RetroAchievements",d:"Erfolge &amp; Ranglisten, PPSSPP-Integration",c:"#2d4b8a",l:"RA",w:["Erfolge","Ranglisten"],r:`<span class="badge a">Kostenloses Konto</span>`,on:1},
+  {n:"IGDB",d:"Twitch-Datenbank, sehr gute Metadaten zu Releases",c:"#9146ff",l:"IG",w:["Genre","Release","Bewertung"],r:`<span class="badge">Projekt-API-Schlüssel</span>`,on:1},
+  {n:"TheGamesDB",d:"Offene Community-Datenbank, Fallback",c:"#3b3f46",l:"GDB",w:["Beschreibung EN","Cover"],r:`<span class="badge">Projekt-API-Schlüssel</span>`,on:0},
+  {n:"Wikipedia / Wikidata",d:"Freie Texte (CC BY-SA) und Fakten (CC0)",c:"#55595f",l:"W",w:["Beschreibung","Fakten"],r:`<span class="badge g">Kein Konto</span>`,on:0},
+];
+function renderProviders(){
+  document.getElementById("providers").innerHTML=PROV.map((p,i)=>`<div class="prov"><span class="grip"><svg class="i"><use href="#i-grip"/></svg></span><span class="logo" style="background:${p.c}">${p.l}</span>
+  <div style="min-width:0"><b>${i+1}. ${p.n}</b><small>${p.d}</small></div><div class="what">${p.w.map(x=>`<span>${x}</span>`).join("")}</div><div class="req">${p.r}</div><span class="toggle${p.on?" on":""}"></span></div>`).join("");
+}
+
+/* ---------- navigation ---------- */
+function show(v){
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v&&!b.dataset.f&&v!=="detail"));
+  document.getElementById("main").scrollTop=0;
+}
+document.addEventListener("click",e=>{
+  const o=e.target.closest("[data-open]"); if(o){renderDetail(o.dataset.open);return}
+  const g=e.target.closest("[data-go]"); if(g){e.preventDefault();show(g.dataset.go);return}
+  const n=e.target.closest("#nav button"); if(n){show(n.dataset.v); if(n.dataset.v==="library")renderGrid(n.dataset.f||"all"); if(n.dataset.f){document.querySelectorAll("#nav button").forEach(b=>b.classList.remove("on"));n.classList.add("on")} return}
+  const c=e.target.closest("#chips .chip"); if(c){renderGrid(c.dataset.f);return}
+  const k=e.target.closest(".core"); if(k){document.querySelectorAll(".core").forEach(x=>x.classList.remove("on"));k.classList.add("on");return}
+  const t=e.target.closest(".toggle"); if(t){t.classList.toggle("on");return}
+  const s=e.target.closest(".seg button"); if(s){s.parentElement.querySelectorAll("button").forEach(x=>x.classList.remove("on"));s.classList.add("on")}
+});
+renderHero();renderGrid();renderQueue();renderModels();renderProviders();
+function route(){const h=location.hash.slice(1); if(h==="detail")renderDetail("ULUS10336"); else if(["library","import","console","sources"].includes(h))show(h);}
+window.addEventListener("hashchange",route); route();
+</script>
+</body>
+</html>

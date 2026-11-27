@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" role="img" aria-label="PSP-1000 – stilisierte Illustration">
+<title>PSP-1000</title>
+
+  <defs>
+    <linearGradient id="psp1000-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2e38"/>
+      <stop offset="1" stop-color="#07080b"/>
+    </linearGradient>
+    <linearGradient id="psp1000-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="psp1000-screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#141c4a"/>
+      <stop offset="0.55" stop-color="#2b1a63"/>
+      <stop offset="1" stop-color="#4a1550"/>
+    </linearGradient>
+    <linearGradient id="psp1000-wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38e1ff"/>
+      <stop offset="0.5" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+    <linearGradient id="psp1000-glare" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="0.03"/>
+      <stop offset="0.41" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="psp1000-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+<ellipse cx="300" cy="268" rx="250" ry="14" fill="#000" opacity=".45" filter="url(#psp1000-shadow)"/>
+<rect x="62" y="34" width="96" height="14" rx="7" fill="#07080b" stroke="#8b93a3" stroke-width="1"/>
+<rect x="442" y="34" width="96" height="14" rx="7" fill="#07080b" stroke="#8b93a3" stroke-width="1"/>
+<rect x="20" y="40" width="560" height="220" rx="100" fill="url(#psp1000-body)" stroke="#8b93a3" stroke-width="2.5"/>
+<rect x="22" y="42" width="556" height="216" rx="98" fill="url(#psp1000-gloss)"/>
+<rect x="128" y="66.0" width="344" height="168" rx="16" fill="#0a0c11"/>
+<rect x="128" y="66.0" width="344" height="168" rx="16" fill="url(#psp1000-gloss)" opacity=".6"/>
+
+  <clipPath id="psp1000-clip"><rect x="175.6" y="78.0" width="248.9" height="140.0" rx="3"/></clipPath>
+  <g clip-path="url(#psp1000-clip)">
+    <rect x="175.6" y="78.0" width="248.9" height="140.0" fill="url(#psp1000-screen)"/>
+    <path d="M175.6 164.8 C250.2 142.4 300.0 187.2 362.2 155.8 S424.4 151.4 424.4 151.4" fill="none" stroke="url(#psp1000-wave)" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+    <path d="M175.6 176.0 C250.2 162.0 300.0 190.0 362.2 170.4 S424.4 167.6 424.4 167.6" fill="none" stroke="url(#psp1000-wave)" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+    <path d="M175.6 156.4 C250.2 128.4 300.0 184.4 362.2 145.2 S424.4 139.6 424.4 139.6" fill="none" stroke="url(#psp1000-wave)" stroke-width="6" stroke-linecap="round" opacity="0.25"/>
+    <rect x="189.6" y="92.0" width="54.8" height="5" rx="2.5" fill="#fff" opacity=".75"/>
+    <rect x="189.6" y="103.0" width="34.8" height="4" rx="2" fill="#fff" opacity=".35"/>
+    <rect x="175.6" y="78.0" width="248.9" height="140.0" fill="url(#psp1000-glare)"/>
+  </g>
+<g><circle cx="78" cy="124.0" r="32.6" fill="#000" opacity=".12"/><path d="M69.18 103.0 h17.64 v12.18 h12.18 v17.64 h-12.18 v12.18 h-17.64 v-12.18 h-12.18 v-17.64 h12.18 z" fill="#2b2f38" stroke="#4a5060" stroke-width="1.2" stroke-linejoin="round"/></g>
+<circle cx="78" cy="200.0" r="18" fill="#000" opacity=".18"/><circle cx="78" cy="200.0" r="14" fill="#2b2f38" stroke="#4a5060" stroke-width="1.2"/><circle cx="78" cy="200.0" r="7.7" fill="#4a5060" opacity=".35"/>
+<circle cx="522" cy="130.0" r="36.2" fill="#000" opacity=".12"/><circle cx="522" cy="109.0" r="9.5" fill="#2b2f38" stroke="#4a5060" stroke-width="1.2"/><circle cx="543" cy="130.0" r="9.5" fill="#2b2f38" stroke="#4a5060" stroke-width="1.2"/><circle cx="522" cy="151.0" r="9.5" fill="#2b2f38" stroke="#4a5060" stroke-width="1.2"/><circle cx="501" cy="130.0" r="9.5" fill="#2b2f38" stroke="#4a5060" stroke-width="1.2"/>
+<rect x="147.0" y="245.0" width="26" height="6" rx="3.0" fill="#2b2f38" stroke="#4a5060" stroke-width="1"/><rect x="183.0" y="245.0" width="26" height="6" rx="3.0" fill="#2b2f38" stroke="#4a5060" stroke-width="1"/><rect x="219.0" y="245.0" width="26" height="6" rx="3.0" fill="#2b2f38" stroke="#4a5060" stroke-width="1"/>
+<rect x="355.0" y="245.0" width="26" height="6" rx="3.0" fill="#2b2f38" stroke="#4a5060" stroke-width="1"/><rect x="391.0" y="245.0" width="26" height="6" rx="3.0" fill="#2b2f38" stroke="#4a5060" stroke-width="1"/><rect x="427.0" y="245.0" width="26" height="6" rx="3.0" fill="#2b2f38" stroke="#4a5060" stroke-width="1"/>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" role="img" aria-label="PSP Go (N1000) – stilisierte Illustration">
+<title>PSP Go (N1000)</title>
+
+  <defs>
+    <linearGradient id="pspn1000-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2e38"/>
+      <stop offset="1" stop-color="#06070a"/>
+    </linearGradient>
+    <linearGradient id="pspn1000-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.25"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pspn1000-screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#141c4a"/>
+      <stop offset="0.55" stop-color="#2b1a63"/>
+      <stop offset="1" stop-color="#4a1550"/>
+    </linearGradient>
+    <linearGradient id="pspn1000-wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38e1ff"/>
+      <stop offset="0.5" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+    <linearGradient id="pspn1000-glare" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="0.03"/>
+      <stop offset="0.41" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="pspn1000-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+<ellipse cx="300" cy="292" rx="215" ry="10" fill="#000" opacity=".45" filter="url(#pspn1000-shadow)"/>
+<rect x="92" y="140" width="416" height="146" rx="62" fill="#111318" stroke="#3a3f4a" stroke-width="2"/>
+<g><circle cx="160" cy="246" r="27.9" fill="#000" opacity=".12"/><path d="M152.44 228 h15.12 v10.440000000000001 h10.440000000000001 v15.12 h-10.440000000000001 v10.440000000000001 h-15.12 v-10.440000000000001 h-10.440000000000001 v-15.12 h10.440000000000001 z" fill="#22252d" stroke="#454b58" stroke-width="1.2" stroke-linejoin="round"/></g>
+<circle cx="222" cy="262" r="15" fill="#000" opacity=".18"/><circle cx="222" cy="262" r="11" fill="#22252d" stroke="#454b58" stroke-width="1.2"/><circle cx="222" cy="262" r="6.1" fill="#454b58" opacity=".35"/>
+<circle cx="440" cy="246" r="30.8" fill="#000" opacity=".12"/><circle cx="440" cy="228" r="8" fill="#22252d" stroke="#454b58" stroke-width="1.2"/><circle cx="458" cy="246" r="8" fill="#22252d" stroke="#454b58" stroke-width="1.2"/><circle cx="440" cy="264" r="8" fill="#22252d" stroke="#454b58" stroke-width="1.2"/><circle cx="422" cy="246" r="8" fill="#22252d" stroke="#454b58" stroke-width="1.2"/>
+<rect x="274.0" y="267.5" width="20" height="5" rx="2.5" fill="#22252d" stroke="#454b58" stroke-width="1"/><rect x="306.0" y="267.5" width="20" height="5" rx="2.5" fill="#22252d" stroke="#454b58" stroke-width="1"/>
+<rect x="78" y="14" width="444" height="208" rx="72" fill="url(#pspn1000-body)" stroke="#a7afbd" stroke-width="2.5"/>
+<rect x="80" y="16" width="440" height="204" rx="70" fill="url(#pspn1000-gloss)"/>
+<rect x="80" y="214" width="440" height="6" rx="3" fill="#a7afbd" opacity=".55"/>
+<rect x="132" y="34" width="336" height="166" rx="14" fill="#0a0c11"/>
+
+  <clipPath id="pspn1000-clip"><rect x="173.8" y="46.0" width="252.4" height="142.0" rx="3"/></clipPath>
+  <g clip-path="url(#pspn1000-clip)">
+    <rect x="173.8" y="46.0" width="252.4" height="142.0" fill="url(#pspn1000-screen)"/>
+    <path d="M173.8 134.0 C249.5 111.3 300.0 156.8 363.1 125.0 S426.2 120.4 426.2 120.4" fill="none" stroke="url(#pspn1000-wave)" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+    <path d="M173.8 145.4 C249.5 131.2 300.0 159.6 363.1 139.7 S426.2 136.9 426.2 136.9" fill="none" stroke="url(#pspn1000-wave)" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+    <path d="M173.8 125.5 C249.5 97.1 300.0 153.9 363.1 114.2 S426.2 108.5 426.2 108.5" fill="none" stroke="url(#pspn1000-wave)" stroke-width="6" stroke-linecap="round" opacity="0.25"/>
+    <rect x="187.8" y="60.0" width="55.5" height="5" rx="2.5" fill="#fff" opacity=".75"/>
+    <rect x="187.8" y="71.0" width="35.3" height="4" rx="2" fill="#fff" opacity=".35"/>
+    <rect x="173.8" y="46.0" width="252.4" height="142.0" fill="url(#pspn1000-glare)"/>
+  </g>
+</svg>
