@@ -896,6 +896,7 @@ static void splash(const char *text)
     lm_theme_background(C_NAVY_TOP, C_NAVY_BOT);
     lm_text_draw(FONT_BOLD, 240, 128, 1.0f, C_TEXT, ALIGN_CENTER, "Lumora");
     lm_text_draw(FONT_REGULAR, 240, 150, 0.55f, C_MUTED, ALIGN_CENTER, text);
+    lm_text_draw(FONT_REGULAR, 240, 252, 0.45f, C_DIM, ALIGN_CENTER, "Version " LUMORA_VERSION);
     lm_gfx_end(1);
 }
 
@@ -916,7 +917,7 @@ int main(int argc, char *argv[])
     lm_gfx_init();
     lm_theme_init();
     lm_input_init();
-    lm_fs_log("[Lumora] Startbildschirm gestartet: %s (CFW: %s)\n", s_self, lm_cfw_available() ? "ja" : "nein");
+    lm_fs_log("[Lumora] Startbildschirm " LUMORA_VERSION " gestartet: %s (CFW: %s)\n", s_self, lm_cfw_available() ? "ja" : "nein");
 
     for (int i = 0; i < NSYS; i++)
         for (int k = 0; k < LOGO_COUNT; k++)

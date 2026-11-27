@@ -34,7 +34,11 @@ import lumora_sync as core  # noqa: E402
 
 PPSSPP_MS = pathlib.Path.home() / ".config" / "ppsspp"
 BACKUP_DIR = pathlib.Path.home() / "Documents" / "Lumora-Backups"
-DIST = ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA"
+# Im Release-Paket liegen Grafiken neben dem Skript und das fertige Lumora eine Ebene höher;
+# im Quellcode-Repository unter assets/ bzw. build/dist/.
+ASSETS = HERE / "assets" if (HERE / "assets").is_dir() else ROOT / "assets"
+DIST = next((d for d in (HERE.parent / "PSP" / "GAME" / "LUMORA", ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA")
+             if (d / "EBOOT.PBP").exists()), ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA")
 
 SYSTEM_NAMES = {"GBA": "Game Boy Advance", "GB": "Game Boy / Color", "NES": "NES / Famicom",
                 "SNES": "Super Nintendo", "MD": "Mega Drive", "SMS": "Master System", "GG": "Game Gear",
@@ -337,8 +341,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(HERE / "web" / "index.html", "text/html; charset=utf-8")
         if url.path.startswith("/assets/"):
             rel = pathlib.Path(unquote(url.path[len("/assets/"):]))
-            path = (ROOT / "assets" / rel).resolve()
-            if not str(path).startswith(str((ROOT / "assets").resolve())):
+            path = (ASSETS / rel).resolve()
+            if not str(path).startswith(str(ASSETS.resolve())):
                 return self.send_error(403)
             ctype = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg"}.get(path.suffix, "application/octet-stream")
             return self._file(path, ctype)

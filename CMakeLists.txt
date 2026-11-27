@@ -1,7 +1,10 @@
 # Lumora – All-in-One-Emulator für die PSP
 # Bauen:  psp-cmake -B build -S . && cmake --build build -j
 cmake_minimum_required(VERSION 3.16)
-project(lumora C CXX)
+project(lumora VERSION 0.1.0 LANGUAGES C CXX)
+
+# PSP-Versionsformat für PARAM.SFO (APP_VER): 0.1.0 → 00.10
+set(LUMORA_APP_VER "00.10")
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_EXTENSIONS ON)
@@ -24,6 +27,7 @@ add_library(lumora_shell STATIC
   src/platform/exec.c
 )
 target_include_directories(lumora_shell PUBLIC src)
+target_compile_definitions(lumora_shell PUBLIC LUMORA_VERSION="${PROJECT_VERSION}")
 
 set(LUMORA_PSP_LIBS
   pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu
@@ -46,7 +50,7 @@ create_pbp_file(
   ICON_PATH ${CMAKE_SOURCE_DIR}/assets/eboot/LUMORA/ICON0.PNG
   BACKGROUND_PATH ${CMAKE_SOURCE_DIR}/assets/eboot/LUMORA/PIC1.PNG
   OUTPUT_DIR ${LUMORA_DIST}
-  VERSION 00.20)
+  VERSION ${LUMORA_APP_VER})
 
 # ---------------------------------------------------------------- Kerne
 # Teile von libretro-common, die Kerne bei statischem Linken vom Frontend erwarten.
@@ -119,7 +123,7 @@ function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
     ICON_PATH ${icon}
     BACKGROUND_PATH ${pic}
     OUTPUT_DIR ${LUMORA_DIST}/CORES/${SYS_ID}
-    VERSION 00.10)
+    VERSION ${LUMORA_APP_VER})
 endfunction()
 
 lumora_core(gpsp     GBA "Game Boy Advance" gpsp)

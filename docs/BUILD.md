@@ -145,3 +145,19 @@ Selbsttests (Dateien auf dem Memory Stick, werden nach dem Lesen gelöscht):
 Steuerung in PPSSPP (Standard): Pfeiltasten, **Y** = ✕, **X** = ◯, **A** = □, **S** = △, Leertaste = START, Enter = SELECT, Q/W = L/R.
 
 Hinweis: Lumora bringt eine eigene Schrift mit (Inter, eingebettet), weil PPSSPP die PSP-Systemschriften aus `flash0:` nicht bereitstellt.
+
+## Release-Paket bauen
+
+```bash
+tools/release/make_release.sh
+```
+
+Baut alles neu und legt in `build/release/` ab:
+
+| Datei | Inhalt |
+|---|---|
+| `lumora-<version>-psp.zip` | Ordner `PSP/` und `LUMORA/` zum Kopieren auf den Memory Stick, `Lumora Sync/` (mit Grafiken, läuft eigenständig), `LIESMICH.txt`, `LIZENZEN/` (MIT, Lizenz jedes Kerns, Schrift, Logos, Quellcode-Hinweis mit Commit jedes Kerns) |
+| `lumora-<version>-source.tar.gz` | vollständiger Quellcode inklusive aller Kerne (Submodule) in genau dieser Version – erfüllt die GPL-Pflicht zur Quellcode-Bereitstellung |
+| `SHA256SUMS.txt` | Prüfsummen |
+
+Die Versionsnummer steht in `CMakeLists.txt` (`project(lumora VERSION …)`) und erscheint im PSP-Menü (PARAM.SFO), auf dem Startbildschirm und im Protokoll.
