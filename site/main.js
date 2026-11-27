@@ -64,7 +64,7 @@
     'rel.box.t': 'In the box',
     'rel.box.d': '<li>Lumora for PSP (home screen + 9 cores)</li><li>Lumora Sync for Mac, Windows and Linux</li><li>Manual, licenses and full source code</li>',
     'rel.req.t': 'Requirements',
-    'rel.req.d': '<li>Any PSP: 1000, 2000, 3000, Go, Street</li><li>Custom firmware (ARK-5 recommended) for PSP ISOs and PS1 games</li><li>Your own games – Lumora includes none</li>',
+    'rel.req.d': '<li>Any PSP: 1000, 2000, 3000, Go, Street</li><li>Custom firmware, ARK-5 recommended – without it the PSP runs no homebrew</li><li>Your own games – Lumora includes none</li>',
     'rel.faq.t': 'Good to know',
     'rel.faq.d': '<li>Free and open source (MIT, cores under their own licenses)</li><li>On-device interface: German for now</li><li>No commercial redistribution (SNES and Sega core licenses)</li>',
     'foot.legal': 'Lumora is an independent fan project. PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine, WonderSwan and Atari Lynx are trademarks of their respective owners. Lumora is not affiliated with any of these companies and includes no games, BIOS or firmware.',

@@ -12,8 +12,9 @@ Bitte nur eigene Sicherungskopien verwenden.
 
 VORAUSSETZUNGEN
 ---------------
-- PSP mit Custom Firmware, empfohlen ARK-5 (nötig zum Starten von PSP-ISOs und
-  PS1-Spielen; die anderen Systeme laufen auch ohne).
+- PSP mit Custom Firmware, empfohlen ARK-5. Ohne Custom Firmware startet die PSP
+  kein Homebrew, also auch Lumora nicht. PSP-ISOs und PS1-Spiele startet Lumora
+  ebenfalls über die Custom Firmware.
 - Alle Modelle (PSP-1000/2000/3000/Go/Street). Auf der PSP-1000 (32 MB) kann der
   Speicher bei großen GBA-Spielen knapp werden.
 
