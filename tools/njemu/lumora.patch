@@ -1,5 +1,5 @@
 diff --git a/Makefile b/Makefile
-index e8b643c..a1c7cf2 100644
+index e8b643c..ffaae1f 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -240,7 +240,7 @@ include src/makefiles/$(TARGET).mak
@@ -27,6 +27,15 @@ index e8b643c..a1c7cf2 100644
  
  
  #------------------------------------------------------------------------------
+@@ -322,7 +327,7 @@ LDFLAGS =
+ 
+ USE_PSPSDK_LIBC = 1
+ 
+-LIBS = -lm -lc -lpspaudio -lpspgu -lpsppower -lpsprtc
++LIBS = -lpspaudio -lpspgu -lpsppower
+ 
+ ifdef PSP_SLIM
+ LIBS += -lpspkubridge
 diff --git a/src/common/cache.c b/src/common/cache.c
 index 59b425e..61af602 100644
 --- a/src/common/cache.c
@@ -105,10 +114,10 @@ index 198218d..2a53571 100644
  	}
 diff --git a/src/lumora_compat.h b/src/lumora_compat.h
 new file mode 100644
-index 0000000..4d7dd05
+index 0000000..81ef6a4
 --- /dev/null
 +++ b/src/lumora_compat.h
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,12 @@
 +/* Lumora: Anpassungen für aktuelle pspdev-Toolchain (GCC 15, neues newlib). */
 +#ifndef LUMORA_COMPAT_H
 +#define LUMORA_COMPAT_H
@@ -116,10 +125,31 @@ index 0000000..4d7dd05
 +#include <strings.h>
 +#include <unistd.h>
 +#include <stdarg.h>
++#include <errno.h>
 +#include <stdio.h>
 +#include <string.h>
 +#endif
 +#endif
+diff --git a/src/makefiles/build.mak b/src/makefiles/build.mak
+index 866d2ae..957f7bc 100644
+--- a/src/makefiles/build.mak
++++ b/src/makefiles/build.mak
+@@ -103,10 +103,11 @@ LIBS     := $(LIBS) $(PSPSDK_LIBS) $(PSPSDK_LIBC_LIB) -lpspnet \
+ 			-lpspnet_inet -lpspnet_apctl -lpspnet_resolver -lpsputility \
+ 			-lpspuser
+ else
+-PSPSDK_LIBS = -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspsdk
+-LIBS     := $(LIBS) $(PSPSDK_LIBS) $(PSPSDK_LIBC_LIB) -lpspnet \
+-			-lpspnet_inet -lpspnet_apctl -lpspnet_resolver -lpsputility \
+-			-lpspuser -lpspkernel
++# Lumora: Liste wie im aktuellen PSPSDK. libc, psputility, psprtc, pspnet_inet,
++# pspnet_resolver, pspsdk und pspuser bindet psp-gcc selbst ein (specs) – doppelt
++# angegeben geraten die Import-Stubs durcheinander ("stubs out of order").
++PSPSDK_LIBS = -lpspdebug -lpspdisplay -lpspge -lpspctrl
++LIBS     := $(LIBS) $(PSPSDK_LIBS) -lpspnet -lpspnet_apctl
+ endif
+ endif
+ 
 diff --git a/src/mvs/driver.c b/src/mvs/driver.c
 index e3d0dc4..a19d472 100644
 --- a/src/mvs/driver.c
@@ -287,10 +317,10 @@ index b9027f4..cbdc677 100644
  	pad_wait_press(PAD_WAIT_INFINITY);
  
 diff --git a/src/psp/psp.c b/src/psp/psp.c
-index 65d4aaa..1fb6f27 100644
+index 65d4aaa..433cfa0 100644
 --- a/src/psp/psp.c
 +++ b/src/psp/psp.c
-@@ -1,265 +1,298 @@
+@@ -1,265 +1,307 @@
 -/******************************************************************************
 -
 -	psp.c
@@ -734,6 +764,15 @@ index 65d4aaa..1fb6f27 100644
 +
 +	getcwd(launchDir, MAX_PATH - 1);
 +	strcat(launchDir, "/");
++#ifndef KERNEL_MODE
++	/* Lumora: Programmordner aus argv[0] ableiten, getcwd() liefert unter newlib
++	   nicht zuverlaessig den EBOOT-Ordner */
++	if (argc > 0 && argv[0] && strrchr(argv[0], '/') && strlen(argv[0]) < MAX_PATH)
++	{
++		strcpy(launchDir, argv[0]);
++		strrchr(launchDir, '/')[1] = '\0';
++	}
++#endif
 +	strcpy(saveDir, launchDir);
 +
 +#ifndef KERNEL_MODE

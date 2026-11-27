@@ -56,7 +56,7 @@ Fertig:
 - **Lumora Sync** (Mac/PC) mit Oberfläche: Spiele per Drag & Drop einsortieren, Lumora installieren, Spielstände sichern
 - **Cover, Spielinfos & Beschreibungen** über Lumora Sync: Erkennung per Prüfsumme, Box-Cover, Jahr, Genre, Entwickler, Spielerzahl, Beschreibung aus der Wikipedia (deutsch, sonst englisch); Detailansicht auf der PSP
 - **PSP-Spiele vom Memory Stick**: ISO, CSO und EBOOTs (PSP, PS1, Homebrew) mit Titel, Game-ID, Symbol und Hintergrundbild direkt aus den Dateien; Start über ARK-5
-- **Neo Geo** über NJEMU (eigenständiges Programm, startet aus Lumora und kehrt zurück; Schriftdarstellung in PPSSPP noch fehlerhaft)
+- **Neo Geo** über NJEMU (eigenständiges Programm, startet aus Lumora mit dem gewählten Spiel und kehrt zurück)
 - **9 Emulator-Kerne** mit eigener Lumora-Hülle: GBA (gpSP), Game Boy/Color (Gambatte), NES (FCEUmm), SNES (Snes9x 2005), Mega Drive/Master System/Game Gear (PicoDrive), Neo Geo Pocket (RACE), PC Engine (Beetle PCE Fast), WonderSwan (Beetle WonderSwan), Atari Lynx (Handy)
 - Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter; Rückkehr zum Startbildschirm
 - In PPSSPP 1.20.4 geprüft: Startbildschirm → Kern → Spiel → zurück; Speichern/Laden in GBA, GB, NES und Master System
@@ -70,7 +70,7 @@ Fertig:
 
 Als Nächstes:
 - Test auf echter PSP-Hardware (Ton und Geschwindigkeit)
-- NJEMU-Schriftproblem klären, CPS1/CPS2 über NJEMU, Atari 2600, Geolith (BSD-3) als Neo-Geo-Alternative testen
+- NJEMU mit echtem Spiel auf PSP testen, CPS1/CPS2 über NJEMU, Atari 2600, Geolith (BSD-3) als Neo-Geo-Alternative testen
 - Spielstand-Vorschaubilder, Einstellungen pro Spiel, Kern-Optionen
 - ScreenScraper-Anbindung mit echtem Konto testen
 - Cover und Beschreibungen, Lumora Sync
