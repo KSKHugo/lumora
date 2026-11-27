@@ -92,6 +92,16 @@ static void run_game(const char *path)
     }
     int frames = 0;
 
+    /* Leistungsprotokoll: alle 10 s (die ersten 60 s) und am Ende eine Zeile in
+     * lumora.log mit Rechenzeit des Kerns, verspäteten Frames und Tonaussetzern. */
+    enum { PERF_WINDOW = 600, PERF_LINES = 6 };
+    unsigned perf_n = 0, perf_lines = 0, perf_total = 0;
+    uint32_t perf_sum = 0, perf_max = 0;
+    unsigned late0 = lm_gfx_late_frames(), late_start = late0;
+    uint32_t under0 = lm_audio_underruns(), under_start = under0;
+    uint32_t t_start = sceKernelGetSystemTimeLow();
+    lm_fs_log("[Lumora] CPU %d MHz, Bus %d MHz\n", scePowerGetCpuClockFrequencyInt(), scePowerGetBusClockFrequencyInt());
+
     while (!g_quit_requested) {
         if (quit_after > 0 && ++frames >= quit_after) {
             lm_fs_log("[Lumora] Selbsttest: Spiel nach %d Frames beendet\n", frames);
@@ -105,7 +115,25 @@ static void run_game(const char *path)
             continue;
         }
 
+        uint32_t t0 = sceKernelGetSystemTimeLow();
         lm_core_run_frame();
+        uint32_t dt = sceKernelGetSystemTimeLow() - t0;
+        perf_sum += dt;
+        if (dt > perf_max)
+            perf_max = dt;
+        perf_total++;
+        if (++perf_n == PERF_WINDOW && perf_lines < PERF_LINES) {
+            unsigned late = lm_gfx_late_frames();
+            uint32_t under = lm_audio_underruns();
+            lm_fs_log("[Perf] Kern Ø %.1f ms, max %.1f ms, zu spät %u/%u Frames, Tonaussetzer %u\n",
+                      perf_sum / 1000.0f / PERF_WINDOW, perf_max / 1000.0f, late - late0, PERF_WINDOW,
+                      (unsigned)(under - under0));
+            late0 = late;
+            under0 = under;
+            perf_n = 0;
+            perf_sum = perf_max = 0;
+            perf_lines++;
+        }
         lm_core_osd_tick();
         lm_theme_tick();
 
@@ -113,8 +141,14 @@ static void run_game(const char *path)
         draw_game_frame(0xFFFFFFFF);
         if (lm_core_osd_text())
             lm_theme_toast(lm_core_osd_text());
-        lm_gfx_end(1);
+        lm_gfx_end(GFX_VSYNC_ADAPTIVE);
     }
+
+    float secs = (sceKernelGetSystemTimeLow() - t_start) / 1e6f;
+    if (perf_total > 0 && secs > 0.0f)
+        lm_fs_log("[Perf] Gesamt: %u Frames in %.0f s (%.1f Bilder/s), zu spät %u, Tonaussetzer %u\n",
+                  perf_total, secs, perf_total / secs, lm_gfx_late_frames() - late_start,
+                  (unsigned)(lm_audio_underruns() - under_start));
 }
 
 /* ---------------------------------------------------------------- main */

@@ -77,14 +77,32 @@ void lm_gfx_snapshot(void *dst)
     sceKernelDcacheWritebackRange(dst, BUF_W * SCR_H * 4);
 }
 
+static unsigned s_last_vcount;
+static unsigned s_late_frames;
+
 void lm_gfx_end(int vsync)
 {
     sceGuFinish();
     sceGuSync(0, 0);
-    if (vsync)
+    if (vsync == GFX_VSYNC_ADAPTIVE) {
+        /* Ist seit dem letzten Bildwechsel schon ein V-Blank vergangen, kommt der
+         * Frame zu spät. Dann nicht auf den nächsten warten – sonst fällt das Spiel
+         * schon bei knapp 17 ms Rechenzeit auf 30 Bilder/s, also halbe Geschwindigkeit. */
+        if (sceDisplayGetVcount() == s_last_vcount)
+            sceDisplayWaitVblankStartCB();
+        else
+            s_late_frames++;
+    } else if (vsync) {
         sceDisplayWaitVblankStartCB();
+    }
     sceGuSwapBuffers();
+    s_last_vcount = sceDisplayGetVcount();
     s_front = s_front ? 0 : BUF_W * SCR_H * 4;
+}
+
+unsigned lm_gfx_late_frames(void)
+{
+    return s_late_frames;
 }
 
 void lm_gfx_rect(float x, float y, float w, float h, uint32_t color)

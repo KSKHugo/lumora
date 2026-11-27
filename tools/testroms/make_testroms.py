@@ -4,6 +4,7 @@
   tests/roms/lumora-test.gba  – GBA: Farbmuster, Ton, Taste A → invertiert
   tests/roms/lumora-test.nes  – NES: Farbwechsel, Ton, Taste A → Rot
   tests/roms/lumora-test.sms  – Master System: Farbwechsel, Taste 1 → Rot
+  tests/roms/lumora-test.sfc  – SNES: roter Hintergrund (prüft die Farbreihenfolge)
 Benötigt für den GBA-Teil clang mit ARM-Ziel (auf macOS vorhanden)."""
 import pathlib, struct, subprocess, tempfile
 
@@ -143,7 +144,36 @@ def sms_rom():
     rom[0x7FF0:0x7FF8] = b"TMR SEGA"
     return bytes(rom)
 
+def snes_rom():
+    # LoROM, 32 KB. Hintergrundfarbe (CGRAM 0) = reines Rot. Erscheint sie blau,
+    # sind Rot und Blau vertauscht.
+    code = bytes([
+        0x78, 0x18, 0xFB,              # sei; clc; xce  (nativer Modus)
+        0xE2, 0x20,                    # sep #$20       (A 8 Bit)
+        0xA9, 0x8F, 0x8D, 0x00, 0x21,  # Bildschirm aus (Force Blank)
+        0x9C, 0x21, 0x21,              # CGADD = 0
+        0xA9, 0x1F, 0x8D, 0x22, 0x21,  # Farbe low:  R = 31 (BGR555)
+        0x9C, 0x22, 0x21,              # Farbe high: G = B = 0
+        0xA9, 0x0F, 0x8D, 0x00, 0x21,  # Bildschirm an, volle Helligkeit
+        0x80, 0xFE,                    # Endlosschleife
+    ])
+    rom = bytearray(32 * 1024)
+    rom[:len(code)] = code
+    rom[0x7FC0:0x7FD5] = b"LUMORA TEST".ljust(21)
+    rom[0x7FD5] = 0x20                 # LoROM
+    rom[0x7FD7] = 0x05                 # 32 KB
+    rom[0x7FD9] = 0x01                 # Nordamerika (NTSC)
+    rom[0x7FDA] = 0x33
+    for vec in range(0x7FE4, 0x8000, 2):
+        rom[vec:vec + 2] = bytes([0x1A, 0x80])  # alle Vektoren → Endlosschleife
+    rom[0x7FFC:0x7FFE] = bytes([0x00, 0x80])    # Reset → $8000
+    rom[0x7FDC:0x7FE0] = bytes([0xFF, 0xFF, 0x00, 0x00])
+    csum = sum(rom) & 0xFFFF
+    rom[0x7FDC:0x7FE0] = bytes([~csum & 0xFF, (~csum >> 8) & 0xFF, csum & 0xFF, csum >> 8])
+    return bytes(rom)
+
 OUT.mkdir(parents=True, exist_ok=True)
+(OUT / "lumora-test.sfc").write_bytes(snes_rom())
 (OUT / "lumora-test.nes").write_bytes(nes_rom())
 (OUT / "lumora-test.sms").write_bytes(sms_rom())
 (OUT / "lumora-test.gbc").write_bytes(gb_rom())

@@ -14,7 +14,12 @@
 void lm_gfx_init(void);
 void lm_gfx_shutdown(void);
 void lm_gfx_begin(uint32_t clear_color);
+/* vsync: 0 = nicht warten, 1 = immer auf den V-Blank warten,
+ * GFX_VSYNC_ADAPTIVE = nur warten, wenn der Frame rechtzeitig fertig ist (Spiele). */
+#define GFX_VSYNC_ADAPTIVE 2
 void lm_gfx_end(int vsync);
+/* Frames, die bei GFX_VSYNC_ADAPTIVE zu spät fertig waren (für das Protokoll). */
+unsigned lm_gfx_late_frames(void);
 /* Kopiert das gerade angezeigte Bild (512 × 272 Pixel, 8888) nach dst (≥ 557 056 Bytes, 64-Byte-ausgerichtet). */
 void lm_gfx_snapshot(void *dst);
 

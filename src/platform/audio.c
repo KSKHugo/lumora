@@ -3,10 +3,14 @@
  * Der Emulator liefert Ton in seiner eigenen Abtastrate (z. B. 65 536 Hz bei gpSP).
  * Wir rechnen linear auf 44 100 Hz um und passen das Verhältnis leicht an den
  * Füllstand des Ringpuffers an. So laufen Bild (V-Sync, 59,94 Hz) und Ton ohne
- * Knacksen synchron, obwohl die Bildraten der Konsolen leicht abweichen. */
+ * Knacksen synchron, obwohl die Bildraten der Konsolen leicht abweichen.
+ *
+ * Die PSP rechnet nur einfach genaue Gleitkommazahlen in Hardware; double wird
+ * in Software nachgebildet und ist sehr langsam. Pro Ausgabe-Sample wird deshalb
+ * nur mit ganzen Zahlen gerechnet (Festkomma 16.16), Gleitkomma nur einmal pro
+ * Aufruf. */
 #include "audio.h"
 
-#include <math.h>
 #include <pspaudio.h>
 #include <pspkernel.h>
 #include <string.h>
@@ -15,15 +19,17 @@
 #define CHUNK    1024          /* Frames pro Ausgabeblock (~23 ms) */
 #define RING     8192          /* Frames im Ringpuffer, Zweierpotenz */
 #define TARGET   (CHUNK * 3)   /* gewünschter Füllstand */
-#define MAX_SKEW 0.005         /* ±0,5 % Ratenanpassung */
+#define MAX_SKEW 0.005f        /* ±0,5 % Ratenanpassung */
 
 static int16_t s_ring[RING * 2];
 static volatile uint32_t s_rd, s_wr;
 static volatile int s_running;
+static volatile uint32_t s_underruns;
 static SceUID s_thread = -1;
 
-static double s_in_rate = 32768.0;
-static double s_pos;           /* Position im aktuellen Eingabeblock, >= -1 */
+static float s_in_rate = 32768.0f;
+static int s_idx;              /* Position im aktuellen Eingabeblock, >= -1 */
+static uint32_t s_frac;        /* Nachkommaanteil, 16 Bit */
 static int16_t s_prev_l, s_prev_r;
 
 static int lm_audio_thread(SceSize args, void *argp)
@@ -39,8 +45,10 @@ static int lm_audio_thread(SceSize args, void *argp)
             out[2 * i] = s_ring[2 * idx];
             out[2 * i + 1] = s_ring[2 * idx + 1];
         }
-        if (n < CHUNK)
+        if (n < CHUNK) {
             memset(out + 2 * n, 0, (CHUNK - n) * 2 * sizeof(int16_t));
+            s_underruns++;
+        }
         s_rd += n;
         sceAudioSRCOutputBlocking(PSP_AUDIO_VOLUME_MAX, out);
     }
@@ -69,15 +77,34 @@ void lm_audio_shutdown(void)
 
 void lm_audio_set_input_rate(double rate)
 {
-    s_in_rate = rate > 1000.0 ? rate : 32768.0;
+    s_in_rate = rate > 1000.0 ? (float)rate : 32768.0f;
     lm_audio_clear();
 }
 
 void lm_audio_clear(void)
 {
     s_rd = s_wr;
-    s_pos = 0.0;
+    s_idx = 0;
+    s_frac = 0;
     s_prev_l = s_prev_r = 0;
+}
+
+unsigned lm_audio_fill_percent(void)
+{
+    /* 100 % = doppelter Zielfüllstand; der Zielwert selbst liegt bei 50 %. */
+    uint32_t fill = s_wr - s_rd;
+    uint32_t p = fill * 50u / TARGET;
+    return p > 100 ? 100 : p;
+}
+
+int lm_audio_underrun_likely(void)
+{
+    return (s_wr - s_rd) < CHUNK;
+}
+
+uint32_t lm_audio_underruns(void)
+{
+    return s_underruns;
 }
 
 size_t lm_audio_push(const int16_t *data, size_t frames)
@@ -85,34 +112,38 @@ size_t lm_audio_push(const int16_t *data, size_t frames)
     if (!frames)
         return 0;
 
-    uint32_t fill = s_wr - s_rd;
-    double skew = (double)((int)TARGET - (int)fill) / (double)TARGET;
-    if (skew > 1.0) skew = 1.0;
-    if (skew < -1.0) skew = -1.0;
+    int fill = (int)(s_wr - s_rd);
+    float skew = (float)(TARGET - fill) / (float)TARGET;
+    if (skew > 1.0f) skew = 1.0f;
+    if (skew < -1.0f) skew = -1.0f;
     /* Puffer leer → etwas mehr Ausgabe erzeugen; Puffer voll → etwas weniger. */
-    double step = s_in_rate / (OUT_RATE * (1.0 + MAX_SKEW * skew));
+    uint32_t step = (uint32_t)(s_in_rate / ((float)OUT_RATE * (1.0f + MAX_SKEW * skew)) * 65536.0f);
+    uint32_t step_int = step >> 16, step_frac = step & 0xFFFF;
 
-    double pos = s_pos;
+    int i = s_idx;
+    uint32_t frac = s_frac;
     uint32_t wr = s_wr;
-    for (;;) {
-        int i = (int)floor(pos);
-        if (i + 1 >= (int)frames)
-            break;
-        float f = (float)(pos - i);
-        int16_t al = i < 0 ? s_prev_l : data[2 * i];
-        int16_t ar = i < 0 ? s_prev_r : data[2 * i + 1];
-        int16_t bl = data[2 * (i + 1)];
-        int16_t br = data[2 * (i + 1) + 1];
-        if (wr - s_rd < RING) {
+    const uint32_t rd = s_rd;
+    while (i + 1 < (int)frames) {
+        int al = i < 0 ? s_prev_l : data[2 * i];
+        int ar = i < 0 ? s_prev_r : data[2 * i + 1];
+        int bl = data[2 * (i + 1)];
+        int br = data[2 * (i + 1) + 1];
+        if (wr - rd < RING) {
+            /* 15 Bit Gewicht: Differenz (max. 17 Bit) × Gewicht passt in 32 Bit. */
+            int w = (int)(frac >> 1);
             uint32_t idx = wr & (RING - 1);
-            s_ring[2 * idx] = (int16_t)(al + (bl - al) * f);
-            s_ring[2 * idx + 1] = (int16_t)(ar + (br - ar) * f);
+            s_ring[2 * idx] = (int16_t)(al + (((bl - al) * w) >> 15));
+            s_ring[2 * idx + 1] = (int16_t)(ar + (((br - ar) * w) >> 15));
             wr++;
         }
-        pos += step;
+        frac += step_frac;
+        i += (int)step_int + (int)(frac >> 16);
+        frac &= 0xFFFF;
     }
     s_wr = wr;
-    s_pos = pos - (double)frames;
+    s_idx = i - (int)frames;
+    s_frac = frac;
     s_prev_l = data[2 * (frames - 1)];
     s_prev_r = data[2 * (frames - 1) + 1];
     return frames;

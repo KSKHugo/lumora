@@ -39,6 +39,22 @@ static CoreFrame s_frame;
 static char s_osd[128];
 static int s_osd_frames;
 
+/* Auto-Frameskip: Kerne fragen vor jedem Frame den Füllstand des Tonpuffers ab
+ * und lassen das Zeichnen aus, wenn der Ton sonst abreißen würde. */
+static retro_audio_buffer_status_callback_t s_audio_status_cb;
+
+/* Kern-Optionen, die von den Standardwerten der Kerne abweichen. Alles andere
+ * bleibt beim Standard (GET_VARIABLE liefert dann nichts). */
+static const struct { const char *key, *value; } s_options[] = {
+    { "gpsp_frameskip",        "auto" },
+    { "snes9x_2005_frameskip", "auto" },
+    { "picodrive_frameskip",   "auto" },
+    { "race_frameskip",        "auto" },
+    { "pce_fast_frameskip",    "auto" },
+    { "wswan_frameskip",       "auto" },
+    { "handy_frameskip",       "auto" },
+};
+
 /* ---------------------------------------------------------------- Logging */
 
 static void RETRO_CALLCONV lm_core_log(enum retro_log_level level, const char *fmt, ...)
@@ -84,6 +100,23 @@ static void RETRO_CALLCONV video_refresh(const void *data, unsigned width, unsig
         s_frame.tex_w = 256;
         s_frame.tex_h = 256;
         s_frame.stride = (int)pitch;
+        s_frame.width = (int)width;
+        s_frame.height = (int)height;
+        s_frame.valid = 1;
+        return;
+    }
+
+    /* PSP-Sonderweg von Snes9x 2005: Das Bild liegt schon im VRAM, im PSP-eigenen
+     * Format BGR 5551 und mit 512 Pixeln Zeilenbreite (siehe dessen retro_run).
+     * Direkt als Textur verwenden: kein Farbtausch (sonst Blaustich) und kein
+     * langsames Lesen aus dem VRAM. */
+    uintptr_t phys = (uintptr_t)data & 0x1FFFFFFFu;
+    if (lm_fmt_is16() && phys >= 0x04000000u && phys < 0x04200000u) {
+        s_frame.pixels = data;
+        s_frame.psm = GU_PSM_5551;
+        s_frame.tex_w = next_pow2(width);
+        s_frame.tex_h = next_pow2(height);
+        s_frame.stride = 512;
         s_frame.width = (int)width;
         s_frame.height = (int)height;
         s_frame.valid = 1;
@@ -248,10 +281,25 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
         *(bool *)data = false;
         return true;
-    case RETRO_ENVIRONMENT_GET_VARIABLE:
-        /* Noch keine Kern-Optionen: Kerne verwenden ihre Standardwerte. */
-        ((struct retro_variable *)data)->value = NULL;
+    case RETRO_ENVIRONMENT_GET_VARIABLE: {
+        struct retro_variable *v = data;
+        v->value = NULL;
+        if (!v->key)
+            return false;
+        for (unsigned i = 0; i < sizeof(s_options) / sizeof(s_options[0]); i++)
+            if (strcmp(v->key, s_options[i].key) == 0) {
+                v->value = s_options[i].value;
+                return true;
+            }
         return false;
+    }
+    case RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK: {
+        const struct retro_audio_buffer_status_callback *cb = data;
+        s_audio_status_cb = cb ? cb->callback : NULL;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_SET_MINIMUM_AUDIO_LATENCY:
+        return true;   /* Puffer ist fest (~70 ms) */
     case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
         *(bool *)data = false;
         return true;
@@ -411,6 +459,8 @@ void lm_core_unload(void)
 
 void lm_core_run_frame(void)
 {
+    if (s_audio_status_cb)
+        s_audio_status_cb(true, lm_audio_fill_percent(), lm_audio_underrun_likely() != 0);
     retro_run();
 }
 
