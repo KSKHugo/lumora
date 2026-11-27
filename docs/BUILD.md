@@ -35,13 +35,8 @@ LUMORA/CORES/<SYSTEM>/EBOOT.PBP ← Emulator-Kerne (werden vom Startbildschirm g
 | `PCE` | PC Engine / TurboGrafx-16 | `ROMS/PCE` | Beetle PCE Fast (GPL-2.0) |
 | `WS` | WonderSwan / Color | `ROMS/WS` | Beetle WonderSwan (GPL-2.0) |
 | `LYNX` | Atari Lynx | `ROMS/LYNX` | Handy (zlib) |
-| `NEOGEO` | Neo Geo (MVS/AES) | `ROMS/NEOGEO` (MAME-Romsets als ZIP + `neogeo.zip`) | NJEMU MVSPSP – eigenständiges Programm, nicht-kommerziell, nur PSP-2000 und neuer |
 
-Hinweis: EBOOTs mit Snes9x 2005 oder PicoDrive dürfen wegen der Kern-Lizenz nur nicht-kommerziell weitergegeben werden. NJEMU ist nicht mit der Lumora-Hülle verbunden, sondern ein eigenes Programm (Lizenzlage: `docs/RESEARCH.md`, Abschnitt 2.3); unsere Anpassungen liegen als `tools/njemu/lumora.patch` vor und werden beim Bauen angewendet. Neo-Geo-BIOS und Spiele bringt der Nutzer selbst mit.
-
-**NJEMU in PPSSPP:** Die Schrift von NJEMU ist in PPSSPP unleserlich. Das betrifft auch den offiziellen Build (MVSPSP_SLIM 2.3.5 von phoe-nix/NJEMU) und ist damit ein Darstellungsproblem von PPSSPP, kein Fehler dieses Builds. Unser Build verhält sich im Vergleich wie das Original (gleicher Startdialog, PSP-Modell und Firmware werden erkannt). Auf echter Hardware ist er noch nicht getestet.
-
-Wichtige Anpassung beim Bauen: NJEMUs altes `build.mak` band libc und PSP-Bibliotheken doppelt bzw. in falscher Reihenfolge ein („stubs out of order“); das führte zu falsch verknüpften Systemaufrufen. Der Patch übernimmt die Bibliotheksliste des aktuellen PSPSDK.
+Hinweis: EBOOTs mit Snes9x 2005 oder PicoDrive dürfen wegen der Kern-Lizenz nur nicht-kommerziell weitergegeben werden.
 
 Die Kerne liegen als Git-Submodule unter `third_party/cores/` und werden beim ersten Build automatisch mit ihrem eigenen Makefile (`platform=psp1`) übersetzt.
 

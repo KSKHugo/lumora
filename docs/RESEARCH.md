@@ -57,6 +57,7 @@ Es gibt zwei Quellen:
 - Enthalten sind fremde Teile: C68K und CZ80 (Stéphane Dallongeville, ohne Lizenzkopf; stammen aus GPL-Projekten) sowie Ton- und Treibercode aus altem MAME (Tatsuyuki Satoh, Jarek Burczynski u. a.) – damals unter der nicht-kommerziellen MAME-Lizenz. MAME hat diesen Code 2016 als BSD-3/GPL neu lizenziert; die Kopien in NJEMU sind älter.
 - **Kein BIOS im Quellcode.** NJEMU lädt `neogeo.zip` (Original-BIOS oder UniBIOS) aus dem ROM-Ordner des Nutzers. Die frühere Angabe hier, MVSPSP enthalte UniBIOS, war falsch – sie betrifft höchstens fremde Fertig-Builds.
 - **Folgerung für Lumora:** NJEMU nur als eigenständiges Programm mitliefern (keine Verbindung mit der MIT-Hülle), Quellcode samt Änderungen veröffentlichen, nicht kommerziell, kein BIOS und keine Spiele mitliefern.
+- **Stand 27.11.2026: Neo Geo ist vorerst nicht in Lumora.** NJEMU war testweise eingebunden (Start aus Lumora, Rückkehr, eigener Speicherordner), passt als eigenständiges Programm mit eigener Oberfläche, Romset-Umwandlung und PSP-2000-Pflicht aber nicht ins Konzept einer einheitlichen Hülle. Erkenntnisse für einen späteren Versuch: NJEMU lässt sich mit dem aktuellen SDK bauen, wenn die alte Bibliotheksliste in `build.mak` durch die des aktuellen PSPSDK ersetzt wird (sonst „stubs out of order“ und falsch verknüpfte Systemaufrufe); in PPSSPP ist die NJEMU-Schrift auch beim offiziellen Build unleserlich. Der Stand liegt in der Git-Historie (Commit „NJEMU: Link-Reihenfolge korrigiert …“). Kandidat für später: Geolith (BSD-3) als libretro-Kern, falls schnell genug auf der PSP.
 
 ### 2.2 Wo du entscheiden musst (mehrere sinnvolle Optionen)
 
@@ -65,7 +66,7 @@ Es gibt zwei Quellen:
 | GBA | gpSP: GPL, freies BIOS, libretro-gepflegt | FrogGBA: aktiv, verspricht 60 fps, aber Lizenz unklar | Lizenz und BIOS sprechen für gpSP |
 | NES | FCEUmm: höchste Kompatibilität | QuickNES: schneller, weniger Mapper | beide einbinden, FCEUmm als Standard |
 | SMS/GG | Gearsystem: GPL | PicoDrive: schon für MD dabei, sehr schnell | PicoDrive spart einen Kern, Gearsystem ist lizenzrechtlich sauberer |
-| Neo Geo / CPS | NJEMU: beste Leistung | Geolith (BSD-3, libretro): lizenzrechtlich sauber, Geschwindigkeit auf PSP ungeprüft | NJEMU als eigenes Programm (entschieden 27.11.2026), Geolith testen |
+| Neo Geo / CPS | NJEMU: beste Leistung | Geolith (BSD-3, libretro): lizenzrechtlich sauber, Geschwindigkeit auf PSP ungeprüft | **Vorerst nicht enthalten** (Entscheidung 27.11.2026), siehe 2.3 |
 
 ---
 

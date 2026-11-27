@@ -53,24 +53,9 @@ SYSTEMS = {
     "PCE":  {"*": "NEC - PC Engine - TurboGrafx 16"},
     "WS":   {"wsc": "Bandai - WonderSwan Color", "*": "Bandai - WonderSwan"},
     "LYNX": {"*": "Atari - Lynx"},
-    "NEOGEO": {"*": "SNK - Neo Geo"},   # MAME-Romsets (ZIP), Namen aus der NJEMU-Spieleliste
 }
 ROM_EXT = {"gba", "agb", "bin", "gb", "gbc", "dmg", "nes", "unf", "unif", "smc", "sfc", "swc", "fig",
            "md", "gen", "smd", "68k", "sms", "gg", "ngp", "ngc", "pce", "ws", "wsc", "lnx", "o"}
-ZIPNAME_FILE = pathlib.Path(__file__).resolve().parents[2] / "third_party" / "njemu" / "data" / "zipname" / "zipname.mvs"
-
-
-def neogeo_names() -> dict[str, str]:
-    """Romset-Name → Spieltitel aus NJEMUs zipname.mvs (z. B. mslug → Metal Slug - Super Vehicle-001)."""
-    names = {}
-    if ZIPNAME_FILE.exists():
-        for line in ZIPNAME_FILE.read_text(encoding="cp932", errors="replace").splitlines():
-            if "," in line:
-                k, v = line.split(",", 1)
-                names[k.strip().lower()] = v.strip()
-    return names
-
-
 META_FIELDS = {"developer": "developer", "publisher": "publisher", "genre": "genre",
                "releaseyear": "releaseyear", "maxusers": "users"}
 
@@ -97,13 +82,12 @@ WIKI_API = "https://{lang}.wikipedia.org/w/api.php"
 WIKI_PLATFORM = {
     "de": {"GBA": "Game-Boy-Advance-Spiel", "GB": "Game-Boy-Spiel|Game-Boy-Color-Spiel", "NES": "NES-Spiel",
            "SNES": "SNES-Spiel", "MD": "Mega-Drive-Spiel", "SMS": "Master-System-Spiel", "GG": "Game-Gear-Spiel",
-           "NGP": "Neo-Geo-Pocket", "PCE": "PC-Engine-Spiel", "WS": "WonderSwan-Spiel", "LYNX": "Lynx-Spiel",
-           "NEOGEO": "Neo-Geo-Spiel|Arcade-Spiel"},
+           "NGP": "Neo-Geo-Pocket", "PCE": "PC-Engine-Spiel", "WS": "WonderSwan-Spiel", "LYNX": "Lynx-Spiel"},
     "en": {"GBA": "Game Boy Advance games", "GB": "Game Boy games|Game Boy Color games",
            "NES": "Nintendo Entertainment System games", "SNES": "Super Nintendo Entertainment System games",
            "MD": "Sega Genesis games|Mega Drive games", "SMS": "Master System games", "GG": "Game Gear games",
            "NGP": "Neo Geo Pocket", "PCE": "TurboGrafx-16 games|PC Engine games", "WS": "WonderSwan",
-           "LYNX": "Atari Lynx games", "NEOGEO": "Neo Geo games|Arcade video games"},
+           "LYNX": "Atari Lynx games"},
 }
 GAME_CAT = {"de": re.compile(r"^(Computerspiel \d{4}|.*-Spiel)$"), "en": re.compile(r"^(\d{4} video games|.* games)$")}
 SERIES_CAT = re.compile(r"(Computerspielreihe|video game franchises|video game series)", re.I)
@@ -332,7 +316,6 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
         log(f"Kein Ordner {roms_root} – ist das der Memory Stick (bzw. ~/.config/ppsspp)?")
         return 2
     dbs: dict[str, SystemDB] = {}
-    neo_names = None
     stats = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "texte": 0, "übersprungen": 0}
 
     jobs = []
@@ -340,12 +323,7 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
         if only and sys_id not in only:
             continue
         folder = roms_root / sys_id
-        if not folder.is_dir():
-            continue
-        if sys_id == "NEOGEO":   # Romsets als ZIP, ohne die BIOS-Datei
-            jobs += [(sys_id, p) for p in sorted(folder.iterdir())
-                     if p.is_file() and p.suffix.lower() == ".zip" and p.stem.lower() != "neogeo"]
-        else:
+        if folder.is_dir():
             jobs += [(sys_id, p) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix[1:].lower() in ROM_EXT]
     emit({"type": "start", "total": len(jobs)})
 
@@ -371,17 +349,12 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
                 continue
 
             lr_system = mapping.get(rom.suffix[1:].lower(), mapping["*"])
-            if sys_id == "NEOGEO":
-                if neo_names is None:
-                    neo_names = neogeo_names()
-                name, how, meta, crc = neo_names.get(stem.lower()), "Romset-Name", {}, ""
-            else:
-                if lr_system not in dbs:
-                    log(f"  Lade Datenbank „{lr_system}“ …")
-                    dbs[lr_system] = SystemDB(lr_system)
-                db = dbs[lr_system]
-                crc = rom_crc(rom, sys_id)
-                name, how, meta = db.lookup(crc, stem)
+            if lr_system not in dbs:
+                log(f"  Lade Datenbank „{lr_system}“ …")
+                dbs[lr_system] = SystemDB(lr_system)
+            db = dbs[lr_system]
+            crc = rom_crc(rom, sys_id)
+            name, how, meta = db.lookup(crc, stem)
             if name:
                 stats["erkannt"] += 1
             fields = {
@@ -394,7 +367,7 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
                 "players": meta.get("maxusers", ""),
                 "crc": crc,
                 "system": lr_system,
-                "source": ("NJEMU-Spieleliste" if sys_id == "NEOGEO" else f"libretro-database ({how})") if name else "Dateiname",
+                "source": f"libretro-database ({how})" if name else "Dateiname",
             }
             if texts:
                 desc = screenscraper_description(crc, rom, sys_id)

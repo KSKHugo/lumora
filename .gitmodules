@@ -34,7 +34,3 @@
 	path = third_party/cores/handy
 	url = https://github.com/libretro/libretro-handy.git
 	ignore = dirty
-[submodule "third_party/njemu"]
-	path = third_party/njemu
-	url = https://github.com/phoe-nix/NJEMU.git
-	ignore = dirty

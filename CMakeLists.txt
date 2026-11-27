@@ -134,12 +134,3 @@ lumora_core(race NGP "Neo Geo Pocket" race COMMON libretro-common)
 lumora_core(mednafen_pce_fast PCE "PC Engine" beetle-pce-fast COMMON libretro-common)
 lumora_core(mednafen_wswan WS "WonderSwan" beetle-wswan COMMON libretro-common)
 lumora_core(handy LYNX "Atari Lynx" handy COMMON libretro-common)
-
-# ---------------------------------------------------------------- Neo Geo: NJEMU (eigenständiges Programm)
-# NJEMU wird nicht mit der MIT-Hülle verbunden, sondern als eigene EBOOT gebaut
-# (Lizenzlage: docs/RESEARCH.md, Abschnitt 2.3). Anpassungen: tools/njemu/lumora.patch
-add_custom_target(njemu_mvs ALL
-  COMMAND ${CMAKE_COMMAND} -E env PSPDEV=$ENV{PSPDEV} zsh ${CMAKE_SOURCE_DIR}/tools/njemu/build.sh ${LUMORA_DIST}/CORES/NEOGEO
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  COMMENT "Baue NJEMU (MVSPSP) für Neo Geo"
-  VERBATIM)
