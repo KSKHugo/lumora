@@ -53,7 +53,8 @@ Ursprüngliches interaktives Mockup der PSP-Oberfläche in Originalauflösung (4
 
 Fertig:
 - **Startbildschirm** im XMB-Stil: Systeme mit Logos, Spielezahl, „Zuletzt gespielt“, ROM-Listen
-- **Cover, Spielinfos & Beschreibungen** über **Lumora Sync** (Mac/PC): Erkennung per Prüfsumme, Box-Cover, Jahr, Genre, Entwickler, Spielerzahl, Beschreibung aus der Wikipedia (deutsch, sonst englisch); Detailansicht auf der PSP
+- **Lumora Sync** (Mac/PC) mit Oberfläche: Spiele per Drag & Drop einsortieren, Lumora installieren, Spielstände sichern
+- **Cover, Spielinfos & Beschreibungen** über Lumora Sync: Erkennung per Prüfsumme, Box-Cover, Jahr, Genre, Entwickler, Spielerzahl, Beschreibung aus der Wikipedia (deutsch, sonst englisch); Detailansicht auf der PSP
 - **PSP-Spiele vom Memory Stick**: ISO, CSO und EBOOTs (PSP, PS1, Homebrew) mit Titel, Game-ID, Symbol und Hintergrundbild direkt aus den Dateien; Start über ARK-5
 - **9 Emulator-Kerne** mit eigener Lumora-Hülle: GBA (gpSP), Game Boy/Color (Gambatte), NES (FCEUmm), SNES (Snes9x 2005), Mega Drive/Master System/Game Gear (PicoDrive), Neo Geo Pocket (RACE), PC Engine (Beetle PCE Fast), WonderSwan (Beetle WonderSwan), Atari Lynx (Handy)
 - Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter; Rückkehr zum Startbildschirm
@@ -64,11 +65,13 @@ Fertig:
 |---|---|
 | ![ROM-Liste](docs/screenshots/psp-romliste.jpg) | ![PSP-Spiele](docs/screenshots/psp-memorystick.jpg) |
 
+![Lumora Sync](docs/screenshots/lumora-sync.png)
+
 Als Nächstes:
 - Test auf echter PSP-Hardware (Ton und Geschwindigkeit)
 - Neo Geo (MVS/AES) über NJEMU, Atari 2600
 - Spielstand-Vorschaubilder, Einstellungen pro Spiel, Kern-Optionen
-- Grafische Oberfläche für Lumora Sync, ScreenScraper-Anbindung mit echtem Konto testen
+- ScreenScraper-Anbindung mit echtem Konto testen
 - Cover und Beschreibungen, Lumora Sync
 
 Bauen und Installieren: **[docs/BUILD.md](docs/BUILD.md)** · Recherche: **[docs/RESEARCH.md](docs/RESEARCH.md)**

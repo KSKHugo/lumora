@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumora Sync</title>
+<link rel="icon" href="/assets/brand/lumora-mark.svg">
+<style>
+:root{
+  --bg:#080b1c; --panel:rgba(255,255,255,.04); --panel2:rgba(255,255,255,.07); --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+  --text:#eef1ff; --muted:#9aa3c7; --dim:#6b7398; --cyan:#38E1FF; --violet:#8B5CF6; --pink:#F472B6; --green:#34d399; --amber:#fbbf24; --red:#f87171;
+  --grad:linear-gradient(135deg,var(--cyan),var(--violet) 55%,var(--pink));
+  --font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font-family:var(--font);background:radial-gradient(1200px 700px at 70% -10%,#151c4a,var(--bg) 60%);color:var(--text);font-size:13.5px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr) 320px;min-height:100vh}
+.col{padding:22px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px;min-width:0}
+.col:last-child{border-right:0}
+.brand img{height:30px;display:block}
+.brand small{display:block;color:var(--dim);font-size:12px;margin-top:6px}
+h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-top:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.dev{background:linear-gradient(180deg,rgba(56,225,255,.08),rgba(139,92,246,.06));border-color:rgba(56,225,255,.25)}
+.dev img{width:100%;margin-bottom:8px}
+.dev b{display:block;font-size:15px}
+.dev small{display:block;color:var(--muted);font-size:12px;word-break:break-all}
+select{width:100%;margin-top:10px;background:rgba(0,0,0,.3);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px}
+.meter{height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden;margin:12px 0 5px}
+.meter i{display:block;height:100%;background:var(--grad)}
+.kv{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.kv:first-of-type{border-top:0}
+.kv b{font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border-radius:11px;font-weight:600;background:var(--panel2);border:1px solid var(--line2)}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.primary{background:var(--grad);color:#0a0d22;border:0;font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.full{width:100%}
+.drop{border:2px dashed rgba(56,225,255,.4);border-radius:20px;padding:30px 20px;text-align:center;background:radial-gradient(500px 160px at 50% 0,rgba(56,225,255,.1),transparent);transition:.15s;cursor:pointer}
+.drop.over{border-color:var(--cyan);background:radial-gradient(500px 200px at 50% 0,rgba(56,225,255,.22),transparent)}
+.drop img{width:44px}
+.drop b{display:block;font-size:18px;margin:8px 0 4px}
+.drop small{color:var(--muted)}
+.drop .links{margin-top:10px;font-size:12.5px;color:var(--dim)}
+.drop .links a{color:var(--cyan);cursor:pointer}
+.queue{max-height:180px;overflow:auto}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 2px;border-top:1px solid var(--line);font-size:12.5px}
+.q:first-child{border-top:0}
+.q span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q small{color:var(--dim)}
+.chip{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.chip.ok{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.chip.warn{color:var(--amber);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.chip.err{color:var(--red);border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
+.sysrow{display:grid;grid-template-columns:52px minmax(0,1fr) 90px 150px;gap:12px;align-items:center;padding:9px 4px;border-top:1px solid var(--line)}
+.sysrow:first-child{border-top:0}
+.sysrow .lg{height:22px;display:flex;align-items:center;justify-content:center}
+.sysrow .lg img{max-height:18px;max-width:50px}
+.sysrow .lg img.mono{filter:brightness(0) invert(1)}
+.sysrow .lg img.chip{background:#fff;border-radius:4px;padding:2px 3px;max-height:20px}
+.sysrow .lg span{font-size:10px;font-weight:700;color:var(--muted)}
+.sysrow small{color:var(--dim)}
+.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--grad)}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0}
+.opt small{display:block;color:var(--dim);font-size:12px}
+.tg{width:38px;height:22px;border-radius:22px;background:rgba(255,255,255,.14);position:relative;flex:none;transition:.15s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.tg.on{background:var(--violet)}.tg.on::after{left:19px}
+.progress{display:none}
+.progress.on{display:block}
+.progress .big{height:10px;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
+.progress .big i{display:block;height:100%;background:var(--grad);transition:width .3s}
+.cur{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);max-height:220px;overflow:auto;white-space:pre-wrap;line-height:1.55}
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:18px;margin-bottom:8px}
+.note{font-size:11.5px;color:var(--dim);line-height:1.5}
+@media (max-width:1100px){.app{grid-template-columns:1fr}.col{border-right:0;border-bottom:1px solid var(--line)}.sysrow{grid-template-columns:44px minmax(0,1fr) 70px}.sysrow>:last-child{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="col">
+    <div class="brand"><img src="/assets/brand/lumora-logo-dark.svg" alt="Lumora"><small>Sync · Spiele, Cover und Infos für deine PSP</small></div>
+    <h4>Verbundene PSP</h4>
+    <div class="card dev" id="device"></div>
+    <div class="card" id="counts"></div>
+    <button class="btn full" id="install">Lumora auf die PSP installieren</button>
+    <button class="btn full" id="backup">Spielstände sichern</button>
+    <p class="note" id="backupNote">Sicherung als ZIP in Dokumente › Lumora-Backups.</p>
+  </aside>
+
+  <main class="col">
+    <div class="drop" id="drop">
+      <img src="/assets/brand/lumora-mark.svg" alt="">
+      <b>Spiele, Ordner oder ZIPs hierher ziehen</b>
+      <small>System wird automatisch erkannt · Duplikate übersprungen · BIOS-Dateien zugeordnet · PSP-ISOs nach ISO/</small>
+      <div class="links"><a id="pickFiles">Dateien auswählen</a> · <a id="pickFolder">Ordner auswählen</a></div>
+      <input type="file" id="fileInput" multiple hidden>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    </div>
+    <div class="card queue" id="queue" hidden></div>
+    <h4>Systeme</h4>
+    <div class="card" id="systems"></div>
+  </main>
+
+  <aside class="col">
+    <h4>Beim Synchronisieren</h4>
+    <div class="card">
+      <div class="opt"><div>Cover laden<small>libretro-thumbnails, auf 160 px verkleinert</small></div><button class="tg on" data-opt="covers"></button></div>
+      <div class="opt"><div>Beschreibungen laden<small>Wikipedia (deutsch, sonst englisch)</small></div><button class="tg on" data-opt="texts"></button></div>
+      <div class="opt"><div>Alles neu laden<small>auch Spiele, die schon Infos haben</small></div><button class="tg" data-opt="force"></button></div>
+    </div>
+    <button class="btn primary full" id="sync">↻ Jetzt synchronisieren</button>
+    <div class="card progress" id="progress">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b id="pTitle">Synchronisiere …</b><button class="btn" id="cancel" style="padding:5px 10px;font-size:12px">Abbrechen</button></div>
+      <div class="big"><i id="pBar" style="width:0%"></i></div>
+      <div class="cur" id="pCur"></div>
+    </div>
+    <h4>Protokoll</h4>
+    <div class="card log" id="log">Noch nichts passiert.</div>
+    <p class="note">Spielinfos: libretro-Datenbank (No-Intro). Beschreibungen: Wikipedia, CC BY-SA 4.0. Lumora lädt keine Spiele herunter – nur deine eigenen Dateien werden einsortiert.</p>
+  </aside>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const LOGOS = { GBA:["gba",""], GB:["gbc","mono"], NES:["nes","chip"], SNES:["snes","mono"], MD:["megadrive",""], SMS:["mastersystem","mono"], NGP:["ngpc","mono"], WS:["wonderswan","mono"] };
+const opts = { covers:true, texts:true, force:false };
+let state = null, polling = null;
+
+const api = (path, body, raw) => fetch(path, body === undefined ? {} : {
+  method: "POST", headers: { "X-Lumora": "1", ...(raw ? {} : { "Content-Type": "application/json" }) },
+  body: raw ? body : JSON.stringify(body) }).then(r => r.json());
+const fmt = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.round(b / 1e6) + " MB";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+function render() {
+  const t = state.targets.find(x => x.path === state.target);
+  if (!t) {
+    $("#device").innerHTML = `<img src="/assets/consoles/psp-3000.svg" alt="" style="opacity:.35"><b>Keine PSP gefunden</b><small>PSP per USB verbinden und den USB-Modus starten. Alternativ PPSSPP auf diesem Computer installieren.</small>`;
+    $("#counts").innerHTML = ""; $("#systems").innerHTML = `<div class="empty"><b>Warte auf eine PSP …</b>Sobald der Memory Stick erscheint, geht es los.</div>`;
+    ["#install", "#backup", "#sync"].forEach(s => $(s).disabled = true);
+    return;
+  }
+  ["#backup", "#sync"].forEach(s => $(s).disabled = !!state.job.running);
+  const used = t.total - t.free, sum = state.summary;
+  const pic = t.kind === "ppsspp" ? "psp-2000" : "psp-3000";
+  $("#device").innerHTML = `<img src="/assets/consoles/${pic}.svg" alt=""><b>${t.kind === "ppsspp" ? "PPSSPP" : "PSP · " + esc(t.label)}</b><small>${esc(t.path)}</small>
+    <div class="meter"><i style="width:${t.total ? Math.round(used / t.total * 100) : 0}%"></i></div><small>${fmt(t.free)} frei von ${fmt(t.total)}</small>
+    ${state.targets.length > 1 ? `<select id="target">${state.targets.map(x => `<option value="${esc(x.path)}" ${x.path === t.path ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>` : ""}`;
+  if ($("#target")) $("#target").onchange = e => api("/api/target", { path: e.target.value }).then(refresh);
+  const roms = sum.systems.reduce((a, s) => a + s.roms, 0);
+  $("#counts").innerHTML = `<div class="kv"><span>PSP-Spiele (ISO/CSO)</span><b>${sum.psp_games}</b></div>
+    <div class="kv"><span>EBOOTs (PSN, PS1, Homebrew)</span><b>${sum.eboots}</b></div>
+    <div class="kv"><span>Spiele anderer Systeme</span><b>${roms}</b></div>
+    <div class="kv"><span>Spielstände</span><b>${sum.saves}</b></div>
+    <div class="kv"><span>Lumora</span><b>${sum.lumora_installed ? '<span class="chip ok">installiert</span>' : '<span class="chip warn">fehlt</span>'}</b></div>`;
+  $("#install").disabled = !sum.dist_available || !!state.job.running;
+  $("#install").textContent = sum.lumora_installed ? "Lumora auf der PSP aktualisieren" : "Lumora auf die PSP installieren";
+  $("#install").title = sum.dist_available ? "" : "Zuerst bauen: cmake --build build";
+
+  $("#systems").innerHTML = sum.systems.map(s => {
+    const logo = LOGOS[s.id] ? `<img class="${LOGOS[s.id][1]}" src="/assets/third-party/systems/${LOGOS[s.id][0]}.svg" alt="">` : `<span>${s.id}</span>`;
+    let chip = `<span class="chip">leer</span>`;
+    if (s.roms) {
+      const missing = s.roms - s.meta;
+      chip = missing > 0 ? `<span class="chip warn">${missing} ohne Infos</span>`
+           : `<span class="chip ${s.covers >= s.roms ? "ok" : ""}">${s.covers}/${s.roms} Cover · ${s.texts} Texte</span>`;
+    }
+    const pct = s.roms ? Math.round(Math.min(s.meta, s.roms) / s.roms * 100) : 0;
+    return `<div class="sysrow"><span class="lg">${logo}</span><span><b>${s.name}</b> <small>· ${s.roms} ${s.roms === 1 ? "Spiel" : "Spiele"}</small></span><div class="bar"><i style="width:${pct}%"></i></div>${chip}</div>`;
+  }).join("");
+}
+
+function renderJob(job) {
+  const p = job.progress || {};
+  $("#progress").classList.toggle("on", job.running || !!p.done);
+  const titles = { sync: "Synchronisiere", install: "Installiere Lumora", backup: "Sichere Spielstände" };
+  $("#pTitle").textContent = job.running ? (titles[job.kind] || "Arbeite") + " …" : (p.cancelled ? "Abgebrochen" : "Fertig");
+  $("#cancel").hidden = !(job.running && job.kind === "sync");
+  const total = p.total || 0, idx = p.done ? total : (p.index || 0);
+  $("#pBar").style.width = (total ? Math.round(idx / total * 100) : (job.running ? 5 : 100)) + "%";
+  let cur = p.current || "";
+  if (p.done && p.stats && job.kind === "sync")
+    cur = `${p.stats.roms} Spiele · ${p.stats.erkannt} erkannt · ${p.stats.cover} Cover · ${p.stats.texte} Texte · ${p.stats["übersprungen"]} unverändert`;
+  $("#pCur").textContent = cur;
+  if (job.log && job.log.length) $("#log").textContent = job.log.join("\n");
+}
+
+async function refresh() {
+  state = await api("/api/state");
+  render(); renderJob(state.job);
+  if (state.job.running) startPolling();
+}
+function startPolling() {
+  if (polling) return;
+  polling = setInterval(async () => {
+    const job = await api("/api/job");
+    renderJob(job);
+    if (!job.running) { clearInterval(polling); polling = null; refresh(); }
+  }, 500);
+}
+setInterval(() => { if (!polling) refresh(); }, 3000);
+
+/* ---------- Optionen & Aktionen ---------- */
+document.querySelectorAll(".tg").forEach(b => b.onclick = () => { b.classList.toggle("on"); opts[b.dataset.opt] = b.classList.contains("on"); });
+$("#sync").onclick = () => api("/api/sync", opts).then(() => { startPolling(); });
+$("#cancel").onclick = () => api("/api/cancel", {});
+$("#install").onclick = () => api("/api/install", {}).then(startPolling);
+$("#backup").onclick = () => api("/api/backup", {}).then(startPolling);
+
+/* ---------- Drag & Drop ---------- */
+const queue = [];
+function addQueue(rows) {
+  $("#queue").hidden = false;
+  rows.forEach(r => queue.unshift(r));
+  const cls = { Neu: "ok", Duplikat: "warn", Unbekannt: "err", Fehler: "err", "Lade …": "" };
+  $("#queue").innerHTML = queue.slice(0, 60).map(r => `<div class="q"><span>${esc(r.file)} <small>${esc(r.system ? r.system + " · " : "")}${esc(r.detail || "")}${r.archive ? " · aus " + esc(r.archive) : ""}</small></span><span class="chip ${cls[r.status] || ""}">${esc(r.status)}</span></div>`).join("");
+}
+async function uploadFiles(files) {
+  for (const f of files) {
+    if (f.name.startsWith(".")) continue;
+    addQueue([{ file: f.name, status: "Lade …" }]);
+    try {
+      const res = await api("/api/upload?name=" + encodeURIComponent(f.name), f, true);
+      queue.shift();
+      addQueue(res.results || [{ file: f.name, status: "Fehler", detail: res.error || "" }]);
+    } catch (e) { queue.shift(); addQueue([{ file: f.name, status: "Fehler", detail: String(e) }]); }
+  }
+  refresh();
+}
+function readEntry(entry) {
+  return new Promise(resolve => {
+    if (entry.isFile) return entry.file(f => resolve([f]), () => resolve([]));
+    const reader = entry.createReader(), all = [];
+    const next = () => reader.readEntries(async ents => {
+      if (!ents.length) return resolve((await Promise.all(all.map(readEntry))).flat());
+      all.push(...ents); next();
+    }, () => resolve([]));
+    next();
+  });
+}
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async e => {
+  if (!state || !state.target) return;
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = entries.length ? (await Promise.all(entries.map(readEntry))).flat() : [...e.dataTransfer.files];
+  uploadFiles(files);
+});
+$("#pickFiles").onclick = e => { e.stopPropagation(); $("#fileInput").click(); };
+$("#pickFolder").onclick = e => { e.stopPropagation(); $("#folderInput").click(); };
+drop.onclick = () => $("#fileInput").click();
+$("#fileInput").onchange = e => uploadFiles([...e.target.files]);
+$("#folderInput").onchange = e => uploadFiles([...e.target.files]);
+
+refresh();
+</script>
+</body>
+</html>

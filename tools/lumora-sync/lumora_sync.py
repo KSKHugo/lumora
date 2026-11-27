@@ -306,7 +306,10 @@ def write_meta(path: pathlib.Path, fields: dict[str, str]) -> None:
 
 # ---------------------------------------------------------------- Hauptablauf
 
-def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, texts: bool = True) -> int:
+def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, texts: bool = True,
+         on_event=None, stop=None) -> int:
+    """on_event(dict): Fortschritt für die Oberfläche; stop: threading.Event zum Abbrechen."""
+    emit = on_event or (lambda e: None)
     lumora = root / "LUMORA"
     roms_root = lumora / "ROMS"
     if not roms_root.is_dir():
@@ -315,23 +318,34 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
     dbs: dict[str, SystemDB] = {}
     stats = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "texte": 0, "übersprungen": 0}
 
+    jobs = []
     for sys_id, mapping in SYSTEMS.items():
         if only and sys_id not in only:
             continue
         folder = roms_root / sys_id
-        if not folder.is_dir():
-            continue
-        files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix[1:].lower() in ROM_EXT)
-        if not files:
-            continue
-        log(f"\n{sys_id}: {len(files)} Spiele")
-        for rom in files:
+        if folder.is_dir():
+            jobs += [(sys_id, p) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix[1:].lower() in ROM_EXT]
+    emit({"type": "start", "total": len(jobs)})
+
+    current_sys = None
+    for index, (sys_id, rom) in enumerate(jobs):
+        if stop is not None and stop.is_set():
+            emit({"type": "cancelled", "stats": stats})
+            log("Abgebrochen.")
+            return 1
+        mapping = SYSTEMS[sys_id]
+        if sys_id != current_sys:
+            current_sys = sys_id
+            log(f"\n{sys_id}: {sum(1 for j in jobs if j[0] == sys_id)} Spiele")
+        if True:   # Block-Einrückung aus der Kommandozeilen-Version beibehalten
             stats["roms"] += 1
+            emit({"type": "rom", "index": index, "total": len(jobs), "system": sys_id, "file": rom.name})
             stem = rom.stem
             meta_path = lumora / "META" / sys_id / f"{stem}.txt"
             cover_path = lumora / "COVERS" / sys_id / f"{stem}.png"
             if not force and meta_path.exists() and (cover_path.exists() or not covers):
                 stats["übersprungen"] += 1
+                emit({"type": "done", "index": index, "system": sys_id, "file": rom.name, "skipped": True})
                 continue
 
             lr_system = mapping.get(rom.suffix[1:].lower(), mapping["*"])
@@ -390,9 +404,12 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
             log(f"  {mark} {stem}  →  {fields['title']}"
                 f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}"
                 f"{'  · Text (' + fields['description_source'] + ')' if fields.get('description') else ''}")
+            emit({"type": "done", "index": index, "system": sys_id, "file": rom.name, "title": fields["title"],
+                  "recognized": bool(name), "cover": cover_ok, "text": bool(fields.get("description"))})
 
     log(f"\nFertig: {stats['roms']} Spiele, {stats['erkannt']} erkannt, {stats['meta']} Infos, "
         f"{stats['cover']} Cover, {stats['texte']} Beschreibungen, {stats['übersprungen']} unverändert.")
+    emit({"type": "finished", "stats": stats})
     return 0
 
 

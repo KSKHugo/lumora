@@ -54,13 +54,34 @@ ms0:/PSP/GAME/…/EBOOT.PBP    ← PSN-, PS1- und Homebrew-Spiele
 
 Die Ordner unter `ms0:/LUMORA/` legt Lumora beim ersten Start selbst an. Benötigt wird eine Custom Firmware (z. B. ARK-5).
 
-## Cover und Spielinfos mit Lumora Sync
+## Lumora Sync – Spiele, Cover und Infos vom Computer auf die PSP
 
-Lumora Sync läuft auf dem Mac oder PC und bereitet Cover und Spielinfos für die PSP vor. Memory Stick anschließen (USB-Modus) und:
+Lumora Sync läuft auf dem Mac oder PC. PSP per USB anschließen (USB-Modus) und die Oberfläche starten:
+
+- **macOS:** Doppelklick auf `tools/lumora-sync/Lumora Sync.command`
+- **Alle Systeme:**
+
+```bash
+python3 tools/lumora-sync/lumora_sync_gui.py
+```
+
+Die Oberfläche öffnet sich im Browser (nur lokal auf `127.0.0.1`, nicht im Netzwerk erreichbar). Sie erkennt angeschlossene PSPs und den Memory Stick von PPSSPP und bietet:
+
+| Bereich | Funktion |
+|---|---|
+| **Spiele hineinziehen** | Dateien, ganze Ordner oder ZIPs ablegen. Lumora erkennt das System an der Endung bzw. bei `.bin` am Inhalt (GBA oder Mega Drive), sortiert nach `LUMORA/ROMS/<SYSTEM>`, PSP-ISOs/CSOs nach `ISO/` und BIOS-Dateien nach `LUMORA/BIOS`. Duplikate (gleiche Prüfsumme) werden übersprungen. 7z/RAR bitte vorher entpacken. |
+| **Systeme** | Spiele je System und wie viele schon Infos, Cover und Texte haben |
+| **Jetzt synchronisieren** | Cover, Spielinfos und Beschreibungen laden (siehe unten), mit Fortschritt und Abbrechen |
+| **Lumora installieren/aktualisieren** | kopiert das gebaute Paket `build/dist/PSP/GAME/LUMORA` auf die PSP |
+| **Spielstände sichern** | `LUMORA/SAVES` und `PSP/SAVEDATA` als ZIP nach `Dokumente/Lumora-Backups` |
+
+Ohne Oberfläche (z. B. für Skripte) geht dasselbe Synchronisieren auch so:
 
 ```bash
 python3 tools/lumora-sync/lumora_sync.py /Volumes/<Name des Memory Sticks>
 ```
+
+### Was beim Synchronisieren passiert
 
 Was passiert:
 
