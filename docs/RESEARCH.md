@@ -74,7 +74,7 @@ Es gibt zwei Quellen:
 
 ---
 
-## 4. Architektur-Optionen (Entscheidung offen)
+## 4. Architektur-Optionen (entschieden: A, 27.11.2026)
 
 PSP-Homebrew kann keine Bibliotheken zur Laufzeit nachladen wie ein PC. Jeder Emulator wird darum als eigene EBOOT gebaut. Lumora startet sie per `LoadExec`, und nach dem Spiel geht es zurück ins Lumora-Menü. Ein Systemwechsel dauert ein bis drei Sekunden [U].
 
@@ -109,7 +109,7 @@ Lumora ist nur Bibliothek und Starter. Es ruft gpSP, PicoDrive, NJEMU usw. mit d
 
 ### Lizenzfrage (hängt an A)
 
-Weil SNES (Snes9x) und Mega Drive (PicoDrive) nur nicht-kommerziell lizenziert sind, darf die Lumora-Hülle **nicht GPL** sein, wenn sie mit diesen Kernen verbunden wird. Lösung: Hülle und Menü unter **MIT** stellen. Jede fertige EBOOT trägt dann die Lizenz ihres Kerns. Das Repo steht im Moment noch unter GPL-3.0 und müsste dafür umgestellt werden (Entscheidung offen).
+Weil SNES (Snes9x) und Mega Drive (PicoDrive) nur nicht-kommerziell lizenziert sind, darf die Lumora-Hülle **nicht GPL** sein, wenn sie mit diesen Kernen verbunden wird. Lösung: Hülle und Menü unter **MIT** stellen. Jede fertige EBOOT trägt dann die Lizenz ihres Kerns. Umgesetzt: Die Hülle steht seit 27.11.2026 unter MIT.
 
 ---
 

@@ -1,0 +1,60 @@
+/* Lumora – Tasten der PSP. MIT-Lizenz. */
+#include "input.h"
+
+#include <pspctrl.h>
+#include <pspdisplay.h>
+
+#define ANALOG_DEADZONE 48
+#define REPEAT_DELAY 18
+#define REPEAT_RATE 4
+
+static uint32_t s_held, s_prev;
+static int s_repeat_timer;
+
+void input_init(void)
+{
+    sceCtrlSetSamplingCycle(0);
+    sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
+}
+
+void input_update(void)
+{
+    SceCtrlData pad;
+    sceCtrlPeekBufferPositive(&pad, 1);
+
+    uint32_t b = pad.Buttons;
+    if (pad.Lx < 128 - ANALOG_DEADZONE) b |= PSP_CTRL_LEFT;
+    if (pad.Lx > 128 + ANALOG_DEADZONE) b |= PSP_CTRL_RIGHT;
+    if (pad.Ly < 128 - ANALOG_DEADZONE) b |= PSP_CTRL_UP;
+    if (pad.Ly > 128 + ANALOG_DEADZONE) b |= PSP_CTRL_DOWN;
+
+    s_prev = s_held;
+    s_held = b;
+
+    const uint32_t dirs = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT | PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER;
+    if (s_held & dirs)
+        s_repeat_timer++;
+    else
+        s_repeat_timer = 0;
+}
+
+uint32_t input_held(void) { return s_held; }
+
+uint32_t input_pressed(void) { return s_held & ~s_prev; }
+
+uint32_t input_repeat(void)
+{
+    uint32_t r = input_pressed();
+    const uint32_t dirs = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT | PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER;
+    if (s_repeat_timer > REPEAT_DELAY && ((s_repeat_timer - REPEAT_DELAY) % REPEAT_RATE) == 0)
+        r |= s_held & dirs;
+    return r;
+}
+
+void input_wait_release(void)
+{
+    do {
+        sceDisplayWaitVblankStart();
+        input_update();
+    } while (s_held);
+}

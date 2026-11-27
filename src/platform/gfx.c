@@ -1,0 +1,151 @@
+/* Lumora – GPU-Zeichenfunktionen (sceGu) für 480×272. MIT-Lizenz. */
+#include "gfx.h"
+
+#include <math.h>
+#include <pspdisplay.h>
+#include <pspgu.h>
+#include <pspkernel.h>
+
+#define BUF_W 512
+
+typedef struct { uint32_t color; float x, y, z; } VertC;
+typedef struct { float u, v; uint32_t color; float x, y, z; } VertTC;
+
+#define FMT_C  (GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D)
+#define FMT_TC (GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D)
+
+static unsigned int __attribute__((aligned(16))) s_list[256 * 1024];
+
+void gfx_init(void)
+{
+    /* VRAM-Aufteilung: 2 × Farbpuffer 8888 + Tiefenpuffer (ungenutzt, aber gesetzt). */
+    void *draw = (void *)0;
+    void *disp = (void *)(BUF_W * SCR_H * 4);
+    void *depth = (void *)(BUF_W * SCR_H * 8);
+
+    sceGuInit();
+    sceGuStart(GU_DIRECT, s_list);
+    sceGuDrawBuffer(GU_PSM_8888, draw, BUF_W);
+    sceGuDispBuffer(SCR_W, SCR_H, disp, BUF_W);
+    sceGuDepthBuffer(depth, BUF_W);
+    sceGuOffset(2048 - SCR_W / 2, 2048 - SCR_H / 2);
+    sceGuViewport(2048, 2048, SCR_W, SCR_H);
+    sceGuScissor(0, 0, SCR_W, SCR_H);
+    sceGuEnable(GU_SCISSOR_TEST);
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGuDepthMask(GU_TRUE);
+    sceGuDisable(GU_CULL_FACE);
+    sceGuShadeModel(GU_SMOOTH);
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    sceGuEnable(GU_DITHER);
+    sceGuFinish();
+    sceGuSync(0, 0);
+    sceDisplayWaitVblankStart();
+    sceGuDisplay(GU_TRUE);
+}
+
+void gfx_shutdown(void)
+{
+    sceGuTerm();
+}
+
+void gfx_begin(uint32_t clear_color)
+{
+    sceGuStart(GU_DIRECT, s_list);
+    sceGuClearColor(clear_color);
+    sceGuClear(GU_COLOR_BUFFER_BIT);
+}
+
+void gfx_end(int vsync)
+{
+    sceGuFinish();
+    sceGuSync(0, 0);
+    if (vsync)
+        sceDisplayWaitVblankStartCB();
+    sceGuSwapBuffers();
+}
+
+void gfx_rect(float x, float y, float w, float h, uint32_t color)
+{
+    VertC *v = sceGuGetMemory(2 * sizeof(VertC));
+    v[0] = (VertC){ color, x, y, 0 };
+    v[1] = (VertC){ color, x + w, y + h, 0 };
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDrawArray(GU_SPRITES, FMT_C, 2, 0, v);
+}
+
+static void quad4(float x, float y, float w, float h, uint32_t tl, uint32_t tr, uint32_t bl, uint32_t br)
+{
+    VertC *v = sceGuGetMemory(4 * sizeof(VertC));
+    v[0] = (VertC){ tl, x, y, 0 };
+    v[1] = (VertC){ tr, x + w, y, 0 };
+    v[2] = (VertC){ bl, x, y + h, 0 };
+    v[3] = (VertC){ br, x + w, y + h, 0 };
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDrawArray(GU_TRIANGLE_STRIP, FMT_C, 4, 0, v);
+}
+
+void gfx_rect_vgrad(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
+{
+    quad4(x, y, w, h, top, top, bottom, bottom);
+}
+
+void gfx_rect_hgrad(float x, float y, float w, float h, uint32_t left, uint32_t right)
+{
+    quad4(x, y, w, h, left, right, left, right);
+}
+
+void gfx_line_strip(const float *xy, int points, uint32_t color)
+{
+    VertC *v = sceGuGetMemory(points * sizeof(VertC));
+    for (int i = 0; i < points; i++)
+        v[i] = (VertC){ color, xy[2 * i], xy[2 * i + 1], 0 };
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDrawArray(GU_LINE_STRIP, FMT_C, points, 0, v);
+}
+
+void gfx_circle(float cx, float cy, float r, uint32_t color, int filled)
+{
+    enum { SEG = 20 };
+    int n = filled ? SEG + 2 : SEG + 1;
+    VertC *v = sceGuGetMemory(n * sizeof(VertC));
+    int k = 0;
+    if (filled)
+        v[k++] = (VertC){ color, cx, cy, 0 };
+    for (int i = 0; i <= SEG; i++) {
+        float a = (float)i / SEG * 6.2831853f;
+        v[k++] = (VertC){ color, cx + cosf(a) * r, cy + sinf(a) * r, 0 };
+    }
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDrawArray(filled ? GU_TRIANGLE_FAN : GU_LINE_STRIP, FMT_C, n, 0, v);
+}
+
+void gfx_blit(const void *tex, int psm, int tw, int th, int tbw,
+              int src_w, int src_h,
+              float dx, float dy, float dw, float dh,
+              int linear, uint32_t modulate)
+{
+    enum { SLICE = 64 };
+    int slices = (src_w + SLICE - 1) / SLICE;
+
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuTexMode(psm, 0, 0, GU_FALSE);
+    sceGuTexImage(0, tw, th, tbw, tex);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
+    sceGuTexFilter(linear ? GU_LINEAR : GU_NEAREST, linear ? GU_LINEAR : GU_NEAREST);
+    sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    sceGuTexFlush();
+
+    /* In Streifen zeichnen – schont den Textur-Cache der GPU. */
+    VertTC *v = sceGuGetMemory(slices * 2 * sizeof(VertTC));
+    float sx = dw / (float)src_w;
+    for (int i = 0; i < slices; i++) {
+        int u0 = i * SLICE;
+        int u1 = u0 + SLICE < src_w ? u0 + SLICE : src_w;
+        v[2 * i]     = (VertTC){ (float)u0, 0.0f, modulate, dx + u0 * sx, dy, 0 };
+        v[2 * i + 1] = (VertTC){ (float)u1, (float)src_h, modulate, dx + u1 * sx, dy + dh, 0 };
+    }
+    sceGuDrawArray(GU_SPRITES, FMT_TC, slices * 2, 0, v);
+    sceGuDisable(GU_TEXTURE_2D);
+}

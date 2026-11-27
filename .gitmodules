@@ -1,0 +1,8 @@
+[submodule "third_party/cores/gambatte"]
+	path = third_party/cores/gambatte
+	url = https://github.com/libretro/gambatte-libretro.git
+	ignore = dirty
+[submodule "third_party/cores/gpsp"]
+	path = third_party/cores/gpsp
+	url = https://github.com/libretro/gpsp.git
+	ignore = dirty

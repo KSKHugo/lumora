@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:var(--w);height:var(--h);overflow:hidden;font-family:"Sora","Inter",system-ui,sans-serif}
+.icon{width:144px;height:80px;position:relative;background:radial-gradient(120% 120% at 70% 0%,var(--c1),var(--c2) 75%);border-radius:0;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px}
+.icon .sys{max-width:110px;max-height:26px;filter:brightness(0) invert(1)}
+.icon .sys.color{filter:none}
+.icon .brand{height:11px;opacity:.95}
+.pic{width:480px;height:272px;position:relative;background:radial-gradient(120% 100% at 75% 10%,var(--c1),#070a19 75%);overflow:hidden}
+.pic svg{position:absolute;inset:0}
+.pic .sys{position:absolute;right:28px;bottom:40px;max-width:180px;max-height:52px;filter:brightness(0) invert(1);opacity:.22}
+.pic .sys.color{filter:none;opacity:.35}
+</style></head><body>
+<script>
+const q=new URLSearchParams(location.search), kind=q.get("kind"), logo=q.get("logo"), mode=q.get("mode")||"";
+document.body.style.setProperty("--c1",q.get("c1")); document.body.style.setProperty("--c2",q.get("c2"));
+if(kind==="icon"){document.body.style.setProperty("--w","144px");document.body.style.setProperty("--h","80px");
+ document.write(`<div class="icon"><img class="sys ${mode}" src="${logo}"><img class="brand" src="../../assets/brand/lumora-wordmark-dark.svg"></div>`)}
+else{document.body.style.setProperty("--w","480px");document.body.style.setProperty("--h","272px");
+ document.write(`<div class="pic"><svg viewBox="0 0 480 272" preserveAspectRatio="none"><g fill="none"><path d="M-40 190 C80 130 180 240 280 180 S420 120 520 170" stroke="rgba(56,225,255,.45)" stroke-width="2"/><path d="M-40 205 C90 160 190 250 300 200 S430 150 520 190" stroke="rgba(139,92,246,.4)" stroke-width="1.4"/><path d="M-40 180 C70 120 200 230 290 165 S410 110 520 150" stroke="rgba(244,114,182,.12)" stroke-width="16"/></g></svg><img class="sys ${mode}" src="${logo}"></div>`)}
+</script></body></html>

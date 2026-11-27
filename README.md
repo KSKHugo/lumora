@@ -47,15 +47,22 @@ Interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mo
 | **Einstellungen** | **Lumora Sync (Mac/PC)** |
 | ![Einstellungen](docs/screenshots/view6.png) | ![Sync](docs/screenshots/view7.png) |
 
-## Stand & offene Entscheidungen
+## Stand
 
-Konzeptphase. Die Recherche zu Emulatoren, Lizenzen, Custom Firmware und Metadaten steht in **[docs/RESEARCH.md](docs/RESEARCH.md)**.
+**Version 0.1 (in Entwicklung).** Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
 
-Offen:
-1. **Architektur:** eigene libretro-Hülle (empfohlen), Starter für fertige PSP-Emulatoren oder Oberfläche für RetroArch PSP
-2. **Emulator je System**, wo mehrere in Frage kommen (GBA, NES, SMS/GG, Neo Geo)
-3. **Lizenz der Lumora-Hülle:** MIT (nötig für Snes9x/PicoDrive) oder GPL-3.0
-4. **Metadaten:** Lumora Sync, WLAN direkt auf der PSP oder beides
+Fertig:
+- Hülle für libretro-Kerne: Grafik über die PSP-GPU, Ton mit Ratenanpassung, Tasten, Batteriespeicher
+- ROM-Auswahl, Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter
+- **Game Boy Advance** (gpSP) und **Game Boy / Color** (Gambatte) bauen als EBOOT
+
+Als Nächstes:
+- Test auf echter Hardware bzw. in PPSSPP
+- Weitere Kerne (FCEUmm, Snes9x 2005, PicoDrive, RACE, Beetle PCE/WonderSwan, Handy)
+- Lumora-Startbildschirm, der alle Systeme und die PSP-/PS1-Spiele vom Memory Stick listet
+- Cover und Beschreibungen, Lumora Sync
+
+Bauen und Installieren: **[docs/BUILD.md](docs/BUILD.md)** · Recherche: **[docs/RESEARCH.md](docs/RESEARCH.md)**
 
 ## Voraussetzungen
 
@@ -70,12 +77,15 @@ assets/consoles/     Illustrationen der PSP-Modelle (SVG, eigene Arbeit)
 assets/third-party/  Logos der Systeme (Wikimedia Commons) mit Quellen- und Markenhinweis
 docs/                Recherche, Screenshots
 mockup/              Interaktives HTML-Mockup
+src/                 Lumora-Hülle (C): platform/ (GPU, Ton, Tasten, Dateien), core/ (libretro), ui/
+third_party/cores/   Emulator-Kerne als Git-Submodule (gpSP, Gambatte)
+assets/eboot/        ICON0/PIC1 für das PSP-Menü
 tools/               Generatoren für Logo und Grafiken, Logo-Übersicht
 ```
 
 ## Rechtliches
 
-- Quellcode: derzeit [GPL-3.0-or-later](LICENSE) – Lizenz der Emulator-Hülle wird noch entschieden (siehe RESEARCH.md, Abschnitt 4).
+- Lumora-Hülle: [MIT](LICENSE). Jeder Emulator-Kern in `third_party/cores/` behält seine eigene Lizenz; eine fertige EBOOT steht unter der Lizenz ihres Kerns.
 - Eigene Grafiken (`assets/brand`, `assets/consoles`): [CC BY-SA 4.0](assets/LICENSE.md).
 - Alle Konsolennamen und -logos sind Marken ihrer Inhaber (Sony, Nintendo, SEGA, SNK, NEC/Konami, Bandai, Atari). Sie werden nur beschreibend verwendet. Lumora steht mit keinem dieser Unternehmen in Verbindung.
 - Lumora enthält keine Spiele, keine BIOS-Dateien und keine Firmware.
