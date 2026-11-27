@@ -8,6 +8,8 @@
 <p align="center"><b>Ein Menü für alles auf deiner PSP.</b><br>
 GBA, Game Boy, SNES, NES, Mega Drive, PC Engine & mehr – plus deine PSP- und PS1-Spiele vom Memory Stick. Mit Covern, Beschreibungen und einheitlicher Bedienung.</p>
 
+<p align="center"><a href="https://kskhugo.github.io/lumora/"><b>→ Projektseite</b></a></p>
+
 <p align="center">
   <img alt="Status" src="https://img.shields.io/badge/status-Konzeptphase-8B5CF6">
   <img alt="Plattform" src="https://img.shields.io/badge/plattform-PSP%20Homebrew-38E1FF">

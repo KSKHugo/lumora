@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Lumora">
+  <title>Lumora</title>
+  <defs>
+    <linearGradient id="lm-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38E1FF"/>
+      <stop offset="0.5" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="lm-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A2150"/>
+      <stop offset="1" stop-color="#0A0D24"/>
+    </linearGradient>
+    <radialGradient id="lm-glow" cx="0.5" cy="0.55" r="0.6">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#lm-bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#lm-glow)"/>
+  <rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="6"/>
+  <clipPath id="lm-cap"><rect x="86" y="168" width="340" height="176" rx="88"/></clipPath>
+  <g clip-path="url(#lm-cap)">
+    <path d="M70 300 C150 212 214 214 258 258 S360 318 444 222" fill="none" stroke="url(#lm-grad)" stroke-width="40" stroke-linecap="round" opacity=".22"/>
+    <path d="M70 300 C150 212 214 214 258 258 S360 318 444 222" fill="none" stroke="url(#lm-grad)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M70 330 C160 262 214 276 262 296 S370 318 444 270" fill="none" stroke="url(#lm-grad)" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+  </g>
+  <rect x="86" y="168" width="340" height="176" rx="88" fill="none" stroke="url(#lm-grad)" stroke-width="18"/>
+</svg>
