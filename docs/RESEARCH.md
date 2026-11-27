@@ -1,162 +1,170 @@
-# Recherche: PSP-Emulation, ROM-Handhabung & Metadaten
+# Recherche: Ein All-in-One-Emulator, der auf der PSP läuft
 
-Stand: 27. November 2026 · Grundlage für die Architektur-Entscheidung von Lumora
+Stand: 27. November 2026 · Grundlage für die Architektur-Entscheidungen von Lumora
 
----
+Lumora ist eine **Homebrew-App für die echte PSP**. Sie emuliert ältere Konsolen (GBA, GBC, SNES, Neo Geo, Mega Drive …) und listet zusätzlich die PSP- und PS1-Spiele, die auf dem Memory Stick liegen. Gebaut wird mit dem aktuellen **pspdev-Toolchain** (GCC 15.2, PSPSDK, psp-cfw-sdk), der unter `~/Developer/pspdev` installiert ist.
 
-## 1. Welche Open-Source-PSP-Emulatoren gibt es?
-
-| Emulator | Sprache | Lizenz | Status 2026 | Einschätzung |
-|---|---|---|---|---|
-| **PPSSPP** | C++ | GPL-2.0-or-later | Sehr aktiv. Aktuell **v1.20.4** (16.05.2026), 1.20.5-Beta im Oktober, 1.21 für Ende 2026 angekündigt. ~15 000 GitHub-Sterne. | De-facto-Standard. Hohe Kompatibilität, Vulkan/Metal/OpenGL/D3D, Android, iOS, Windows, macOS, Linux. Kein BIOS nötig (HLE). Eingebaute RetroAchievements- und Ad-hoc-Unterstützung. Hat einen offiziellen **libretro-Kern**. |
-| **JPCSP** | Java | GPL-3.0 | Sporadische Commits (letzter Push Sept. 2026), kein reguläres Release-Tempo. | Historisch wichtig, unabhängige Implementierung. Hat einen LLE-Modus, der aber echte Firmware-Dumps braucht. Deutlich langsamer, Java-Laufzeit nötig, kein libretro-Kern. |
-| PSPE4ALL, PCSP, Potemkin | C++ | diverse | Eingestellt bzw. experimentell | Für ein Produkt nicht geeignet. |
-| PSP.js / Web-Ports | JS/WASM | diverse | Nischenprojekte | Meist PPSSPP-basiert (Emscripten). |
-
-**Frontends, die PPSSPP einbetten** (keine eigenen Emulatoren): RetroArch, OpenEmu (macOS), Lemuroid (Android), ES-DE/EmulationStation (startet PPSSPP), Playnite, LaunchBox.
-
-### Ehrliches Fazit
-
-Es gibt praktisch **einen** führenden PSP-Emulator: PPSSPP. „Die besten Emulatoren vereinen“ heißt für Lumora deshalb realistisch:
-
-1. **PPSSPP als Emulationskern** – die beste Emulation,
-2. **plus die besten Frontend-Ideen** aus LaunchBox, Playnite, ES-DE und dem Original-XMB der PSP – die beste Bedienung,
-3. **optional JPCSP** als Zweitkern für einzelne Problemfälle.
+> Markierung **[U]** = Angabe aus Community-Quellen, auf echter Hardware noch zu prüfen.
 
 ---
 
-## 2. Architektur-Optionen (Entscheidung offen)
+## 1. Rahmenbedingungen der PSP
 
-### Option A – PPSSPP als libretro-Kern in eigenem Frontend ⭐ Empfehlung
-
-Lumora ist eine eigene App und lädt `ppsspp_libretro` als Bibliothek über die stabile libretro-API (MIT-lizenzierter Header).
-
-| Vorteile | Nachteile |
-|---|---|
-| Eine einheitliche Oberfläche ohne Bruch zwischen „Launcher“ und „Emulator“ | Der libretro-Kern hat nicht jede PPSSPP-Funktion (z. B. eigene UI-Overlays, einige Debug-Tools) |
-| PPSSPP-Updates lassen sich einfach übernehmen (Kern neu bauen) | Eigener Code für Video/Audio/Input-Ausgabe nötig (libretro-Frontend-Teil) |
-| Bewährter Weg (RetroArch, OpenEmu) | Etwas Mehraufwand bei plattformspezifischen Grafik-Backends |
-| Später erweiterbar um weitere libretro-Kerne | |
-
-### Option B – Fork von PPSSPP mit neuer Oberfläche
-
-Lumora ist ein PPSSPP-Fork, dessen UI-Schicht ersetzt wird.
-
-| Vorteile | Nachteile |
-|---|---|
-| Alle PPSSPP-Funktionen und Optimierungen | PPSSPP entwickelt sich schnell – ständige Merge-Konflikte |
-| Beste Leistung, besonders auf Android/iOS | UI und Emulator sind im Code eng verwoben |
-| Ein einziges Binary | Hohe Einstiegshürde für Mitwirkende |
-
-### Option C – Frontend, das PPSSPP-Standalone startet
-
-Lumora verwaltet nur Bibliothek und Metadaten und startet zum Spielen das installierte PPSSPP.
-
-| Vorteile | Nachteile |
-|---|---|
-| Schnellster Weg zum ersten Release | Zwei Oberflächen – das Spiel läuft in PPSSPPs eigenem Fenster |
-| Kein Emulations-Code im Projekt | Speicherstände, Einstellungen, Erfolge nur begrenzt integrierbar |
-| Sehr geringe Wartung | Auf iOS/Android kaum umsetzbar |
-
-### Zusatz D – JPCSP als optionaler Zweitkern
-
-Kombinierbar mit A oder C.
-
-| Vorteile | Nachteile |
-|---|---|
-| Unabhängige Implementierung als Rückfallebene | Java-Laufzeit, deutlich langsamer |
-| Für einzelne Spiele evtl. hilfreich | LLE-Modus braucht Firmware-Dumps einer echten PSP (rechtlich heikel, nicht automatisierbar) |
-| | Geringer Nutzen bei hohem Integrationsaufwand |
-
-### Zweite Entscheidung: UI-Technologie
-
-| Technologie | Vorteile | Nachteile |
+| | PSP-1000 | PSP-2000 / 3000 / Go / Street |
 |---|---|---|
-| **Qt 6 / QML (C++)** | Nativ, gleiche Sprache wie PPSSPP, Desktop + Mobil, sehr gute GPU-Integration | Lizenz-Feinheiten (LGPL ok), weniger Web-Designer-freundlich |
-| **Tauri 2 (Rust + Web-UI)** | Mockup-Design (HTML/CSS) direkt übertragbar, kleine Binaries, Desktop + Mobil | Emulator-Video in eine WebView zu bringen ist aufwendig (natives Overlay nötig) |
-| **Flutter** | Ein Code für alle Plattformen, flüssige UI | Textur-Bridge zum Emulator nötig, Dart-FFI zu C++ |
+| CPU | MIPS Allegrex, bis 333 MHz | gleich |
+| RAM | **32 MB** | 64 MB |
+| Display | 480 × 272 | gleich |
+| WLAN | 802.11b | b (3000/Go: b/g) |
+| Media Engine | zweiter MIPS-Kern, kaum genutzt | gleich |
+
+Folgen fürs Design: kleine, vorab verkleinerte Cover (≈ 128 × 176, PNG 8-Bit), Texturen im VRAM cachen, keine aufwendigen Animationen, Speicher sparsam und für 32 MB planen (PSP-1000).
+
+**Benötigt:** eine Custom Firmware. Aktuell ist **ARK-5** (GPL-3.0, Release 5.2.0 vom 05.11.2026). ARK-4 ist seit Mai 2026 archiviert. Die Header für den Start von ISOs (`systemctrl.h`, `systemctrl_se.h`, `infernoctrl.h`, `kubridge.h`) sind im installierten SDK bereits vorhanden.
 
 ---
 
-## 3. ROM-Handhabung – „denkbar einfach“
+## 2. Welche Emulatoren laufen auf der PSP?
 
-Ziel: Datei hineinziehen → Spiel erscheint mit Cover und ist spielbar. Kein Wissen über Formate, Dateinamen oder Ordnerstrukturen nötig.
+Es gibt zwei Quellen:
+- **libretro-Kerne mit PSP-Build:** Der libretro-Buildbot baut täglich 71 Kerne für die PSP (zuletzt 26.11.2026). RetroArch PSP wird aktiv gepflegt (z. B. ein Audio-Fix im November 2026, getestet auf PSP Go mit ARK-4 und pspdev 2026-11).
+- **Eigenständige PSP-Emulatoren** (Homebrew-Ports, oft stärker auf die PSP optimiert).
 
-| Baustein | Umsetzung |
-|---|---|
-| **Hinzufügen** | Drag & Drop von Dateien, Ordnern oder Archiven; überwachte Ordner (auch SD-Karten); Dateidialog |
-| **Formate** | ISO, CSO, CHD, PBP (EBOOT), ELF/PRX (Homebrew), ZIP/7z werden automatisch entpackt bzw. gelesen – das deckt PPSSPP alles ab |
-| **Erkennung** | 1. `PARAM.SFO` im Image lesen → Game-ID (z. B. `ULUS10336`), Titel, Region. 2. Prüfsumme gegen die **Redump-DAT** (`libretro-database/metadat/redump/Sony - PlayStation Portable.dat`) → „verifiziert“, falscher Dateiname egal. 3. Fallback: Dateiname-Fuzzy-Matching |
-| **Probleme lösen** | Duplikate erkennen, abweichende Dumps markieren, „manuell zuordnen“ mit Suchvorschlägen |
-| **Speicherplatz** | Optionale, verlustfreie Umwandlung ISO → CHD (bzw. CSO), Original bleibt bis zur Bestätigung |
-| **Ordnung** | Optional einheitliche Benennung „Titel (Region) [Game-ID]“ |
-| **Kein BIOS** | PPSSPP emuliert per HLE – Nutzer muss keine Firmware besorgen |
+**Wichtig – Lizenzen:** Snes9x (alle Varianten), PicoDrive, Genesis Plus GX, FBA/FBNeo und MAME 2003 stehen unter **nicht-kommerziellen Lizenzen**. Die sind **nicht GPL-kompatibel**. Das beeinflusst, wie Lumora gebaut und lizenziert werden kann (siehe Abschnitt 4).
 
----
+### 2.1 Übersicht je System – mit Empfehlung
 
-## 4. Hintergrundinformationen zu Spielen automatisch beziehen
+| System | Kandidaten | Lizenz | Leistung auf PSP | Empfehlung |
+|---|---|---|---|---|
+| **Game Boy / Color** | **Gambatte** (LR), Gearboy (LR), TGB Dual (LR, Link-Kabel), FrogGBC (Gambatte-Port 2025) | GPL-2 / GPL-3 / GPL-2 / unklar | Vollgeschwindigkeit [U] | **Gambatte** – sehr genau, GPL |
+| **Game Boy Advance** | **gpSP** (LR), FrogGBA (modernisiertes TempGBA, aktiv 2026), gpSP Kai, mGBA (LR) | GPL-2 / unklar / GPL-2 / MPL-2 | gpSP/FrogGBA nahe 60 fps bei 333 MHz [U]; mGBA zu langsam | **gpSP** – Dynarec, GPL, bringt ein **freies Ersatz-BIOS** mit |
+| **NES** | **FCEUmm** (LR), QuickNES (LR), Nestopia (LR), NesterJ | GPL-2 / LGPL-2.1 / GPL-2 / unklar | alle flüssig, QuickNES am schnellsten [U] | **FCEUmm** (viele Mapper), QuickNES als Ausweich |
+| **SNES** | **Snes9x 2005** (LR), Snes9x 2005 Plus (LR), Snes9xTYL, Snes9x Euphoria | **alle nicht-kommerziell** | 333 MHz + Frameskip; SuperFX/SA-1-Spiele schwach [U] | **Snes9x 2005** – es gibt keine gut laufende GPL-Alternative |
+| **Mega Drive / Genesis, Mega-CD, 32X** | **PicoDrive** (irixxxx-Fork, PSP-Releases bis v2.05/2025) | nicht-kommerziell (MAME-artig) | MD flüssig, Mega-CD ok, 32X nur eingeschränkt | **PicoDrive** – einzige ernsthafte Option |
+| **Master System / Game Gear** | PicoDrive, **Gearsystem** (LR), SMS Plus | NC / GPL-3 / GPL-2 | flüssig [U] | **Gearsystem** (GPL) oder PicoDrive |
+| **Neo Geo MVS/AES, CPS1/CPS2** | **NJEMU** (MVSPSP, CPS1PSP, CPS2PSP, NCDZPSP), FBA4PSP, MAME 2003 Plus (LR) | NJEMU: GPL-3-Label, aber MAME-Herkunft [U]; FBA/MAME NC | NJEMU: fast alles flüssig bei 333 MHz [U] | **NJEMU** – braucht vorab erzeugte „romcnv“-Cachedateien (kann Lumora Sync erledigen). ⚠ MVSPSP enthält laut GameBrew **UniBIOS** (proprietär) – vor Auslieferung klären |
+| **Neo Geo CD** | NJEMU NCDZPSP | wie oben | [U] | NCDZPSP, Neo-Geo-CD-BIOS nötig |
+| **Neo Geo Pocket (Color)** | **RACE** (LR), Beetle NGP (LR) | GPL-2 | flüssig [U], **kein BIOS nötig** | **RACE** |
+| **PC Engine / TurboGrafx-16 (+CD)** | **Beetle PCE Fast** (LR), PSPHUGO | GPL-2 | wahrscheinlich ok bei 333 MHz [U] | **Beetle PCE Fast**; für CD `syscard3.pce` |
+| **WonderSwan / Color** | **Beetle WonderSwan** (LR) | GPL-2 | [U], **kein BIOS nötig** | Beetle WonderSwan |
+| **Atari Lynx** | **Handy** (LR), Beetle Lynx, Gearlynx | Zlib / Zlib+GPL-2 / GPL-3 | [U] | **Handy** (Boot-ROM optional) |
+| **Atari 2600** | **TIA** (LR), PSP2600 (Stella-Basis, 2009) | GPL-2+ | [U] | TIA |
+| **PlayStation 1** | **POPS** – der offizielle Emulator der PSP selbst | – | nativ | kein eigener Emulator nötig, Start über CFW |
 
-### 4.1 Offline: Was jedes PSP-Spiel schon mitbringt
+### 2.2 Wo du entscheiden musst (mehrere sinnvolle Optionen)
 
-Jedes PSP-Image enthält im Ordner `PSP_GAME/`:
-
-| Datei | Inhalt |
-|---|---|
-| `PARAM.SFO` | Titel, Game-ID (`DISC_ID`), Version, Region, Altersfreigabe |
-| `ICON0.PNG` | Spielsymbol 144 × 80 |
-| `ICON1.PMF` | Animiertes Symbol (optional) |
-| `PIC1.PNG` | Hintergrundbild 480 × 272 (XMB-Hintergrund) |
-| `SND0.AT3` | Menümusik |
-
-→ Lumora kann sofort, **ohne Internet**, eine ansehnliche Bibliothek mit Titel, Symbol, Hintergrund und Musik zeigen – genau wie das XMB der echten PSP.
-
-### 4.2 Online-Quellen
-
-| Quelle | Liefert | Zugang | Bemerkungen |
+| System | Option 1 | Option 2 | Abwägung |
 |---|---|---|---|
-| **libretro-thumbnails** (`libretro-thumbnails/Sony_-_PlayStation_Portable`) | Boxart, Titelbild, Screenshot | Frei, kein Konto; HTTP über thumbnails.libretro.com oder Git | Benennung nach Redump/No-Intro-Namen → passt perfekt zur Prüfsummen-Erkennung. Repo aktiv (Push Sept. 2026) |
-| **ScreenScraper.fr** | Beschreibungen in vielen Sprachen (auch DE), Cover, 3D-Boxen, Videos, Logos | Kostenloses Benutzerkonto + Entwickler-Zugang für die App (beim Betreiber beantragen) | Größte Retro-Datenbank, Suche per Prüfsumme; Rate-Limits je nach Kontostufe. Wird von Skraper, Batocera, Skyscraper als Primärquelle genutzt |
-| **IGDB** (Twitch) | Genres, Release-Daten, Bewertungen, Screenshots, Beschreibungen (EN) | Twitch-Developer-App (Client-ID/Secret) – kostenlos für nicht-kommerzielle Nutzung | Sehr gute Datenqualität; Schlüssel gehört dem Projekt, nicht dem Nutzer |
-| **TheGamesDB** | Beschreibungen (EN), Cover, Fanart | API-Schlüssel auf Anfrage, monatliches Kontingent | Gut als Fallback, schwächer bei Japan-exklusiven Titeln |
-| **RetroAchievements** | Erfolge, Ranglisten, Spielidentifikation per Hash | Kostenloses Konto des Nutzers | PSP wird unterstützt, PPSSPP hat die Integration bereits eingebaut (rcheevos, MIT) |
-| **PPSSPP Compatibility Reports** (report.ppsspp.org) | Kompatibilitätsbewertung je Spiel | Öffentlich | Zeigt „Perfekt / Spielbar / …“ direkt in der Bibliothek |
-| **Wikidata / Wikipedia** | Fakten (CC0) und Texte (CC BY-SA) | Frei | Gut für deutsche Beschreibungen, Lizenzhinweis nötig |
-| LaunchBox Games DB | Metadaten, Bilder | Herunterladbares Metadaten-Paket; Nutzungsbedingungen **noch zu prüfen** | Nur nach Klärung der Bedingungen einbinden |
-
-### 4.3 Empfohlene Pipeline
-
-```
-Datei → PARAM.SFO (ID, Titel, ICON0/PIC1/SND0)          ← offline, sofort
-      → Prüfsumme → Redump-DAT → kanonischer Name      ← offline (DAT mitgeliefert)
-      → libretro-thumbnails (Cover/Screens)            ← ohne Konto
-      → ScreenScraper (DE-Text, Videos) | IGDB (Fakten) ← mit Schlüssel
-      → RetroAchievements, PPSSPP-Kompatibilität       ← optional
-      → lokaler Cache (SQLite + Bilder), manuell überschreibbar
-```
-
-Nutzer kann Quellen an- und abschalten und die Reihenfolge per Drag & Drop ändern (siehe Mockup „Metadaten-Quellen“).
+| GBA | gpSP: GPL, freies BIOS, libretro-gepflegt | FrogGBA: aktiv, verspricht 60 fps, aber Lizenz unklar | Lizenz und BIOS sprechen für gpSP |
+| NES | FCEUmm: höchste Kompatibilität | QuickNES: schneller, weniger Mapper | beide einbinden, FCEUmm als Standard |
+| SMS/GG | Gearsystem: GPL | PicoDrive: schon für MD dabei, sehr schnell | PicoDrive spart einen Kern, Gearsystem ist lizenzrechtlich sauberer |
+| Neo Geo / CPS | NJEMU: beste Leistung | FBA4PSP/MAME 2003+: mehr Spiele, langsamer | NJEMU, aber UniBIOS-Frage klären |
 
 ---
 
-## 5. Recht & Lizenzen
+## 3. PSP-Spiele vom Memory Stick listen
 
-- **Projektlizenz:** GPL-3.0-or-later. Kompatibel mit PPSSPP (GPL-2.0-*or-later*) und JPCSP (GPL-3.0).
-- **Grafiken:** Logo und Konsolen-Illustrationen sind eigene Arbeiten (CC BY-SA 4.0), bewusst ohne Sony-Logos oder Tastensymbole.
-- **Marken:** „PlayStation“, „PSP“ und die zugehörigen Logos sind Marken von Sony Interactive Entertainment. Das PSP-Logo (Wikimedia Commons, gemeinfrei als einfache Textgestaltung, markenrechtlich geschützt) wird nur beschreibend im Mockup genutzt und **nicht** als Projektlogo. Deshalb heißt das Projekt nicht „PSP-irgendwas“.
-- **Spiele:** Lumora liefert keine Spiele und keine Firmware aus; Nutzer verwenden eigene Sicherungskopien.
-- **Metadaten:** Bilder/Texte aus Online-Quellen werden nur lokal zwischengespeichert, nicht im Repository verteilt.
+| Quelle | Pfad | Format | Start über CFW |
+|---|---|---|---|
+| UMD-Abbilder | `ms0:/ISO/` (PSP Go auch `ef0:/ISO/`) | ISO, CSO, ZSO | Inferno-Treiber, `sctrlKernelLoadExecVSHWithApitype(0x123 / Go: 0x125, …)` |
+| PSN-Spiele & Homebrew | `ms0:/PSP/GAME/*/EBOOT.PBP` | PBP | Apitype 0x141 (Homebrew) |
+| PS1-Spiele | `ms0:/PSP/GAME/*/EBOOT.PBP` | PBP (POPS) | Apitype 0x144, Schlüssel „pops“ |
+
+**Metadaten direkt aus den Dateien** (ohne Internet): `PARAM.SFO` (Titel, Game-ID, Region), `ICON0.PNG` (144 × 80), `PIC1.PNG` (480 × 272 Hintergrund), `SND0.AT3` (Menümusik). ARKs `arkMenu` (GPL-3.0, Quellcode in *PSP-Arkfive/Launcher-Menus*, Nov. 2026) liest diese Dateien bereits direkt aus ISO und CSO und dient als Referenz für Start-Code und Parser.
+
+---
+
+## 4. Architektur-Optionen (Entscheidung offen)
+
+PSP-Homebrew kann keine Bibliotheken zur Laufzeit nachladen wie ein PC. Jeder Emulator wird darum als eigene EBOOT gebaut. Lumora startet sie per `LoadExec`, und nach dem Spiel geht es zurück ins Lumora-Menü. Ein Systemwechsel dauert ein bis drei Sekunden [U].
+
+### Option A – Lumora-Menü + libretro-Kerne ⭐ Empfehlung
+
+Lumora schreibt eine schlanke libretro-„Hülle“ (Bild, Ton, Eingabe, Pause-Menü, Spielstände) und baut sie mit jedem Kern zu einer EBOOT.
+
+| Vorteile | Nachteile |
+|---|---|
+| Ein einheitliches Pause-Menü, gleiche Spielstände und Tastenbelegung für alle Systeme | Hülle muss selbst geschrieben werden (Bild/Ton/Eingabe für die PSP) |
+| 71 Kerne mit PSP-Build, von libretro gepflegt | Nicht-kommerzielle Kerne dürfen **nicht** mit GPL-Code verbunden werden → Hülle braucht eine freizügige Lizenz (MIT/zlib), siehe unten |
+| Kerne lassen sich einzeln aktualisieren | Für Neo Geo/CPS fehlt ein guter libretro-Kern auf PSP → NJEMU separat (Option B) |
+
+### Option B – Lumora-Menü startet fertige PSP-Emulatoren
+
+Lumora ist nur Bibliothek und Starter. Es ruft gpSP, PicoDrive, NJEMU usw. mit dem ROM-Pfad auf.
+
+| Vorteile | Nachteile |
+|---|---|
+| Schnellster Weg zu einem ersten Release | Jeder Emulator hat ein eigenes Pause-Menü und eigene Bedienung |
+| Jedes System im jeweils besten PSP-Emulator | Viele Emulatoren müssen gepatcht werden (Start mit Pfad, Rückkehr zu Lumora) |
+| Lizenzen bleiben getrennt (getrennte Programme) | Spielstände und Einstellungen uneinheitlich |
+
+### Option C – Lumora als neue Oberfläche für RetroArch PSP
+
+| Vorteile | Nachteile |
+|---|---|
+| Geringster Aufwand, alle Kerne sofort | An RetroArchs Menü-Gerüst gebunden; auf der PSP träge, viel RAM (eng auf PSP-1000) |
+| | Eigenes Design nur begrenzt umsetzbar |
+
+**Mein Vorschlag:** A für alle libretro-Systeme, dazu B nur für NJEMU (Neo Geo/CPS). PS1 und PSP laufen ohnehin über die CFW.
+
+### Lizenzfrage (hängt an A)
+
+Weil SNES (Snes9x) und Mega Drive (PicoDrive) nur nicht-kommerziell lizenziert sind, darf die Lumora-Hülle **nicht GPL** sein, wenn sie mit diesen Kernen verbunden wird. Lösung: Hülle und Menü unter **MIT** stellen. Jede fertige EBOOT trägt dann die Lizenz ihres Kerns. Das Repo steht im Moment noch unter GPL-3.0 und müsste dafür umgestellt werden (Entscheidung offen).
+
+---
+
+## 5. Metadaten und Cover
+
+### Woher?
+
+| Quelle | Liefert | Zugang |
+|---|---|---|
+| Dateien selbst (PSP/PS1) | Titel, ID, ICON0, PIC1, SND0 | offline |
+| **No-Intro/Redump-DATs** (libretro-database) | eindeutige Erkennung per CRC/SHA1, korrekter Name | offline, als Datei mitgeliefert |
+| **libretro-thumbnails** | Box-Cover, Titelbild, Screenshot je System | frei, kein Konto |
+| **ScreenScraper** | Beschreibungen (auch Deutsch), Cover, Jahr, Genre, Spielerzahl | kostenloses Konto + App-Zugang |
+| IGDB / TheGamesDB | Fakten, englische Texte | API-Schlüssel |
+
+### Wie kommt das auf die PSP?
+
+| Weg | Vorteile | Nachteile |
+|---|---|---|
+| **Lumora Sync** (App für Mac/PC) ⭐ | schnell, kein WLAN nötig; verkleinert Bilder fürs PSP-Display; sortiert ROMs, erkennt BIOS-Dateien, erzeugt NJEMU-Caches, komprimiert ISO → CSO | zusätzliche App nötig |
+| **Direkt per WLAN auf der PSP** | ohne Computer | TLS 1.2 geht mit mbedTLS/curl aus dem SDK, aber langsam (2–4 s Handshake bei 333 MHz); WPA2-AES-Router machen oft Probleme; CA-Zertifikate und Zufallsquelle müssen selbst gelöst werden |
+
+**Vorschlag:** Lumora Sync als Hauptweg, WLAN-Download auf der PSP als optionales Nachladen einzelner fehlender Cover.
+
+---
+
+## 6. Technik auf der PSP
+
+| Thema | Vorschlag |
+|---|---|
+| Grafik | direkt über **sceGu** (GPU der PSP) + **intraFont**; SDL2 wäre bequemer, kostet aber RAM |
+| Bilder | PNG über libpng, auf 8-Bit-Palette reduziert; Cache im VRAM |
+| Netzwerk | libcurl 7.64.1 + mbedTLS 2.28.10 (im SDK enthalten) |
+| CFW-Funktionen | psp-cfw-sdk (systemctrl, Inferno, kubridge) – im SDK enthalten |
+| Media Engine | `libmecore` ist vorhanden; kein bekannter Emulator nutzt die ME bisher – Chance für Audio-Auslagerung |
+| Referenzen | ARK-5 arkMenu/xMenu (GPL-3.0), psplib von 8bitpsp (Apache-2.0, gemeinsame UI vieler PSP-Emulatoren) |
 
 ---
 
 ## Quellen
 
-- PPSSPP: https://github.com/hrydgard/ppsspp · https://www.ppsspp.org
-- PPSSPP 1.20 (Android Authority): https://www.androidauthority.com/ppsspp-1-20-update-rollout-3646793/
-- JPCSP: https://github.com/jpcsp/jpcsp
-- Emulation General Wiki – PSP: https://emulation.gametechwiki.com/index.php/PSP_emulators
-- libretro-thumbnails PSP: https://github.com/libretro-thumbnails/Sony_-_PlayStation_Portable
-- libretro-database (Redump-DAT): https://github.com/libretro/libretro-database
-- libretro Thumbnails-Doku: https://docs.libretro.com/guides/roms-playlists-thumbnails
-- Skyscraper Scraping-Module: https://gemba.github.io/skyscraper/SCRAPINGMODULES
-- Batocera Scraper: https://www.wiki.batocera.org/_export/raw/scrape_from
-- PSP-Logo: https://commons.wikimedia.org/wiki/File:PSP_Logo.svg · https://commons.wikimedia.org/wiki/File:PSP_Go_logo.svg
+- libretro PSP-Buildbot: https://buildbot.libretro.com/nightly/playstation/psp/latest/
+- libretro-core-info (Lizenzen, BIOS): https://github.com/libretro/libretro-core-info
+- Liste der PSP-Homebrew-Emulatoren: https://www.gamebrew.org/wiki/List_of_PSP_homebrew_emulators
+- gpSP (freies BIOS): https://github.com/libretro/gpsp
+- FrogGBA / FrogGBC: https://github.com/tzubertowski/FrogGBA · https://github.com/tzubertowski/FrogGBC
+- PicoDrive: https://github.com/irixxxx/picodrive
+- NJEMU: https://github.com/phoe-nix/NJEMU · UniBIOS-Hinweis: https://gamebrew.org/wiki/NJEMU_PSP
+- Snes9x Euphoria (Quellcode-Kopie): https://github.com/BASLQC/snes9x-euphoria
+- 8bitpsp (SMS Plus, Handy, psplib): https://github.com/8bitpsp
+- RetroArch-Commits: https://github.com/libretro/RetroArch/commits
+- ARK-5: https://github.com/PSP-Arkfive/ARK-5 · Releases: https://github.com/PSP-Arkfive/FasterARK · Menüs: https://github.com/PSP-Arkfive/Launcher-Menus
+- ARK-4 (archiviert): https://github.com/PSP-Archive/ARK-4
+- psp-cfw-sdk: https://github.com/pspdev/psp-cfw-sdk
+- pspdev-Pakete: https://pspdev.github.io/psp-packages
+- TLS auf der PSP: https://github.com/bucanero/PSPHDC-24 · https://andrewaltimit.github.io/oasis-os/journal/02-tls-on-psp.html · https://bucanero.github.io/pkgi-psp
+- libretro-thumbnails: https://github.com/libretro-thumbnails · libretro-database: https://github.com/libretro/libretro-database
+- Logos: Wikimedia Commons (Einzelnachweise in `assets/third-party/*/README.md`)

@@ -1,0 +1,5 @@
+<!doctype html><html><body style="margin:0;background:#151a33;font:12px sans-serif;color:#fff;display:grid;grid-template-columns:repeat(6,200px);gap:10px;padding:10px">
+<script>
+const f=["sony/psp-logo","systems/playstation","systems/gba","systems/snes","systems/sfc","systems/gbc","systems/gb","systems/nes","systems/megadrive","systems/genesis","systems/mastersystem","systems/gamegear","systems/neogeo","systems/neogeo-alt","systems/neogeocd","systems/ngpc","systems/pcengine","systems/wonderswan","systems/lynx","systems/atari2600","systems/32x"];
+document.write(f.map(x=>`<div><div style="height:70px;background:#3a3f6b;border-radius:8px;display:grid;place-items:center"><img src="../assets/third-party/${x}.svg" style="max-width:150px;max-height:40px;filter:brightness(0) invert(1)"></div><div style="height:70px;background:#fff;border-radius:8px;display:grid;place-items:center;margin-top:4px"><img src="../assets/third-party/${x}.svg" style="max-width:150px;max-height:40px"></div>${x}</div>`).join(""));
+</script></body></html>

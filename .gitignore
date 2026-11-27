@@ -5,3 +5,4 @@
 *.pbp
 /build/
 /.cache/
+.claude/

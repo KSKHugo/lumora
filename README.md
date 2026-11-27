@@ -5,71 +5,77 @@
   </picture>
 </p>
 
-<p align="center"><b>Die PSP-Bibliothek, die sich so gut anfühlt wie die Konsole selbst.</b><br>
-Open-Source-Emulator-Frontend auf Basis von PPSSPP – Spiele hineinziehen, fertig.</p>
+<p align="center"><b>Ein Menü für alles auf deiner PSP.</b><br>
+GBA, Game Boy, SNES, NES, Mega Drive, Neo Geo, PC Engine & mehr – plus deine PSP- und PS1-Spiele vom Memory Stick. Mit Covern, Beschreibungen und einheitlicher Bedienung.</p>
 
 <p align="center">
   <img alt="Status" src="https://img.shields.io/badge/status-Konzeptphase-8B5CF6">
-  <img alt="Lizenz" src="https://img.shields.io/badge/lizenz-GPL--3.0--or--later-38E1FF">
-  <img alt="Kern" src="https://img.shields.io/badge/kern-PPSSPP%201.20-F472B6">
+  <img alt="Plattform" src="https://img.shields.io/badge/plattform-PSP%20Homebrew-38E1FF">
+  <img alt="CFW" src="https://img.shields.io/badge/ben%C3%B6tigt-ARK--5%20CFW-F472B6">
 </p>
 
-![Bibliothek](docs/screenshots/library.png)
+![Startbildschirm](docs/screenshots/view1.png)
 
 ## Idee
 
-Es gibt im Grunde einen herausragenden PSP-Emulator: [PPSSPP](https://github.com/hrydgard/ppsspp). Was fehlt, ist eine Bibliothek, die so einfach und schön ist wie das Original-XMB – ohne Ordner-Gefummel, kryptische Dateinamen oder Einstellungs-Dschungel.
+Auf der PSP gibt es für fast jede klassische Konsole einen guten Emulator – aber jeden einzeln, mit eigenem Menü, eigener Ordnerstruktur und ohne Cover. **Lumora** fasst sie unter einer Oberfläche im Stil des PSP-XMB zusammen:
 
-**Lumora vereint**
+- **Ein Startbildschirm** für alle Systeme, mit „Weiterspielen“ über alle Konsolen hinweg
+- **Die besten PSP-Emulatoren** je System (gpSP, Gambatte, Snes9x 2005, PicoDrive, NJEMU, RACE, Beetle …)
+- **Ein Pause-Menü** mit Spielständen und Vorschaubildern – gleich für jedes System
+- **PSP- und PS1-Spiele vom Memory Stick** mit Symbol, Hintergrund und Musik direkt aus den Spieldateien
+- **Lumora Sync** für Mac/PC: ROMs hineinziehen, fertig – Erkennung, Sortierung, Cover und Texte passieren automatisch
 
-- die **beste Emulation** (PPSSPP, optional JPCSP als Zweitkern),
-- die **besten Frontend-Ideen** (LaunchBox, Playnite, ES-DE, XMB),
-- und **automatische Spielinformationen** aus offenen Quellen.
+## Unterstützte Systeme (geplant)
 
-## Geplante Funktionen
-
-| | |
-|---|---|
-| 🎮 **Spiele hineinziehen** | ISO, CSO, CHD, PBP, ELF, ZIP, 7z – Erkennung per `PARAM.SFO` und Redump-Prüfsumme, auch bei falschen Dateinamen |
-| 🖼️ **Automatische Metadaten** | Offline aus dem Spiel selbst (Symbol, Hintergrund, Musik), online aus libretro-thumbnails, ScreenScraper, IGDB, RetroAchievements |
-| 💾 **Weiterspielen** | Speicherstände mit Vorschaubild direkt in der Bibliothek |
-| 🏆 **Erfolge** | RetroAchievements-Integration |
-| 📦 **Platz sparen** | Verlustfreie Umwandlung nach CHD |
-| 🕹️ **Alle PSP-Modelle** | PSP-1000, 2000, 3000, Go und Street wählbar |
+| | | | |
+|---|---|---|---|
+| Game Boy Advance | Game Boy / Color | NES | Super Nintendo |
+| Mega Drive / Genesis | Master System | Game Gear | Neo Geo (MVS/AES/CD) |
+| Neo Geo Pocket | PC Engine | WonderSwan | Atari Lynx / 2600 |
+| PSP (ISO/CSO/PSN) | PlayStation 1 (POPS) | | |
 
 ## Mockup
 
-Interaktives UI-Mockup: [`mockup/index.html`](mockup/index.html) – einfach im Browser öffnen.
+Interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mockup/index.html`](mockup/index.html). Bedienung mit Pfeiltasten, Enter (✕), Esc (◯) und Leertaste (START).
 
-| Spieldetails | Spiele hinzufügen |
+| Spieleliste | Spieldetails |
 |---|---|
-| ![Detail](docs/screenshots/detail.png) | ![Import](docs/screenshots/import.png) |
-| **Konsole & Kern** | **Metadaten-Quellen** |
-| ![Konsole](docs/screenshots/console.png) | ![Quellen](docs/screenshots/sources.png) |
+| ![Spieleliste](docs/screenshots/view2.png) | ![Details](docs/screenshots/view3.png) |
+| **PSP-Spiele vom Memory Stick** | **Pause-Menü** |
+| ![Memory Stick](docs/screenshots/view4.png) | ![Pause](docs/screenshots/view5.png) |
+| **Einstellungen** | **Lumora Sync (Mac/PC)** |
+| ![Einstellungen](docs/screenshots/view6.png) | ![Sync](docs/screenshots/view7.png) |
 
 ## Stand & offene Entscheidungen
 
-Das Projekt ist in der Konzeptphase. Die Recherche zu Emulatoren, ROM-Handhabung und Metadaten-Quellen steht in **[docs/RESEARCH.md](docs/RESEARCH.md)**.
+Konzeptphase. Die Recherche zu Emulatoren, Lizenzen, Custom Firmware und Metadaten steht in **[docs/RESEARCH.md](docs/RESEARCH.md)**.
 
 Offen:
+1. **Architektur:** eigene libretro-Hülle (empfohlen), Starter für fertige PSP-Emulatoren oder Oberfläche für RetroArch PSP
+2. **Emulator je System**, wo mehrere in Frage kommen (GBA, NES, SMS/GG, Neo Geo)
+3. **Lizenz der Lumora-Hülle:** MIT (nötig für Snes9x/PicoDrive) oder GPL-3.0
+4. **Metadaten:** Lumora Sync, WLAN direkt auf der PSP oder beides
 
-1. **Emulationskern-Architektur:** PPSSPP als libretro-Kern (empfohlen), PPSSPP-Fork oder Launcher für PPSSPP-Standalone – plus optional JPCSP.
-2. **UI-Technologie:** Qt 6/QML, Tauri 2 oder Flutter.
+## Voraussetzungen
+
+- PSP (alle Modelle; PSP-1000 mit 32 MB RAM eingeschränkt) mit Custom Firmware **ARK-5**
+- Zum Bauen: [pspdev](https://github.com/pspdev/pspdev)-Toolchain mit PSPSDK und psp-cfw-sdk
 
 ## Projektstruktur
 
 ```
 assets/brand/        Logo, Wortmarke, App-Symbol (SVG)
 assets/consoles/     Illustrationen der PSP-Modelle (SVG, eigene Arbeit)
-assets/third-party/  Fremdlogos mit Quellen- und Markenhinweis
+assets/third-party/  Logos der Systeme (Wikimedia Commons) mit Quellen- und Markenhinweis
 docs/                Recherche, Screenshots
 mockup/              Interaktives HTML-Mockup
-tools/               Generatoren für Logo und Konsolen-Grafiken
+tools/               Generatoren für Logo und Grafiken, Logo-Übersicht
 ```
 
-## Lizenz & Rechtliches
+## Rechtliches
 
-- Quellcode: [GPL-3.0-or-later](LICENSE) – kompatibel mit PPSSPP (GPL-2.0-or-later) und JPCSP (GPL-3.0).
+- Quellcode: derzeit [GPL-3.0-or-later](LICENSE) – Lizenz der Emulator-Hülle wird noch entschieden (siehe RESEARCH.md, Abschnitt 4).
 - Eigene Grafiken (`assets/brand`, `assets/consoles`): [CC BY-SA 4.0](assets/LICENSE.md).
-- „PlayStation“, „PSP“ und die zugehörigen Logos sind Marken von Sony Interactive Entertainment. Lumora steht in keiner Verbindung zu Sony.
-- Lumora enthält keine Spiele und keine Firmware. Bitte nur eigene Sicherungskopien verwenden.
+- Alle Konsolennamen und -logos sind Marken ihrer Inhaber (Sony, Nintendo, SEGA, SNK, NEC/Konami, Bandai, Atari). Sie werden nur beschreibend verwendet. Lumora steht mit keinem dieser Unternehmen in Verbindung.
+- Lumora enthält keine Spiele, keine BIOS-Dateien und keine Firmware.
