@@ -14,26 +14,28 @@
 
 static float s_time;
 
-/* ---------------------------------------------------------------- Schrift (eingebettete Inter-Atlanten)
- * Die Atlanten sind 8-Bit-Alphawerte (GU_PSM_T8). Eine Graustufen-CLUT macht daraus
- * weiße Pixel mit Alpha; die Textfarbe kommt per GU_TFX_MODULATE aus der Vertex-Farbe. */
+/* ---------------------------------------------------------------- Schrift (eingebettete Atlanten)
+ * Inter für lateinische Schrift, Noto Sans JP für Japanisch. Die Atlanten sind 4-Bit-Alphawerte
+ * (GU_PSM_T4, zwei Pixel pro Byte). Eine Graustufen-CLUT macht daraus weiße Pixel mit Alpha;
+ * die Textfarbe kommt per GU_TFX_MODULATE aus der Vertex-Farbe. */
 
-static uint32_t __attribute__((aligned(64))) s_clut[256];
-static uint8_t s_glyph_of[0x2200];   /* Codepoint → Glyphindex + 1 (0 = fehlt) */
+static uint32_t __attribute__((aligned(64))) s_clut[16];
+#define GLYPH_TABLE 0x2600
+static uint16_t s_glyph_of[GLYPH_TABLE];   /* Codepoint → Glyphindex + 1 (0 = fehlt) */
 
 typedef struct { float u, v; uint32_t color; float x, y, z; } GlyphVert;
 
 void lm_theme_init(void)
 {
-    for (int i = 0; i < 256; i++)
-        s_clut[i] = ((uint32_t)i << 24) | 0x00FFFFFFu;
+    for (int i = 0; i < 16; i++)
+        s_clut[i] = ((uint32_t)(i * 17) << 24) | 0x00FFFFFFu;
     sceKernelDcacheWritebackRange(s_clut, sizeof(s_clut));
     for (int f = 0; f < FONT_FACES; f++)
-        sceKernelDcacheWritebackRange(font_faces[f].atlas, font_faces[f].w * font_faces[f].h);
+        sceKernelDcacheWritebackRange(font_faces[f].atlas, font_faces[f].w * font_faces[f].h / 2);
     memset(s_glyph_of, 0, sizeof(s_glyph_of));
     for (int i = 0; i < FONT_GLYPHS; i++)
-        if (font_codepoints[i] < sizeof(s_glyph_of))
-            s_glyph_of[font_codepoints[i]] = (uint8_t)(i + 1);
+        if (font_codepoints[i] < GLYPH_TABLE)
+            s_glyph_of[font_codepoints[i]] = (uint16_t)(i + 1);
 }
 
 void lm_theme_shutdown(void) {}
@@ -42,9 +44,9 @@ void lm_theme_debug(const char *when)
 {
     uint32_t a = 0, c = 0;
     for (int f = 0; f < FONT_FACES; f++)
-        for (int i = 0; i < font_faces[f].w * font_faces[f].h; i++)
+        for (int i = 0; i < font_faces[f].w * font_faces[f].h / 2; i++)
             a += font_faces[f].atlas[i];
-    for (int i = 0; i < 256; i++)
+    for (int i = 0; i < 16; i++)
         c += s_clut[i];
     lm_fs_log("[Lumora] Debug %s: Atlas-Summe=%u CLUT-Summe=%u clut=%p atlas0=%p\n", when, (unsigned)a, (unsigned)c,
               (void *)s_clut, (const void *)font_faces[0].atlas);
@@ -85,8 +87,18 @@ static uint32_t utf8_next(const char **p)
 
 static int glyph_index(uint32_t cp)
 {
-    int g = cp < sizeof(s_glyph_of) ? s_glyph_of[cp] : 0;
-    return g ? g - 1 : s_glyph_of['?'] - 1;
+    if (cp < GLYPH_TABLE) {
+        int g = s_glyph_of[cp];
+        return g ? g - 1 : s_glyph_of['?'] - 1;
+    }
+    /* Zusätzliche Zeichen (Kana, Kanji …) liegen aufsteigend sortiert hinter den Grundzeichen. */
+    int lo = FONT_BASE_GLYPHS, hi = FONT_GLYPHS - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (font_codepoints[mid] == cp) return mid;
+        if (font_codepoints[mid] < cp) lo = mid + 1; else hi = mid - 1;
+    }
+    return s_glyph_of['?'] - 1;
 }
 
 float lm_text_width(FontKind f, float size, const char *s)
@@ -99,6 +111,31 @@ float lm_text_width(FontKind f, float size, const char *s)
     while (*s)
         w += ff->glyphs[glyph_index(utf8_next(&s))][3] / 16.0f;
     return w * scale;
+}
+
+void lm_text_fit(FontKind f, float size, char *s, size_t cap, float maxw)
+{
+    if (!s || lm_text_width(f, size, s) <= maxw)
+        return;
+    float scale;
+    const FontFace *ff = pick_face(f, size, &scale);
+    float budget = maxw - lm_text_width(f, size, "…"), w = 0.0f;
+    const char *p = s, *cut = s;
+    while (*p) {
+        const char *q = p;
+        float gw = ff->glyphs[glyph_index(utf8_next(&q))][3] / 16.0f * scale;
+        if (w + gw > budget)
+            break;
+        w += gw;
+        p = q;
+        cut = p;
+    }
+    size_t n = (size_t)(cut - s);
+    while (n > 0 && s[n - 1] == ' ')
+        n--;
+    if (n + 4 > cap)
+        n = cap > 4 ? cap - 4 : 0;
+    memcpy(s + n, "…", 4);   /* "…" = 3 Bytes + NUL */
 }
 
 static void draw_run(const FontFace *ff, float scale, float x, float y, uint32_t color, const char *s)
@@ -134,9 +171,9 @@ float lm_text_draw(FontKind f, float x, float y, float size, uint32_t color, Tex
     if (scale == 1.0f) { x = floorf(x + 0.5f); y = floorf(y + 0.5f); }
 
     sceGuEnable(GU_TEXTURE_2D);
-    sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
-    sceGuClutLoad(256 / 8, s_clut);
-    sceGuTexMode(GU_PSM_T8, 0, 0, GU_FALSE);
+    sceGuClutMode(GU_PSM_8888, 0, 0x0F, 0);
+    sceGuClutLoad(16 / 8, s_clut);
+    sceGuTexMode(GU_PSM_T4, 0, 0, GU_FALSE);
     sceGuTexImage(0, ff->w, ff->h, ff->w, ff->atlas);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
     sceGuTexFilter(scale == 1.0f ? GU_NEAREST : GU_LINEAR, scale == 1.0f ? GU_NEAREST : GU_LINEAR);

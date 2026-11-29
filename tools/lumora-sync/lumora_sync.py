@@ -6,7 +6,8 @@ Ablauf je ROM in <Memory Stick>/LUMORA/ROMS/<SYSTEM>/:
      libretro-Datenbank nachschlagen → offizieller Name.
   2. Metadaten aus der libretro-Datenbank: Entwickler, Publisher, Genre, Jahr, Spielerzahl.
   3. Box-Cover aus libretro-thumbnails (GitHub) laden und für die PSP verkleinern.
-  4. Beschreibung: ScreenScraper (wenn Zugangsdaten gesetzt), sonst Wikipedia (de, sonst en).
+  4. Beschreibung: ScreenScraper (wenn Zugangsdaten gesetzt), sonst Wikipedia (de, sonst en;
+     die Oberfläche gibt die Sprache vor, siehe DESC_LANGS).
   5. Schreiben nach <Memory Stick>/LUMORA/COVERS/<SYSTEM>/<ROM-Name>.png
                 und <Memory Stick>/LUMORA/META/<SYSTEM>/<ROM-Name>.txt
 
@@ -75,6 +76,21 @@ def genre_de(g: str) -> str:
     return " / ".join(GENRE_DE.get(p.strip().lower(), p.strip()) for p in g.split("/")) if g else ""
 
 
+# Sprache der Oberfläche → bevorzugte Sprachen für Beschreibungen (in dieser Reihenfolge).
+# Wikipedia wird nur auf de/en abgefragt (Kategorien unten), ScreenScraper liefert auch es/fr.
+# Japanisch: Beschreibungen laufen durch to_font (FONT_CHARS, nur lateinische Zeichen) – die
+# PSP-Schrift hat höchstens die Kanji/Kana der eigenen Oberfläche, daher Englisch.
+DESC_LANGS = {"de": ("de", "en"), "en": ("en",), "es": ("es", "en"), "fr": ("fr", "en"), "ja": ("en",)}
+DEFAULT_LANGS = ("de", "en")
+
+
+def desc_langs(ui_lang: str | None) -> tuple[str, ...]:
+    """Ohne Angabe bleibt es beim bisherigen Verhalten (de, sonst en); unbekannte Sprachen → en."""
+    if not ui_lang:
+        return DEFAULT_LANGS
+    return DESC_LANGS.get(str(ui_lang).lower()[:2], ("en",))
+
+
 # ---------------------------------------------------------------- Beschreibungen (Wikipedia, CC BY-SA)
 
 WIKI_API = "https://{lang}.wikipedia.org/w/api.php"
@@ -123,10 +139,10 @@ def clean_text(text: str, limit: int = 900) -> str:
     return text
 
 
-def wiki_description(title: str, sys_id: str) -> tuple[str, str, str] | None:
+def wiki_description(title: str, sys_id: str, langs=DEFAULT_LANGS) -> tuple[str, str, str] | None:
     """Gibt (Text, Sprache, URL) zurück – nur bei eindeutigem Treffer."""
     want = norm(title)
-    for lang in ("de", "en"):
+    for lang in (l for l in langs if l in WIKI_PLATFORM):
         best, best_score = None, 0
         for p in wiki_query(lang, title):
             cats = [c["title"].split(":", 1)[1] for c in p.get("categories", [])]
@@ -144,9 +160,10 @@ def wiki_description(title: str, sys_id: str) -> tuple[str, str, str] | None:
 
 # ---------------------------------------------------------------- Beschreibungen (ScreenScraper, optional mit Konto)
 
-def screenscraper_description(crc: str, rom: pathlib.Path, sys_id: str) -> tuple[str, str, str] | None:
+def screenscraper_description(crc: str, rom: pathlib.Path, sys_id: str,
+                              langs=DEFAULT_LANGS) -> tuple[str, str, str] | None:
     """Nur mit Zugangsdaten in der Umgebung: SS_DEVID, SS_DEVPASSWORD (App-Zugang) und
-    SS_USER, SS_PASSWORD (Benutzerkonto). Liefert bevorzugt den deutschen Text."""
+    SS_USER, SS_PASSWORD (Benutzerkonto). Liefert den Text in der ersten verfügbaren Sprache aus langs."""
     env = {k: os.environ.get(k) for k in ("SS_DEVID", "SS_DEVPASSWORD", "SS_USER", "SS_PASSWORD")}
     if not all(env.values()):
         return None
@@ -165,7 +182,7 @@ def screenscraper_description(crc: str, rom: pathlib.Path, sys_id: str) -> tuple
     except (ValueError, KeyError):
         return None
     texts = {s.get("langue"): s.get("text", "") for s in jeu.get("synopsis", [])}
-    for lang in ("de", "en"):
+    for lang in langs:
         if texts.get(lang):
             return clean_text(texts[lang]), lang, "https://www.screenscraper.fr"
     return None
@@ -307,8 +324,9 @@ def write_meta(path: pathlib.Path, fields: dict[str, str]) -> None:
 # ---------------------------------------------------------------- Hauptablauf
 
 def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, texts: bool = True,
-         on_event=None, stop=None) -> int:
-    """on_event(dict): Fortschritt für die Oberfläche; stop: threading.Event zum Abbrechen."""
+         on_event=None, stop=None, langs: tuple[str, ...] = DEFAULT_LANGS) -> int:
+    """on_event(dict): Fortschritt für die Oberfläche; stop: threading.Event zum Abbrechen;
+    langs: bevorzugte Sprachen für Beschreibungen (Genres nur bei Deutsch übersetzt)."""
     emit = on_event or (lambda e: None)
     lumora = root / "LUMORA"
     roms_root = lumora / "ROMS"
@@ -361,7 +379,7 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
                 "title": clean_title(name or stem),
                 "name": name or "",
                 "year": meta.get("releaseyear", ""),
-                "genre": genre_de(meta.get("genre", "")),
+                "genre": genre_de(meta.get("genre", "")) if langs[0] == "de" else meta.get("genre", ""),
                 "developer": meta.get("developer", ""),
                 "publisher": meta.get("publisher", ""),
                 "players": meta.get("maxusers", ""),
@@ -370,10 +388,10 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
                 "source": f"libretro-database ({how})" if name else "Dateiname",
             }
             if texts:
-                desc = screenscraper_description(crc, rom, sys_id)
+                desc = screenscraper_description(crc, rom, sys_id, langs)
                 source = "ScreenScraper"
                 if not desc:
-                    desc = wiki_description(fields["title"], sys_id)
+                    desc = wiki_description(fields["title"], sys_id, langs)
                     source = "Wikipedia"
                 if desc:
                     text, lang, url = desc

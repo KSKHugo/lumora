@@ -11,6 +11,7 @@
 #include "../core/core.h"
 #include "../platform/fs.h"
 #include "../platform/input.h"
+#include "lang.h"
 #include "theme.h"
 
 Settings g_settings = { VIEW_ASPECT, 1, 0 };
@@ -109,12 +110,15 @@ int lm_screen_browser(const char *system_name, char *out_path, size_t out_size)
         lm_theme_tick();
         lm_gfx_begin(C_NAVY_BOT);
         lm_theme_background(C_NAVY_TOP, C_NAVY_BOT);
-        snprintf(sub, sizeof(sub), "· %d %s · Kern: %s", count, count == 1 ? "Spiel" : "Spiele", lm_core_name());
+        char games[32], core[64];
+        snprintf(games, sizeof(games), T(count == 1 ? T_GAMES_1 : T_GAMES_N), count);
+        snprintf(core, sizeof(core), T(T_CORE), lm_core_name());
+        snprintf(sub, sizeof(sub), "· %s · %s", games, core);
         lm_theme_header(system_name, sub);
 
         if (count == 0) {
-            lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 110, 0.8f, C_TEXT, ALIGN_CENTER, "Noch keine Spiele gefunden");
-            lm_text_draw(FONT_REGULAR, SCR_W / 2.0f, 134, 0.6f, C_MUTED, ALIGN_CENTER, "Kopiere deine Spiele in diesen Ordner:");
+            lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 110, 0.8f, C_TEXT, ALIGN_CENTER, T(T_NO_GAMES_FOUND));
+            lm_text_draw(FONT_REGULAR, SCR_W / 2.0f, 134, 0.6f, C_MUTED, ALIGN_CENTER, T(T_COPY_HERE));
             char dirs[160] = "";
             for (int d = 0; d < lm_core_rom_dir_count(); d++) {
                 if (d) strcat(dirs, "  ");
@@ -122,7 +126,8 @@ int lm_screen_browser(const char *system_name, char *out_path, size_t out_size)
                     strcat(dirs, d ? lm_core_rom_dir_label(d) : lm_core_rom_dir(d));
             }
             lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 154, 0.62f, C_CYAN, ALIGN_CENTER, dirs);
-            char exts[128] = "Dateitypen:";
+            char exts[128];
+            snprintf(exts, sizeof(exts), "%s", T(T_FILE_TYPES));
             const char *e = lm_core_extensions();
             while (e && *e && strlen(exts) < sizeof(exts) - 8) {
                 strcat(exts, " .");
@@ -159,8 +164,8 @@ int lm_screen_browser(const char *system_name, char *out_path, size_t out_size)
         }
 
         static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_CIRCLE };
-        static const char *const l[] = { "Spielen", "Neu einlesen", "Beenden" };
-        lm_theme_hints(3, g, l, "L/R blättern");
+        const char *const l[] = { T(T_PLAY), T(T_RESCAN), T(T_QUIT) };
+        lm_theme_hints(3, g, l, T(T_LR_PAGE));
         lm_gfx_end(1);
     }
 }
@@ -171,7 +176,7 @@ enum { P_RESUME, P_SAVE, P_LOAD, P_SLOT, P_VIEW, P_FILTER, P_RESET, P_QUIT, P_CO
 
 PauseResult lm_screen_pause(const char *game_title)
 {
-    static const char *views[] = { "Seitenverhältnis", "Vollbild", "Original (1:1)" };
+    const char *views[] = { T(T_VIEW_ASPECT), T(T_VIEW_FULL), T(T_VIEW_ORIGINAL) };
     int sel = 0;
     char toast[64] = "";
     int toast_t = 0;
@@ -206,7 +211,7 @@ PauseResult lm_screen_pause(const char *game_title)
                 lm_input_wait_release();
                 return PAUSE_RESUME;
             case P_SAVE:
-                snprintf(toast, sizeof(toast), lm_core_state_save(g_settings.slot) == 0 ? "Gespeichert in Slot %d" : "Speichern fehlgeschlagen (Slot %d)", g_settings.slot);
+                snprintf(toast, sizeof(toast), T(lm_core_state_save(g_settings.slot) == 0 ? T_SAVED_SLOT : T_SAVE_FAILED), g_settings.slot);
                 lm_fs_log("[Lumora] %s\n", toast);
                 toast_t = 120;
                 break;
@@ -214,10 +219,10 @@ PauseResult lm_screen_pause(const char *game_title)
                 if (lm_core_state_load(g_settings.slot) == 0) {
                     lm_fs_log("[Lumora] Spielstand aus Slot %d geladen\n", g_settings.slot);
                     lm_input_wait_release();
-                    lm_core_osd("Spielstand geladen", 90);
+                    lm_core_osd(T(T_STATE_LOADED), 90);
                     return PAUSE_RESUME;
                 }
-                snprintf(toast, sizeof(toast), "Slot %d ist leer", g_settings.slot);
+                snprintf(toast, sizeof(toast), T(T_SLOT_EMPTY), g_settings.slot);
                 toast_t = 120;
                 break;
             case P_RESET:
@@ -246,15 +251,15 @@ PauseResult lm_screen_pause(const char *game_title)
         lm_theme_header(game_title, NULL);
 
         char slot_label[48], items[P_COUNT][64];
-        snprintf(slot_label, sizeof(slot_label), "< %d >%s", g_settings.slot, lm_core_state_exists(g_settings.slot) ? "  belegt" : "  leer");
-        snprintf(items[P_RESUME], 64, "Fortsetzen");
-        snprintf(items[P_SAVE], 64, "Spielstand speichern");
-        snprintf(items[P_LOAD], 64, "Spielstand laden");
-        snprintf(items[P_SLOT], 64, "Slot");
-        snprintf(items[P_VIEW], 64, "Bildformat");
-        snprintf(items[P_FILTER], 64, "Bildfilter");
-        snprintf(items[P_RESET], 64, "Neu starten");
-        snprintf(items[P_QUIT], 64, g_has_launcher ? "Zurück zu Lumora" : "Spiel beenden");
+        snprintf(slot_label, sizeof(slot_label), "< %d >  %s", g_settings.slot, T(lm_core_state_exists(g_settings.slot) ? T_SLOT_USED : T_SLOT_FREE));
+        snprintf(items[P_RESUME], 64, "%s", T(T_RESUME));
+        snprintf(items[P_SAVE], 64, "%s", T(T_SAVE_STATE));
+        snprintf(items[P_LOAD], 64, "%s", T(T_LOAD_STATE));
+        snprintf(items[P_SLOT], 64, "%s", T(T_SLOT));
+        snprintf(items[P_VIEW], 64, "%s", T(T_VIEW));
+        snprintf(items[P_FILTER], 64, "%s", T(T_FILTER));
+        snprintf(items[P_RESET], 64, "%s", T(T_RESET));
+        snprintf(items[P_QUIT], 64, "%s", T(g_has_launcher ? T_BACK_TO_LUMORA : T_QUIT_GAME));
 
         for (int i = 0; i < P_COUNT; i++) {
             float y = 34 + i * 25;
@@ -265,7 +270,7 @@ PauseResult lm_screen_pause(const char *game_title)
             char buf[48];
             if (i == P_SLOT) val = slot_label;
             if (i == P_VIEW) { snprintf(buf, sizeof(buf), "< %s >", views[g_settings.view]); val = buf; }
-            if (i == P_FILTER) val = g_settings.smooth ? "< Weich >" : "< Scharf >";
+            if (i == P_FILTER) { snprintf(buf, sizeof(buf), "< %s >", T(g_settings.smooth ? T_SMOOTH : T_SHARP)); val = buf; }
             if (val)
                 lm_text_draw(FONT_REGULAR, 240, y + 15, 0.55f, on ? C_INK : C_MUTED, ALIGN_RIGHT, val);
         }
@@ -275,7 +280,7 @@ PauseResult lm_screen_pause(const char *game_title)
             toast_t--;
         }
         static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
-        static const char *const l[] = { "Auswählen", "Weiterspielen" };
+        const char *const l[] = { T(T_SELECT), T(T_KEEP_PLAYING) };
         lm_theme_hints(2, g, l, lm_core_name());
         lm_gfx_end(1);
     }
@@ -299,7 +304,7 @@ void lm_screen_message(const char *title, const char *text)
         lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 116, 0.8f, C_TEXT, ALIGN_CENTER, title);
         lm_text_draw(FONT_REGULAR, SCR_W / 2.0f, 142, 0.6f, C_MUTED, ALIGN_CENTER, text);
         static const ButtonGlyph g[] = { BTN_CROSS };
-        static const char *const l[] = { "OK" };
+        const char *const l[] = { T(T_OK) };
         lm_theme_hints(1, g, l, NULL);
         lm_gfx_end(1);
     }

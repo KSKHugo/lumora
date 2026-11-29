@@ -2,6 +2,7 @@
 #ifndef LUMORA_THEME_H
 #define LUMORA_THEME_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "../platform/gfx.h"
@@ -28,6 +29,8 @@ void lm_theme_debug(const char *when);   /* Animationszeit weiterzählen */
 
 float lm_text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s);
 float lm_text_width(FontKind f, float size, const char *s);
+/* Kürzt s (UTF-8) so, dass es höchstens maxw breit ist; hängt dann "…" an. */
+void lm_text_fit(FontKind f, float size, char *s, size_t cap, float maxw);
 
 void lm_theme_background(uint32_t top, uint32_t bottom);
 void lm_theme_header(const char *title, const char *subtitle);

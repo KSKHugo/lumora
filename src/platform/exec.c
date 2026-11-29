@@ -37,3 +37,15 @@ int lm_exec_homebrew(const char *pbp, const char *args, unsigned len)
     p.argp = (void *)args;
     return sceKernelLoadExec(pbp, &p);
 }
+
+void lm_boot_note_quit(void)
+{
+    if (lm_fs_exists(BOOT_TXT))
+        lm_fs_write_all(LUMORA_ROOT "/boot-skip", "1\n", 2);
+}
+
+void lm_boot_note_return(void)
+{
+    if (lm_fs_exists(BOOT_TXT))
+        lm_fs_write_all(LUMORA_ROOT "/boot-return", "1\n", 2);
+}

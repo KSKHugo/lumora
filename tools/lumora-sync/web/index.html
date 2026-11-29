@@ -21,6 +21,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .col{padding:22px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px;min-width:0}
 .col:last-child{border-right:0}
 .brand img{height:30px;display:block}
+.brandrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+select.lang{width:auto;margin:0;padding:4px 6px;font-size:12px;border-radius:8px;color:var(--muted)}
 .brand small{display:block;color:var(--dim);font-size:12px;margin-top:6px}
 h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-top:6px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -80,51 +82,63 @@ select{width:100%;margin-top:10px;background:rgba(0,0,0,.3);color:var(--text);bo
 .empty{text-align:center;padding:60px 20px;color:var(--muted)}
 .empty b{display:block;color:var(--text);font-size:18px;margin-bottom:8px}
 .note{font-size:11.5px;color:var(--dim);line-height:1.5}
+/* Japanisch: japanische Schriften, kein Sperrsatz bei Überschriften, strenger Zeilenumbruch */
+html:lang(ja){--font:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",YuGothic,sans-serif}
+html:lang(ja) body{line-break:strict;overflow-wrap:anywhere}
+html:lang(ja) h4{letter-spacing:.06em}
+html:lang(ja) .note,html:lang(ja) .dev small,html:lang(ja) .empty{line-height:1.7}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.col{border-right:0;border-bottom:1px solid var(--line)}.sysrow{grid-template-columns:44px minmax(0,1fr) 70px}.sysrow>:last-child{display:none}}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="col">
-    <div class="brand"><img src="/assets/brand/lumora-logo-dark.svg" alt="Lumora"><small>Sync · Spiele, Cover und Infos für deine PSP</small></div>
-    <h4>Verbundene PSP</h4>
+    <div class="brand">
+      <div class="brandrow"><img src="/assets/brand/lumora-logo-dark.svg" alt="Lumora">
+        <select id="lang" class="lang" aria-label="Sprache">
+          <option value="de">Deutsch</option><option value="en">English</option><option value="es">Español</option>
+          <option value="fr">Français</option><option value="ja">日本語</option>
+        </select></div>
+      <small data-i18n="tagline">Sync · Spiele, Cover und Infos für deine PSP</small>
+    </div>
+    <h4 data-i18n="connected">Verbundene PSP</h4>
     <div class="card dev" id="device"></div>
     <div class="card" id="counts"></div>
     <button class="btn full" id="install">Lumora auf die PSP installieren</button>
-    <button class="btn full" id="backup">Spielstände sichern</button>
-    <p class="note" id="backupNote">Sicherung als ZIP in Dokumente › Lumora-Backups.</p>
+    <button class="btn full" id="backup" data-i18n="backup">Spielstände sichern</button>
+    <p class="note" id="backupNote" data-i18n="backupNote">Sicherung als ZIP in Dokumente › Lumora-Backups.</p>
   </aside>
 
   <main class="col">
     <div class="drop" id="drop">
       <img src="/assets/brand/lumora-mark.svg" alt="">
-      <b>Spiele, Ordner oder ZIPs hierher ziehen</b>
-      <small>System wird automatisch erkannt · Duplikate übersprungen · BIOS-Dateien zugeordnet · PSP-ISOs nach ISO/</small>
-      <div class="links"><a id="pickFiles">Dateien auswählen</a> · <a id="pickFolder">Ordner auswählen</a></div>
+      <b data-i18n="dropTitle">Spiele, Ordner oder ZIPs hierher ziehen</b>
+      <small data-i18n="dropSub">System wird automatisch erkannt · Duplikate übersprungen · BIOS-Dateien zugeordnet · PSP-ISOs nach ISO/</small>
+      <div class="links"><a id="pickFiles" data-i18n="pickFiles">Dateien auswählen</a> · <a id="pickFolder" data-i18n="pickFolder">Ordner auswählen</a></div>
       <input type="file" id="fileInput" multiple hidden>
       <input type="file" id="folderInput" webkitdirectory multiple hidden>
     </div>
     <div class="card queue" id="queue" hidden></div>
-    <h4>Systeme</h4>
+    <h4 data-i18n="systems">Systeme</h4>
     <div class="card" id="systems"></div>
   </main>
 
   <aside class="col">
-    <h4>Beim Synchronisieren</h4>
+    <h4 data-i18n="whenSyncing">Beim Synchronisieren</h4>
     <div class="card">
-      <div class="opt"><div>Cover laden<small>libretro-thumbnails, auf 160 px verkleinert</small></div><button class="tg on" data-opt="covers"></button></div>
-      <div class="opt"><div>Beschreibungen laden<small>Wikipedia (deutsch, sonst englisch)</small></div><button class="tg on" data-opt="texts"></button></div>
-      <div class="opt"><div>Alles neu laden<small>auch Spiele, die schon Infos haben</small></div><button class="tg" data-opt="force"></button></div>
+      <div class="opt"><div><span data-i18n="covers">Cover laden</span><small data-i18n="coversSub">libretro-thumbnails, auf 160 px verkleinert</small></div><button class="tg on" data-opt="covers"></button></div>
+      <div class="opt"><div><span data-i18n="texts">Beschreibungen laden</span><small data-i18n="textsSub">Wikipedia (deutsch, sonst englisch)</small></div><button class="tg on" data-opt="texts"></button></div>
+      <div class="opt"><div><span data-i18n="force">Alles neu laden</span><small data-i18n="forceSub">auch Spiele, die schon Infos haben</small></div><button class="tg" data-opt="force"></button></div>
     </div>
-    <button class="btn primary full" id="sync">↻ Jetzt synchronisieren</button>
+    <button class="btn primary full" id="sync" data-i18n="syncNow">↻ Jetzt synchronisieren</button>
     <div class="card progress" id="progress">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b id="pTitle">Synchronisiere …</b><button class="btn" id="cancel" style="padding:5px 10px;font-size:12px">Abbrechen</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><b id="pTitle">Synchronisiere …</b><button class="btn" id="cancel" style="padding:5px 10px;font-size:12px" data-i18n="cancel">Abbrechen</button></div>
       <div class="big"><i id="pBar" style="width:0%"></i></div>
       <div class="cur" id="pCur"></div>
     </div>
-    <h4>Protokoll</h4>
+    <h4 data-i18n="log">Protokoll</h4>
     <div class="card log" id="log">Noch nichts passiert.</div>
-    <p class="note">Spielinfos: libretro-Datenbank (No-Intro). Beschreibungen: Wikipedia, CC BY-SA 4.0. Lumora lädt keine Spiele herunter – nur deine eigenen Dateien werden einsortiert.</p>
+    <p class="note" data-i18n="credits">Spielinfos: libretro-Datenbank (No-Intro). Beschreibungen: Wikipedia, CC BY-SA 4.0. Lumora lädt keine Spiele herunter – nur deine eigenen Dateien werden einsortiert.</p>
   </aside>
 </div>
 
@@ -132,65 +146,266 @@ select{width:100%;margin-top:10px;background:rgba(0,0,0,.3);color:var(--text);bo
 const $ = s => document.querySelector(s);
 const LOGOS = { GBA:["gba",""], GB:["gbc","mono"], NES:["nes","chip"], SNES:["snes","mono"], MD:["megadrive",""], SMS:["mastersystem","mono"], NGP:["ngpc","mono"], WS:["wonderswan","mono"] };
 const opts = { covers:true, texts:true, force:false };
-let state = null, polling = null;
+let state = null, polling = null, lastJob = null, lastLog = [];
+
+/* ---------- Sprachen ----------
+   Ein Wörterbuch je Sprache. {name} wird ersetzt. Schlüssel mit _one/_other: Mehrzahl (Intl.PluralRules).
+   st_*: Status einer Datei, m_*: Meldungen des Servers ("msg"/"error"), log_* und mark_*: Protokoll. */
+const I18N = {
+  de: {
+    tagline: "Sync · Spiele, Cover und Infos für deine PSP", language: "Sprache",
+    connected: "Verbundene PSP", install: "Lumora auf die PSP installieren", update: "Lumora auf der PSP aktualisieren",
+    buildFirst: "Zuerst bauen: cmake --build build", backup: "Spielstände sichern",
+    backupNote: "Sicherung als ZIP in Dokumente › Lumora-Backups.",
+    dropTitle: "Spiele, Ordner oder ZIPs hierher ziehen",
+    dropSub: "System wird automatisch erkannt · Duplikate übersprungen · BIOS-Dateien zugeordnet · PSP-ISOs nach ISO/",
+    pickFiles: "Dateien auswählen", pickFolder: "Ordner auswählen", systems: "Systeme",
+    whenSyncing: "Beim Synchronisieren", covers: "Cover laden", coversSub: "libretro-thumbnails, auf 160 px verkleinert",
+    texts: "Beschreibungen laden", textsSub: "Wikipedia (deutsch, sonst englisch)",
+    force: "Alles neu laden", forceSub: "auch Spiele, die schon Infos haben", syncNow: "↻ Jetzt synchronisieren",
+    pSync: "Synchronisiere", pInstall: "Installiere Lumora", pBackup: "Sichere Spielstände", pWork: "Arbeite", ellipsis: " …",
+    pCancelled: "Abgebrochen", pDone: "Fertig", cancel: "Abbrechen", log: "Protokoll", logEmpty: "Noch nichts passiert.",
+    credits: "Spielinfos: libretro-Datenbank (No-Intro). Beschreibungen: Wikipedia, CC BY-SA 4.0. Lumora lädt keine Spiele herunter – nur deine eigenen Dateien werden einsortiert.",
+    noPsp: "Keine PSP gefunden", noPspSub: "PSP per USB verbinden und den USB-Modus starten. Alternativ PPSSPP auf diesem Computer installieren.",
+    waiting: "Warte auf eine PSP …", waitingSub: "Sobald der Memory Stick erscheint, geht es los.",
+    freeOf: "{free} frei von {total}", ppsspp: "PPSSPP (Emulator auf diesem Computer)",
+    cPsp: "PSP-Spiele (ISO/CSO)", cEboot: "EBOOTs (PSN, PS1, Homebrew)", cRoms: "Spiele anderer Systeme", cSaves: "Spielstände",
+    installed: "installiert", missing: "fehlt", empty: "leer", noInfo: "{n} ohne Infos", chipStats: "{c}/{r} Cover · {t} Texte",
+    games_one: "{n} Spiel", games_other: "{n} Spiele",
+    stats: "{roms} Spiele · {rec} erkannt · {cov} Cover · {txt} Texte · {skip} unverändert",
+    st_new: "Neu", st_duplicate: "Duplikat", st_unknown: "Unbekannt", st_error: "Fehler", st_loading: "Lade …",
+    fromArchive: "aus {name}", sysPsp: "PSP-Spiel",
+    m_zip_bad: "ZIP-Archiv beschädigt", m_zip_empty: "keine Spiele im Archiv", m_unpack_first: "7z/RAR bitte vorher entpacken",
+    m_unknown_system: "System nicht erkannt", m_dup_as: "schon vorhanden als {arg}", m_dup: "schon vorhanden",
+    m_aborted: "Übertragung abgebrochen", m_too_big: "Datei zu groß", m_target_missing: "Ziel nicht gefunden", m_no_psp: "Keine PSP gefunden",
+    log_error: "Fehler: {text}", log_rom: "{system} · {title} – {marks}", listSep: ", ",
+    mark_recognized: "erkannt", mark_cover: "Cover", mark_text: "Text", mark_none: "nichts gefunden",
+    log_no_dist: "Kein fertiges Lumora-Paket gefunden (build/dist). Bitte zuerst bauen.",
+    log_installed: "Lumora installiert: {n} Dateien nach PSP/GAME/LUMORA", log_backup: "{n} Dateien gesichert in {path}",
+  },
+  en: {
+    tagline: "Sync · Games, covers and info for your PSP", language: "Language",
+    connected: "Connected PSP", install: "Install Lumora on the PSP", update: "Update Lumora on the PSP",
+    buildFirst: "Build it first: cmake --build build", backup: "Back up saves",
+    backupNote: "Saved as a ZIP in Documents › Lumora-Backups.",
+    dropTitle: "Drop games, folders or ZIPs here",
+    dropSub: "System detected automatically · duplicates skipped · BIOS files sorted · PSP ISOs go to ISO/",
+    pickFiles: "Choose files", pickFolder: "Choose folder", systems: "Systems",
+    whenSyncing: "When syncing", covers: "Download covers", coversSub: "libretro-thumbnails, scaled down to 160 px",
+    texts: "Download descriptions", textsSub: "Wikipedia (English)",
+    force: "Reload everything", forceSub: "including games that already have info", syncNow: "↻ Sync now",
+    pSync: "Syncing", pInstall: "Installing Lumora", pBackup: "Backing up saves", pWork: "Working", ellipsis: " …",
+    pCancelled: "Cancelled", pDone: "Done", cancel: "Cancel", log: "Log", logEmpty: "Nothing has happened yet.",
+    credits: "Game info: libretro database (No-Intro). Descriptions: Wikipedia, CC BY-SA 4.0. Lumora does not download any games – it only sorts your own files.",
+    noPsp: "No PSP found", noPspSub: "Connect the PSP via USB and start USB mode. Alternatively, install PPSSPP on this computer.",
+    waiting: "Waiting for a PSP …", waitingSub: "As soon as the Memory Stick shows up, you’re ready to go.",
+    freeOf: "{free} free of {total}", ppsspp: "PPSSPP (emulator on this computer)",
+    cPsp: "PSP games (ISO/CSO)", cEboot: "EBOOTs (PSN, PS1, homebrew)", cRoms: "Games for other systems", cSaves: "Saves",
+    installed: "installed", missing: "missing", empty: "empty", noInfo: "{n} without info", chipStats: "{c}/{r} covers · {t} texts",
+    games_one: "{n} game", games_other: "{n} games",
+    stats: "{roms} games · {rec} recognized · {cov} covers · {txt} texts · {skip} unchanged",
+    st_new: "New", st_duplicate: "Duplicate", st_unknown: "Unknown", st_error: "Error", st_loading: "Loading …",
+    fromArchive: "from {name}", sysPsp: "PSP game",
+    m_zip_bad: "ZIP archive is damaged", m_zip_empty: "no games in the archive", m_unpack_first: "please extract 7z/RAR first",
+    m_unknown_system: "system not recognized", m_dup_as: "already there as {arg}", m_dup: "already there",
+    m_aborted: "transfer interrupted", m_too_big: "file too large", m_target_missing: "target not found", m_no_psp: "No PSP found",
+    log_error: "Error: {text}", log_rom: "{system} · {title} – {marks}", listSep: ", ",
+    mark_recognized: "recognized", mark_cover: "cover", mark_text: "text", mark_none: "nothing found",
+    log_no_dist: "No ready-built Lumora package found (build/dist). Please build it first.",
+    log_installed: "Lumora installed: {n} files to PSP/GAME/LUMORA", log_backup: "{n} files backed up to {path}",
+  },
+  es: {
+    tagline: "Sync · Juegos, carátulas e información para tu PSP", language: "Idioma",
+    connected: "PSP conectada", install: "Instalar Lumora en la PSP", update: "Actualizar Lumora en la PSP",
+    buildFirst: "Compílalo primero: cmake --build build", backup: "Copia de seguridad de partidas",
+    backupNote: "Se guarda como ZIP en Documentos › Lumora-Backups.",
+    dropTitle: "Arrastra aquí juegos, carpetas o ZIP",
+    dropSub: "Sistema detectado automáticamente · duplicados omitidos · archivos BIOS asignados · ISO de PSP a ISO/",
+    pickFiles: "Elegir archivos", pickFolder: "Elegir carpeta", systems: "Sistemas",
+    whenSyncing: "Al sincronizar", covers: "Descargar carátulas", coversSub: "libretro-thumbnails, reducidas a 160 px",
+    texts: "Descargar descripciones", textsSub: "Wikipedia (en inglés)",
+    force: "Volver a cargarlo todo", forceSub: "también los juegos que ya tienen información", syncNow: "↻ Sincronizar ahora",
+    pSync: "Sincronizando", pInstall: "Instalando Lumora", pBackup: "Guardando partidas", pWork: "Procesando", ellipsis: " …",
+    pCancelled: "Cancelado", pDone: "Listo", cancel: "Cancelar", log: "Registro", logEmpty: "Todavía no ha pasado nada.",
+    credits: "Información de juegos: base de datos de libretro (No-Intro). Descripciones: Wikipedia, CC BY-SA 4.0. Lumora no descarga juegos: solo ordena tus propios archivos.",
+    noPsp: "No se ha encontrado ninguna PSP", noPspSub: "Conecta la PSP por USB e inicia el modo USB. También puedes instalar PPSSPP en este ordenador.",
+    waiting: "Esperando una PSP …", waitingSub: "En cuanto aparezca la Memory Stick, empezamos.",
+    freeOf: "{free} libres de {total}", ppsspp: "PPSSPP (emulador en este ordenador)",
+    cPsp: "Juegos de PSP (ISO/CSO)", cEboot: "EBOOT (PSN, PS1, homebrew)", cRoms: "Juegos de otros sistemas", cSaves: "Partidas guardadas",
+    installed: "instalado", missing: "no instalado", empty: "vacío", noInfo: "{n} sin información", chipStats: "{c}/{r} carátulas · {t} textos",
+    games_one: "{n} juego", games_other: "{n} juegos",
+    stats: "{roms} juegos · {rec} reconocidos · {cov} carátulas · {txt} textos · {skip} sin cambios",
+    st_new: "Nuevo", st_duplicate: "Duplicado", st_unknown: "Desconocido", st_error: "Error", st_loading: "Cargando …",
+    fromArchive: "de {name}", sysPsp: "Juego de PSP",
+    m_zip_bad: "archivo ZIP dañado", m_zip_empty: "no hay juegos en el archivo", m_unpack_first: "descomprime primero los 7z/RAR",
+    m_unknown_system: "sistema no reconocido", m_dup_as: "ya existe como {arg}", m_dup: "ya existe",
+    m_aborted: "transferencia interrumpida", m_too_big: "archivo demasiado grande", m_target_missing: "destino no encontrado", m_no_psp: "No se ha encontrado ninguna PSP",
+    log_error: "Error: {text}", log_rom: "{system} · {title} – {marks}", listSep: ", ",
+    mark_recognized: "reconocido", mark_cover: "carátula", mark_text: "texto", mark_none: "no se encontró nada",
+    log_no_dist: "No se ha encontrado ningún paquete de Lumora compilado (build/dist). Compílalo primero.",
+    log_installed: "Lumora instalado: {n} archivos en PSP/GAME/LUMORA", log_backup: "{n} archivos guardados en {path}",
+  },
+  fr: {
+    tagline: "Sync · Jeux, jaquettes et infos pour votre PSP", language: "Langue",
+    connected: "PSP connectée", install: "Installer Lumora sur la PSP", update: "Mettre à jour Lumora sur la PSP",
+    buildFirst: "Compilez d’abord : cmake --build build", backup: "Sauvegarder les parties",
+    backupNote: "Archive ZIP enregistrée dans Documents › Lumora-Backups.",
+    dropTitle: "Déposez ici des jeux, des dossiers ou des ZIP",
+    dropSub: "Système détecté automatiquement · doublons ignorés · fichiers BIOS rangés · ISO PSP dans ISO/",
+    pickFiles: "Choisir des fichiers", pickFolder: "Choisir un dossier", systems: "Systèmes",
+    whenSyncing: "Lors de la synchronisation", covers: "Télécharger les jaquettes", coversSub: "libretro-thumbnails, réduites à 160 px",
+    texts: "Télécharger les descriptions", textsSub: "Wikipédia (en anglais)",
+    force: "Tout recharger", forceSub: "y compris les jeux qui ont déjà des infos", syncNow: "↻ Synchroniser maintenant",
+    pSync: "Synchronisation", pInstall: "Installation de Lumora", pBackup: "Sauvegarde des parties", pWork: "Traitement", ellipsis: " …",
+    pCancelled: "Annulé", pDone: "Terminé", cancel: "Annuler", log: "Journal", logEmpty: "Rien ne s’est encore passé.",
+    credits: "Infos des jeux : base de données libretro (No-Intro). Descriptions : Wikipédia, CC BY-SA 4.0. Lumora ne télécharge aucun jeu : seuls vos propres fichiers sont rangés.",
+    noPsp: "Aucune PSP trouvée", noPspSub: "Connectez la PSP en USB et lancez le mode USB. Vous pouvez aussi installer PPSSPP sur cet ordinateur.",
+    waiting: "En attente d’une PSP …", waitingSub: "Dès que le Memory Stick apparaît, c’est parti.",
+    freeOf: "{free} libres sur {total}", ppsspp: "PPSSPP (émulateur sur cet ordinateur)",
+    cPsp: "Jeux PSP (ISO/CSO)", cEboot: "EBOOT (PSN, PS1, homebrew)", cRoms: "Jeux d’autres systèmes", cSaves: "Sauvegardes",
+    installed: "installé", missing: "absent", empty: "vide", noInfo: "{n} sans infos", chipStats: "{c}/{r} jaquettes · {t} textes",
+    games_one: "{n} jeu", games_other: "{n} jeux",
+    stats: "{roms} jeux · {rec} reconnus · {cov} jaquettes · {txt} textes · {skip} inchangés",
+    st_new: "Nouveau", st_duplicate: "Doublon", st_unknown: "Inconnu", st_error: "Erreur", st_loading: "Chargement …",
+    fromArchive: "depuis {name}", sysPsp: "Jeu PSP",
+    m_zip_bad: "archive ZIP endommagée", m_zip_empty: "aucun jeu dans l’archive", m_unpack_first: "décompressez d’abord les 7z/RAR",
+    m_unknown_system: "système non reconnu", m_dup_as: "déjà présent sous le nom {arg}", m_dup: "déjà présent",
+    m_aborted: "transfert interrompu", m_too_big: "fichier trop volumineux", m_target_missing: "cible introuvable", m_no_psp: "Aucune PSP trouvée",
+    log_error: "Erreur : {text}", log_rom: "{system} · {title} – {marks}", listSep: ", ",
+    mark_recognized: "reconnu", mark_cover: "jaquette", mark_text: "texte", mark_none: "rien trouvé",
+    log_no_dist: "Aucun paquet Lumora compilé trouvé (build/dist). Compilez-le d’abord.",
+    log_installed: "Lumora installé : {n} fichiers dans PSP/GAME/LUMORA", log_backup: "{n} fichiers sauvegardés dans {path}",
+  },
+  ja: {
+    tagline: "Sync · PSP用のゲーム・カバー画像・ゲーム情報", language: "言語",
+    connected: "接続中のPSP", install: "LumoraをPSPにインストール", update: "PSPのLumoraをアップデート",
+    buildFirst: "先にビルドしてください（cmake --build build）", backup: "セーブデータをバックアップ",
+    backupNote: "「書類（Documents）› Lumora-Backups」にZIPで保存します。",
+    dropTitle: "ゲーム・フォルダ・ZIPをここにドロップ",
+    dropSub: "機種を自動判別 · 重複はスキップ · BIOSファイルも自動で振り分け · PSPのISOはISO/へ",
+    pickFiles: "ファイルを選択", pickFolder: "フォルダを選択", systems: "機種",
+    whenSyncing: "同期の設定", covers: "カバー画像を取得", coversSub: "libretro-thumbnails（160 pxに縮小）",
+    texts: "紹介文を取得", textsSub: "Wikipedia（英語）",
+    force: "すべて再取得", forceSub: "情報を取得済みのゲームも対象", syncNow: "↻ 今すぐ同期",
+    pSync: "同期中", pInstall: "Lumoraをインストール中", pBackup: "セーブデータをバックアップ中", pWork: "処理中", ellipsis: "…",
+    pCancelled: "中止しました", pDone: "完了", cancel: "中止", log: "ログ", logEmpty: "まだ何も実行されていません。",
+    credits: "ゲーム情報：libretroデータベース（No-Intro）。紹介文：Wikipedia（CC BY-SA 4.0）。Lumoraはゲームをダウンロードしません。お手持ちのファイルを整理するだけです。",
+    noPsp: "PSPが見つかりません", noPspSub: "PSPをUSBで接続し、USBモードを開始してください。または、このコンピュータにPPSSPPをインストールしてください。",
+    waiting: "PSPを待っています…", waitingSub: "メモリースティックが認識されると、すぐに始められます。",
+    freeOf: "空き {free}／{total}", ppsspp: "PPSSPP（このコンピュータのエミュレータ）",
+    cPsp: "PSPゲーム（ISO/CSO）", cEboot: "EBOOT（PSN・PS1・自作ソフト）", cRoms: "他機種のゲーム", cSaves: "セーブデータ",
+    installed: "インストール済み", missing: "未インストール", empty: "なし", noInfo: "情報なし {n}本", chipStats: "カバー {c}/{r} · 紹介文 {t}",
+    games_other: "{n}本",
+    stats: "{roms}本 · 認識 {rec} · カバー {cov} · 紹介文 {txt} · 変更なし {skip}",
+    st_new: "新規", st_duplicate: "重複", st_unknown: "不明", st_error: "エラー", st_loading: "読み込み中…",
+    fromArchive: "{name} から展開", sysPsp: "PSPゲーム",
+    m_zip_bad: "ZIPファイルが壊れています", m_zip_empty: "アーカイブにゲームがありません", m_unpack_first: "7z/RARは先に展開してください",
+    m_unknown_system: "機種を判別できません", m_dup_as: "{arg} として登録済み", m_dup: "登録済み",
+    m_aborted: "転送が中断されました", m_too_big: "ファイルが大きすぎます", m_target_missing: "転送先が見つかりません", m_no_psp: "PSPが見つかりません",
+    log_error: "エラー：{text}", log_rom: "{system} · {title} — {marks}", listSep: "、",
+    mark_recognized: "認識", mark_cover: "カバー", mark_text: "紹介文", mark_none: "見つかりませんでした",
+    log_no_dist: "ビルド済みのLumoraパッケージが見つかりません（build/dist）。先にビルドしてください。",
+    log_installed: "Lumoraをインストールしました：{n}ファイル → PSP/GAME/LUMORA", log_backup: "{n}ファイルを {path} にバックアップしました",
+  },
+};
+const LANG_KEY = "lumora-sync-lang";
+function pickLang() {
+  try { const saved = localStorage.getItem(LANG_KEY); if (I18N[saved]) return saved; } catch (e) {}
+  const prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+  for (const l of prefs) { const c = String(l).slice(0, 2).toLowerCase(); if (I18N[c]) return c; }
+  return "en";
+}
+let lang = pickLang();
+const fill = (s, p) => String(s).replace(/\{(\w+)\}/g, (m, k) => p && p[k] !== undefined ? p[k] : m);
+const has = k => I18N[lang][k] !== undefined || I18N.en[k] !== undefined;
+const t = (k, p) => fill(I18N[lang][k] ?? I18N.en[k] ?? k, p);
+const tn = (k, n) => { const c = new Intl.PluralRules(lang).select(n); return t(I18N[lang][`${k}_${c}`] !== undefined ? `${k}_${c}` : `${k}_other`, { n }); };
+const msg = (key, arg) => !key ? "" : key === "path" ? arg : has("m_" + key) ? t("m_" + key, { arg }) : key;
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+  $("#lang").value = lang;
+  $("#lang").setAttribute("aria-label", t("language"));
+  if (state) render();
+  if (lastJob) renderJob(lastJob); else renderLog();
+  renderQueue();
+}
+$("#lang").onchange = e => {
+  lang = I18N[e.target.value] ? e.target.value : "en";
+  try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
+  applyLang();
+};
 
 const api = (path, body, raw) => fetch(path, body === undefined ? {} : {
   method: "POST", headers: { "X-Lumora": "1", ...(raw ? {} : { "Content-Type": "application/json" }) },
   body: raw ? body : JSON.stringify(body) }).then(r => r.json());
-const fmt = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.round(b / 1e6) + " MB";
+const fmt = b => b >= 1e9 ? (b / 1e9).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " GB"
+                          : Math.round(b / 1e6).toLocaleString(lang) + " MB";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const targetLabel = x => x.kind === "ppsspp" ? t("ppsspp") : x.label;
 
 function render() {
-  const t = state.targets.find(x => x.path === state.target);
-  if (!t) {
-    $("#device").innerHTML = `<img src="/assets/consoles/psp-3000.svg" alt="" style="opacity:.35"><b>Keine PSP gefunden</b><small>PSP per USB verbinden und den USB-Modus starten. Alternativ PPSSPP auf diesem Computer installieren.</small>`;
-    $("#counts").innerHTML = ""; $("#systems").innerHTML = `<div class="empty"><b>Warte auf eine PSP …</b>Sobald der Memory Stick erscheint, geht es los.</div>`;
+  const tg = state.targets.find(x => x.path === state.target);
+  if (!tg) {
+    $("#device").innerHTML = `<img src="/assets/consoles/psp-3000.svg" alt="" style="opacity:.35"><b>${esc(t("noPsp"))}</b><small>${esc(t("noPspSub"))}</small>`;
+    $("#counts").innerHTML = ""; $("#systems").innerHTML = `<div class="empty"><b>${esc(t("waiting"))}</b>${esc(t("waitingSub"))}</div>`;
     ["#install", "#backup", "#sync"].forEach(s => $(s).disabled = true);
     return;
   }
   ["#backup", "#sync"].forEach(s => $(s).disabled = !!state.job.running);
-  const used = t.total - t.free, sum = state.summary;
-  const pic = t.kind === "ppsspp" ? "psp-2000" : "psp-3000";
-  $("#device").innerHTML = `<img src="/assets/consoles/${pic}.svg" alt=""><b>${t.kind === "ppsspp" ? "PPSSPP" : "PSP · " + esc(t.label)}</b><small>${esc(t.path)}</small>
-    <div class="meter"><i style="width:${t.total ? Math.round(used / t.total * 100) : 0}%"></i></div><small>${fmt(t.free)} frei von ${fmt(t.total)}</small>
-    ${state.targets.length > 1 ? `<select id="target">${state.targets.map(x => `<option value="${esc(x.path)}" ${x.path === t.path ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>` : ""}`;
+  const used = tg.total - tg.free, sum = state.summary;
+  const pic = tg.kind === "ppsspp" ? "psp-2000" : "psp-3000";
+  $("#device").innerHTML = `<img src="/assets/consoles/${pic}.svg" alt=""><b>${tg.kind === "ppsspp" ? "PPSSPP" : "PSP · " + esc(tg.label)}</b><small>${esc(tg.path)}</small>
+    <div class="meter"><i style="width:${tg.total ? Math.round(used / tg.total * 100) : 0}%"></i></div><small>${esc(t("freeOf", { free: fmt(tg.free), total: fmt(tg.total) }))}</small>
+    ${state.targets.length > 1 ? `<select id="target">${state.targets.map(x => `<option value="${esc(x.path)}" ${x.path === tg.path ? "selected" : ""}>${esc(targetLabel(x))}</option>`).join("")}</select>` : ""}`;
   if ($("#target")) $("#target").onchange = e => api("/api/target", { path: e.target.value }).then(refresh);
   const roms = sum.systems.reduce((a, s) => a + s.roms, 0);
-  $("#counts").innerHTML = `<div class="kv"><span>PSP-Spiele (ISO/CSO)</span><b>${sum.psp_games}</b></div>
-    <div class="kv"><span>EBOOTs (PSN, PS1, Homebrew)</span><b>${sum.eboots}</b></div>
-    <div class="kv"><span>Spiele anderer Systeme</span><b>${roms}</b></div>
-    <div class="kv"><span>Spielstände</span><b>${sum.saves}</b></div>
-    <div class="kv"><span>Lumora</span><b>${sum.lumora_installed ? '<span class="chip ok">installiert</span>' : '<span class="chip warn">fehlt</span>'}</b></div>`;
+  $("#counts").innerHTML = `<div class="kv"><span>${esc(t("cPsp"))}</span><b>${sum.psp_games}</b></div>
+    <div class="kv"><span>${esc(t("cEboot"))}</span><b>${sum.eboots}</b></div>
+    <div class="kv"><span>${esc(t("cRoms"))}</span><b>${roms}</b></div>
+    <div class="kv"><span>${esc(t("cSaves"))}</span><b>${sum.saves}</b></div>
+    <div class="kv"><span>Lumora</span><b>${sum.lumora_installed ? `<span class="chip ok">${esc(t("installed"))}</span>` : `<span class="chip warn">${esc(t("missing"))}</span>`}</b></div>`;
   $("#install").disabled = !sum.dist_available || !!state.job.running;
-  $("#install").textContent = sum.lumora_installed ? "Lumora auf der PSP aktualisieren" : "Lumora auf die PSP installieren";
-  $("#install").title = sum.dist_available ? "" : "Zuerst bauen: cmake --build build";
+  $("#install").textContent = t(sum.lumora_installed ? "update" : "install");
+  $("#install").title = sum.dist_available ? "" : t("buildFirst");
 
   $("#systems").innerHTML = sum.systems.map(s => {
     const logo = LOGOS[s.id] ? `<img class="${LOGOS[s.id][1]}" src="/assets/third-party/systems/${LOGOS[s.id][0]}.svg" alt="">` : `<span>${s.id}</span>`;
-    let chip = `<span class="chip">leer</span>`;
+    let chip = `<span class="chip">${esc(t("empty"))}</span>`;
     if (s.roms) {
       const missing = s.roms - s.meta;
-      chip = missing > 0 ? `<span class="chip warn">${missing} ohne Infos</span>`
-           : `<span class="chip ${s.covers >= s.roms ? "ok" : ""}">${s.covers}/${s.roms} Cover · ${s.texts} Texte</span>`;
+      chip = missing > 0 ? `<span class="chip warn">${esc(t("noInfo", { n: missing }))}</span>`
+           : `<span class="chip ${s.covers >= s.roms ? "ok" : ""}">${esc(t("chipStats", { c: s.covers, r: s.roms, t: s.texts }))}</span>`;
     }
     const pct = s.roms ? Math.round(Math.min(s.meta, s.roms) / s.roms * 100) : 0;
-    return `<div class="sysrow"><span class="lg">${logo}</span><span><b>${s.name}</b> <small>· ${s.roms} ${s.roms === 1 ? "Spiel" : "Spiele"}</small></span><div class="bar"><i style="width:${pct}%"></i></div>${chip}</div>`;
+    return `<div class="sysrow"><span class="lg">${logo}</span><span><b>${esc(s.name)}</b> <small>· ${esc(tn("games", s.roms))}</small></span><div class="bar"><i style="width:${pct}%"></i></div>${chip}</div>`;
   }).join("");
 }
 
+function logLine(e) {
+  if (typeof e === "string") return e;                       // Rohtext (z. B. ausführliches Protokoll)
+  if (e.k === "rom") return t("log_rom", { system: e.system, title: e.title,
+    marks: e.marks && e.marks.length ? e.marks.map(m => t("mark_" + m)).join(t("listSep")) : t("mark_none") });
+  return t("log_" + e.k, e);
+}
+function renderLog() { $("#log").textContent = lastLog.length ? lastLog.map(logLine).join("\n") : t("logEmpty"); }
+
 function renderJob(job) {
+  lastJob = job;
   const p = job.progress || {};
   $("#progress").classList.toggle("on", job.running || !!p.done);
-  const titles = { sync: "Synchronisiere", install: "Installiere Lumora", backup: "Sichere Spielstände" };
-  $("#pTitle").textContent = job.running ? (titles[job.kind] || "Arbeite") + " …" : (p.cancelled ? "Abgebrochen" : "Fertig");
+  const titles = { sync: "pSync", install: "pInstall", backup: "pBackup" };
+  $("#pTitle").textContent = job.running ? t(titles[job.kind] || "pWork") + t("ellipsis") : t(p.cancelled ? "pCancelled" : "pDone");
   $("#cancel").hidden = !(job.running && job.kind === "sync");
   const total = p.total || 0, idx = p.done ? total : (p.index || 0);
   $("#pBar").style.width = (total ? Math.round(idx / total * 100) : (job.running ? 5 : 100)) + "%";
   let cur = p.current || "";
   if (p.done && p.stats && job.kind === "sync")
-    cur = `${p.stats.roms} Spiele · ${p.stats.erkannt} erkannt · ${p.stats.cover} Cover · ${p.stats.texte} Texte · ${p.stats["übersprungen"]} unverändert`;
+    cur = t("stats", { roms: p.stats.roms, rec: p.stats.erkannt, cov: p.stats.cover, txt: p.stats.texte, skip: p.stats["übersprungen"] });
   $("#pCur").textContent = cur;
-  if (job.log && job.log.length) $("#log").textContent = job.log.join("\n");
+  if (job.log && job.log.length) lastLog = job.log;
+  renderLog();
 }
 
 async function refresh() {
@@ -210,28 +425,38 @@ setInterval(() => { if (!polling) refresh(); }, 3000);
 
 /* ---------- Optionen & Aktionen ---------- */
 document.querySelectorAll(".tg").forEach(b => b.onclick = () => { b.classList.toggle("on"); opts[b.dataset.opt] = b.classList.contains("on"); });
-$("#sync").onclick = () => api("/api/sync", opts).then(() => { startPolling(); });
+// lang: Sprache der Spielbeschreibungen (der Server wählt danach Wikipedia de/en, siehe lumora_sync.DESC_LANGS)
+$("#sync").onclick = () => api("/api/sync", { ...opts, lang }).then(() => { startPolling(); });
 $("#cancel").onclick = () => api("/api/cancel", {});
 $("#install").onclick = () => api("/api/install", {}).then(startPolling);
 $("#backup").onclick = () => api("/api/backup", {}).then(startPolling);
 
 /* ---------- Drag & Drop ---------- */
+// Zeilen: { file, status: new|duplicate|unknown|error|loading, system?, msg?, arg?, archive?, detail? (Rohtext) }
 const queue = [];
+function renderQueue() {
+  if (!queue.length) return;
+  const cls = { new: "ok", duplicate: "warn", unknown: "err", error: "err", loading: "" };
+  $("#queue").innerHTML = queue.slice(0, 60).map(r => {
+    const sys = r.system ? (r.system === "PSP" ? t("sysPsp") : r.system) + " · " : "";
+    const detail = r.msg ? msg(r.msg, r.arg) : (r.detail || "");
+    return `<div class="q"><span>${esc(r.file)} <small>${esc(sys)}${esc(detail)}${r.archive ? " · " + esc(t("fromArchive", { name: r.archive })) : ""}</small></span><span class="chip ${cls[r.status] || ""}">${esc(t("st_" + r.status))}</span></div>`;
+  }).join("");
+}
 function addQueue(rows) {
   $("#queue").hidden = false;
   rows.forEach(r => queue.unshift(r));
-  const cls = { Neu: "ok", Duplikat: "warn", Unbekannt: "err", Fehler: "err", "Lade …": "" };
-  $("#queue").innerHTML = queue.slice(0, 60).map(r => `<div class="q"><span>${esc(r.file)} <small>${esc(r.system ? r.system + " · " : "")}${esc(r.detail || "")}${r.archive ? " · aus " + esc(r.archive) : ""}</small></span><span class="chip ${cls[r.status] || ""}">${esc(r.status)}</span></div>`).join("");
+  renderQueue();
 }
 async function uploadFiles(files) {
   for (const f of files) {
     if (f.name.startsWith(".")) continue;
-    addQueue([{ file: f.name, status: "Lade …" }]);
+    addQueue([{ file: f.name, status: "loading" }]);
     try {
       const res = await api("/api/upload?name=" + encodeURIComponent(f.name), f, true);
       queue.shift();
-      addQueue(res.results || [{ file: f.name, status: "Fehler", detail: res.error || "" }]);
-    } catch (e) { queue.shift(); addQueue([{ file: f.name, status: "Fehler", detail: String(e) }]); }
+      addQueue(res.results || [{ file: f.name, status: "error", msg: res.error || "" }]);
+    } catch (e) { queue.shift(); addQueue([{ file: f.name, status: "error", detail: String(e) }]); }
   }
   refresh();
 }
@@ -261,6 +486,7 @@ drop.onclick = () => $("#fileInput").click();
 $("#fileInput").onchange = e => uploadFiles([...e.target.files]);
 $("#folderInput").onchange = e => uploadFiles([...e.target.files]);
 
+applyLang();
 refresh();
 </script>
 </body>

@@ -22,6 +22,7 @@
 #include "platform/fs.h"
 #include "platform/gfx.h"
 #include "platform/input.h"
+#include "ui/lang.h"
 #include "ui/screens.h"
 #include "ui/theme.h"
 
@@ -73,7 +74,7 @@ static void run_game(const char *path)
     char title[256];
     lm_fs_stem(path, title, sizeof(title));
     lm_input_wait_release();
-    lm_core_osd("SELECT + START: Menü", 180);
+    lm_core_osd(T(T_MENU_HINT), 180);
 
     /* Entwickler-Selbsttest: ms0:/LUMORA/core-quit-after (Zahl) beendet das Spiel nach N Frames. */
     int quit_after = 0;
@@ -109,9 +110,16 @@ static void run_game(const char *path)
         }
         lm_input_update();
         if ((lm_input_held() & MENU_COMBO) == MENU_COMBO && (lm_input_pressed() & MENU_COMBO)) {
+            uint32_t u = lm_audio_underruns();
+            unsigned l = lm_gfx_late_frames();
             if (lm_screen_pause(title) == PAUSE_QUIT_GAME)
                 break;
             lm_audio_clear();
+            /* Zeit im Pause-Menü nicht als Tonaussetzer oder verspätete Frames zählen */
+            u = lm_audio_underruns() - u;
+            l = lm_gfx_late_frames() - l;
+            under0 += u; under_start += u;
+            late0 += l; late_start += l;
             continue;
         }
 
@@ -170,6 +178,7 @@ int main(int argc, char *argv[])
     lm_fs_mkdirs(LUMORA_ROOT);
     lm_gfx_init();
     lm_theme_init();
+    lm_lang_init();
     lm_input_init();
     lm_audio_init();
     lm_core_init(&k_system);
@@ -221,7 +230,7 @@ int main(int argc, char *argv[])
             run_game(path);
             lm_core_unload();
         } else {
-            lm_screen_message("Spiel konnte nicht gestartet werden", "Details stehen in ms0:/LUMORA/lumora.log");
+            lm_screen_message(T(T_GAME_START_FAILED), T(T_DETAILS_IN_LOG));
         }
         if (direct)
             break;
@@ -234,10 +243,11 @@ int main(int argc, char *argv[])
     if (return_pbp && !g_quit_requested) {
         lm_gfx_begin(C_NAVY_BOT);
         lm_theme_background(C_NAVY_TOP, C_NAVY_BOT);
-        lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 140, 0.8f, C_TEXT, ALIGN_CENTER, "Zurück zu Lumora …");
+        lm_text_draw(FONT_BOLD, SCR_W / 2.0f, 140, 0.8f, C_TEXT, ALIGN_CENTER, T(T_RETURNING));
         lm_gfx_end(1);
         lm_exec_homebrew(return_pbp, return_pbp, (unsigned)strlen(return_pbp) + 1);
     }
+    lm_boot_note_quit();   /* HOME → Beenden: beim Autostart im XMB bleiben */
     lm_theme_shutdown();
     lm_gfx_shutdown();
     sceKernelExitGame();

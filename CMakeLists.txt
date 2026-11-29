@@ -23,6 +23,7 @@ add_library(lumora_shell STATIC
   src/platform/fs.c
   src/ui/theme.c
   src/ui/screens.c
+  src/ui/lang.c
   src/platform/mman_psp.c
   src/platform/exec.c
 )
@@ -30,7 +31,7 @@ target_include_directories(lumora_shell PUBLIC src)
 target_compile_definitions(lumora_shell PUBLIC LUMORA_VERSION="${PROJECT_VERSION}")
 
 set(LUMORA_PSP_LIBS
-  pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu
+  pspgu pspgum pspdisplay pspge pspctrl pspaudio psppower psprtc pspvfpu psputility
   stdc++ z m pspdebug pspnet pspnet_inet pspsystemctrl_user)
 
 # Fertiges Paket: build/dist/PSP/GAME/LUMORA/{EBOOT.PBP, CORES/<SYSTEM>/EBOOT.PBP}
@@ -41,7 +42,8 @@ add_executable(lumora_launcher
   src/launcher/launcher.c
   src/launcher/pspcontent.c
   src/launcher/image.c
-  src/launcher/launch.c)
+  src/launcher/launch.c
+  src/launcher/autostart.c)
 set_target_properties(lumora_launcher PROPERTIES LINKER_LANGUAGE C)
 target_link_libraries(lumora_launcher PRIVATE lumora_shell png ${LUMORA_PSP_LIBS})
 create_pbp_file(
@@ -51,6 +53,16 @@ create_pbp_file(
   BACKGROUND_PATH ${CMAKE_SOURCE_DIR}/assets/eboot/LUMORA/PIC1.PNG
   OUTPUT_DIR ${LUMORA_DIST}
   VERSION ${LUMORA_APP_VER})
+
+# ---------------------------------------------------------------- XMB-Plugin für den Autostart
+include(${PSPDEV}/psp/share/AddPrxModule.cmake)
+add_prx_module(lumora_boot src/boot/boot.c ${CMAKE_SOURCE_DIR}/src/boot/exports.exp)
+target_link_libraries(lumora_boot PRIVATE pspsystemctrl_user pspctrl)
+add_custom_command(TARGET lumora_boot POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${LUMORA_DIST}
+  COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:lumora_boot>.prx ${LUMORA_DIST}/LUMOBOOT.PRX
+  COMMENT "Kopiere LUMOBOOT.PRX ins Paket")
+add_dependencies(lumora_launcher lumora_boot)
 
 # ---------------------------------------------------------------- Kerne
 # Teile von libretro-common, die Kerne bei statischem Linken vom Frontend erwarten.

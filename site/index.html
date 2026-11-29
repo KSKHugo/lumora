@@ -16,11 +16,20 @@
 <link rel="stylesheet" href="style.css">
 <script>
   // Sprache vor dem ersten Zeichnen festlegen (kein Aufblitzen der falschen Sprache).
+  // Reihenfolge: ?lang= → gemerkte Wahl → Browsersprachen → Englisch.
   (function () {
-    var l = null;
-    try { l = new URLSearchParams(location.search).get('lang'); } catch (e) {}
-    if (l !== 'de' && l !== 'en') { try { l = localStorage.getItem('lumora-lang'); } catch (e) {} }
-    if (l !== 'de' && l !== 'en') { l = /^de\b/i.test(navigator.language || '') ? 'de' : 'en'; }
+    var S = ['de', 'en', 'es', 'fr', 'ja'], l = null, i, n;
+    function ok(x) { return typeof x === 'string' && S.indexOf(x) >= 0; }
+    try { l = (new URLSearchParams(location.search).get('lang') || '').toLowerCase(); } catch (e) {}
+    if (!ok(l)) { try { l = localStorage.getItem('lumora-lang'); } catch (e) {} }
+    if (!ok(l)) {
+      l = 'en';
+      n = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+      for (i = 0; i < n.length; i++) {
+        var c = String(n[i]).slice(0, 2).toLowerCase();
+        if (ok(c)) { l = c; break; }
+      }
+    }
     document.documentElement.lang = l;
     document.documentElement.classList.add('js');
   })();
@@ -42,9 +51,24 @@
   </nav>
   <div class="nav-right">
     <div class="lang" role="group" aria-label="Sprache / Language">
-      <button type="button" data-lang="de" aria-label="Deutsch">DE</button>
-      <button type="button" data-lang="en" aria-label="English">EN</button>
+      <button type="button" data-lang="de" lang="de" aria-label="Deutsch">DE</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-lang="es" lang="es" aria-label="Español">ES</button>
+      <button type="button" data-lang="fr" lang="fr" aria-label="Français">FR</button>
+      <button type="button" data-lang="ja" lang="ja" aria-label="日本語">JA</button>
     </div>
+    <!-- Schmale Fenster: dieselbe Wahl als kompaktes Auswahlfeld. -->
+    <label class="lang-select">
+      <span class="lang-code" aria-hidden="true">DE</span>
+      <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <select aria-label="Sprache / Language">
+        <option value="de" lang="de">Deutsch</option>
+        <option value="en" lang="en">English</option>
+        <option value="es" lang="es">Español</option>
+        <option value="fr" lang="fr">Français</option>
+        <option value="ja" lang="ja">日本語</option>
+      </select>
+    </label>
     <a class="btn btn-sm" href="https://github.com/KSKHugo/lumora">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>GitHub</span>
@@ -184,6 +208,33 @@
         </div>
         <div class="dots" aria-hidden="true"><i class="is-active"></i><i></i><i></i><i></i><i></i></div>
         <p class="caption" data-i18n="tour.caption">Echte Aufnahmen von Lumora, 6-fach hochgerechnet. Die gezeigten Spiele sind fiktive Demo-Inhalte.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ EXTRAS (Favoriten, Autostart, Sprachen) -->
+<section class="extras" id="extras">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <p class="eyebrow" data-i18n="more.eyebrow">Außerdem auf der PSP</p>
+      <h2 data-i18n="more.title">Deine Spiele. <span class="grad">Deine Art.</span></h2>
+    </header>
+    <div class="features features-3">
+      <div class="feature xcard reveal">
+        <p class="key key-sq" aria-hidden="true">□</p>
+        <h4 data-i18n="more.f1.t">Favoriten</h4>
+        <p data-i18n="more.f1.d">Die erste Kachel ganz links im Karussell sammelt deine Lieblingsspiele aus allen Systemen. Mit □ fügst du in jeder Spieleliste ein Spiel hinzu oder entfernst es – angezeigt mit Cover und Infos wie jede Systemliste.</p>
+      </div>
+      <div class="feature xcard reveal">
+        <p class="key" aria-hidden="true">START</p>
+        <h4 data-i18n="more.f2.t">Startet mit der PSP</h4>
+        <p data-i18n="more.f2.d">Auf Wunsch startet Lumora direkt beim Einschalten der PSP – einfach in den Einstellungen aktivieren (START im Startbildschirm). L beim Hochfahren gedrückt halten überspringt es einmal. Braucht ARK-5 als Custom Firmware; beim Beenden geht es wie gewohnt ins XMB.</p>
+      </div>
+      <div class="feature xcard reveal">
+        <p class="key" aria-hidden="true">DE EN ES FR JA</p>
+        <h4 data-i18n="more.f3.t">Fünf Sprachen</h4>
+        <p data-i18n="more.f3.d">Deutsch, Englisch, Spanisch, Französisch und Japanisch. Lumora folgt der Systemsprache deiner PSP – umstellen kannst du sie jederzeit in den Einstellungen.</p>
       </div>
     </div>
   </div>
@@ -342,7 +393,7 @@
         <h4 data-i18n="rel.faq.t">Gut zu wissen</h4>
         <ul data-i18n="rel.faq.d">
           <li>Kostenlos und Open Source (MIT, Kerne unter eigenen Lizenzen)</li>
-          <li>Oberfläche auf der PSP: Deutsch</li>
+          <li>Oberfläche auf der PSP: Deutsch, Englisch, Spanisch, Französisch und Japanisch</li>
           <li>Nicht kommerziell weitergeben (Lizenz von SNES- und Sega-Kern)</li>
         </ul>
       </div>

@@ -3,9 +3,14 @@
   'use strict';
 
   /* ================================================================ Sprache */
-  // Deutsch steht im HTML; hier die englischen Texte. Beim Umschalten auf DE wird der
-  // ursprüngliche HTML-Inhalt wiederhergestellt.
-  var EN = {
+  // Deutsch steht im HTML; hier Englisch, Spanisch, Französisch und Japanisch – jeweils mit
+  // denselben Schlüsseln wie die data-i18n-Attribute. Beim Umschalten auf DE wird der
+  // ursprüngliche HTML-Inhalt wiederhergestellt. Fehlt ein Schlüssel, gilt Englisch.
+  var LANGS = ['de', 'en', 'es', 'fr', 'ja'];
+  var NB = ' ';   // geschütztes Leerzeichen (französische Typografie vor : ; ! ? und in « »)
+  var I18N = {};
+
+  I18N.en = {
     'nav.tour': 'Tour', 'nav.systems': 'Systems', 'nav.sync': 'Sync', 'nav.tech': 'Tech', 'nav.release': 'Release',
     'hero.eyebrow': 'Version 0.1 · coming soon',
     'hero.title': 'Eleven consoles.<br><span class="grad">One PSP.</span>',
@@ -28,7 +33,15 @@
     'tour.3.alt': 'Detail view with description',
     'tour.4.alt': 'PSP games with PSP, PS1 and homebrew categories',
     'tour.5.alt': 'In-game pause menu',
-    'tour.caption': 'Real captures of Lumora, upscaled 6×. The games shown are fictional demo content. On-device UI is currently German.',
+    'tour.caption': 'Real captures of Lumora, upscaled 6×. The games shown are fictional demo content.',
+    'more.eyebrow': 'Also on your PSP',
+    'more.title': 'Your games. <span class="grad">Your way.</span>',
+    'more.f1.t': 'Favorites',
+    'more.f1.d': 'The first tile on the far left of the carousel gathers your favorite games from every system. Press □ in any game list to add or remove a game – shown with cover and info, just like the system lists.',
+    'more.f2.t': 'Starts with your PSP',
+    'more.f2.d': 'If you like, Lumora launches the moment you switch on your PSP – turn it on in settings (START on the home screen). Hold L while the PSP starts up to skip it once. Requires ARK-5 custom firmware; quitting takes you to the XMB as usual.',
+    'more.f3.t': 'Five languages',
+    'more.f3.d': 'English, German, Spanish, French and Japanese. Lumora follows your PSP’s system language – and you can switch anytime in settings.',
     'statement': 'No folder chaos. No cover crafting. Drop in your games – Lumora detects the system, fetches box art and info, and puts everything in the right place.',
     'sys.eyebrow': 'Systems',
     'sys.title': 'Eleven systems. <span class="grad">Nine cores.</span> One menu.',
@@ -66,13 +79,243 @@
     'rel.req.t': 'Requirements',
     'rel.req.d': '<li>Any PSP: 1000, 2000, 3000, Go, Street</li><li>Custom firmware, ARK-5 recommended – without it the PSP runs no homebrew</li><li>Your own games – Lumora includes none</li>',
     'rel.faq.t': 'Good to know',
-    'rel.faq.d': '<li>Free and open source (MIT, cores under their own licenses)</li><li>On-device interface: German for now</li><li>No commercial redistribution (SNES and Sega core licenses)</li>',
+    'rel.faq.d': '<li>Free and open source (MIT, cores under their own licenses)</li><li>On-device interface: English, German, Spanish, French and Japanese</li><li>No commercial redistribution (SNES and Sega core licenses)</li>',
     'foot.legal': 'Lumora is an independent fan project. PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine, WonderSwan and Atari Lynx are trademarks of their respective owners. Lumora is not affiliated with any of these companies and includes no games, BIOS or firmware.',
     'foot.license': 'License', 'foot.build': 'Build it yourself'
   };
+
+  I18N.es = {
+    'nav.tour': 'Recorrido', 'nav.systems': 'Sistemas', 'nav.sync': 'Sync', 'nav.tech': 'Tecnología', 'nav.release': 'Lanzamiento',
+    'hero.eyebrow': 'Versión 0.1 · muy pronto',
+    'hero.title': 'Once consolas.<br><span class="grad">Una PSP.</span>',
+    'hero.lead': 'Lumora convierte tu PSP en la consola retro que siempre quiso ser. Un menú de inicio para GBA, SNES, Mega Drive y compañía, con carátulas, información y tus juegos de PSP.',
+    'hero.outroEyebrow': 'Lumora 0.1',
+    'hero.outro': 'Este es tu nuevo<br><span class="grad">menú de inicio.</span>',
+    'hero.scroll': 'Desliza',
+    'tour.1.t': 'Se siente como una consola.',
+    'tour.1.d': 'Un carrusel con todos los sistemas, ondas suaves de fondo y «Jugado recientemente» con carátula: pulsa ✕ y ya estás jugando.',
+    'tour.2.t': 'Carátulas e info. Sin mover un dedo.',
+    'tour.2.d': 'Cada juego con carátula, año, género, estudio y número de jugadores. Lumora Sync reconoce tus juegos por su suma de verificación y lo prepara todo.',
+    'tour.3.t': 'Más que un nombre de archivo.',
+    'tour.3.d': 'Pulsa △ para abrir la vista de detalle: carátula grande, descripción y todo lo que hay que saber, directamente en tu PSP.',
+    'tour.4.t': 'Tus juegos de PSP también tienen sitio.',
+    'tour.4.d': 'ISO, CSO, títulos de PSN, clásicos de PS1 y homebrew, con el icono y la imagen de fondo del propio juego. Se inician a través de tu custom firmware.',
+    'tour.5.t': 'SELECT + START. Todo bajo control.',
+    'tour.5.d': 'El menú de pausa está siempre a mano en cada juego: diez ranuras de guardado, formato de imagen, filtros, reinicio y vuelta a Lumora.',
+    'tour.1.alt': 'Pantalla de inicio de Lumora con el carrusel de sistemas',
+    'tour.2.alt': 'Lista de juegos con carátula e información',
+    'tour.3.alt': 'Vista de detalle con descripción',
+    'tour.4.alt': 'Juegos de PSP con las categorías PSP, PS1 y homebrew',
+    'tour.5.alt': 'Menú de pausa durante el juego',
+    'tour.caption': 'Capturas reales de Lumora, ampliadas 6×. Los juegos que aparecen son contenido de demostración ficticio.',
+    'more.eyebrow': 'Además, en tu PSP',
+    'more.title': 'Tus juegos. <span class="grad">A tu manera.</span>',
+    'more.f1.t': 'Favoritos',
+    'more.f1.d': 'La primera tarjeta, a la izquierda del todo en el carrusel, reúne tus juegos favoritos de todos los sistemas. Pulsa □ en cualquier lista para añadir o quitar un juego. Se muestran con carátula e información, igual que las listas de cada sistema.',
+    'more.f2.t': 'Arranca con tu PSP',
+    'more.f2.d': 'Si quieres, Lumora se inicia nada más encender la PSP: actívalo en los ajustes (START en la pantalla de inicio). Mantén pulsado L durante el arranque para saltártelo una vez. Requiere el custom firmware ARK-5; al salir de Lumora vuelves al XMB, como siempre.',
+    'more.f3.t': 'Cinco idiomas',
+    'more.f3.d': 'Español, inglés, alemán, francés y japonés. Lumora usa el idioma del sistema de tu PSP, y puedes cambiarlo cuando quieras en los ajustes.',
+    'statement': 'Sin caos de carpetas. Sin buscar carátulas a mano. Arrastra tus juegos: Lumora detecta el sistema, descarga carátulas e información y lo coloca todo en su sitio.',
+    'sys.eyebrow': 'Sistemas',
+    'sys.title': 'Once sistemas. <span class="grad">Nueve núcleos.</span> Un menú.',
+    'sys.psp.t': 'PSP, PS1 y homebrew',
+    'sys.psp.d': 'ISO · CSO · PBP, con metadatos',
+    'sync.eyebrow': 'Lumora Sync · Mac · Windows · Linux',
+    'sync.title': 'Arrastra. Suelta. <span class="grad">Listo.</span>',
+    'sync.lead': 'Lumora Sync se ejecuta en tu ordenador y se encarga del resto: ordena los juegos, descarga carátulas y descripciones, instala Lumora y hace copias de seguridad de tus partidas.',
+    'sync.alt': 'Lumora Sync: sistemas, estado de las carátulas y botón de sincronizar',
+    'sync.f1.t': 'Reconoce cada juego', 'sync.f1.d': 'Sumas CRC32 comparadas con las bases de datos No-Intro de libretro, se llame como se llame el archivo.',
+    'sync.f2.t': 'Carátulas y descripciones', 'sync.f2.d': 'Carátulas de libretro-thumbnails, redimensionadas para la PSP. Textos de Wikipedia, en alemán o inglés.',
+    'sync.f3.t': 'Arrastrar y soltar', 'sync.f3.d': 'Suelta archivos, carpetas o ZIP. Sistemas, duplicados, archivos de BIOS e ISO de PSP se clasifican solos.',
+    'sync.f4.t': 'Todo queda en casa', 'sync.f4.d': 'Funciona en local y solo necesita Python 3: sin instalación, sin cuenta y sin descargas de juegos.',
+    'tech.eyebrow': 'Para los más técnicos',
+    'tech.title': 'Bajo el capó.',
+    'tech.lead': 'Una capa ligera en C alrededor de núcleos libretro de probada eficacia, pensada para 333 MHz y 32 MB de RAM.',
+    'tech.s1': 'núcleos libretro, enlazados estáticamente', 'tech.s2': 'sistemas en un solo menú', 'tech.s3': 'el paquete completo', 'tech.s4': 'dependencias para Lumora Sync',
+    'tech.c1.t': 'Arquitectura',
+    'tech.c1.d': 'Un EBOOT por sistema, cada uno con su propio núcleo. La pantalla de inicio salta a él con <code>LoadExec</code>, y al salir del juego vuelves justo donde estabas.',
+    'tech.c2.t': 'Gráficos',
+    'tech.c2.d': 'sceGu con framebuffer 8888, atlas de fuentes propios (Inter como T8 + CLUT) y un estado de GU que se restablece en cada fotograma, para que ningún núcleo interfiera con el menú.',
+    'tech.c3.t': 'Audio',
+    'tech.c3.d': 'Remuestreo a 44,1 kHz con ajuste dinámico de frecuencia (±0,5 %): sin chasquidos y sin desfase entre imagen y sonido.',
+    'tech.c4.t': 'Lanzador',
+    'tech.c4.d': 'Lee ISO 9660, CSO y PBP directamente, incluidos PARAM.SFO, ICON0 y PIC1, e inicia juegos de PSP y PS1 con los apitypes adecuados del custom firmware.',
+    'tech.term1': '# código fuente con todos los núcleos',
+    'tech.term2': '# compilar con la toolchain de pspdev',
+    'tech.credits': 'Lumora se apoya en los hombros de',
+    'rel.eyebrow': 'Primera versión preliminar',
+    'rel.title': 'Lumora 0.1.<br><span class="grad">Muy pronto.</span>',
+    'rel.lead': 'La primera versión se está probando ahora mismo en hardware real. Sigue el repositorio en GitHub para no perdértela.',
+    'rel.cta1': 'Ir al repositorio', 'rel.cta2': 'Ver versiones',
+    'rel.box.t': 'Qué incluye',
+    'rel.box.d': '<li>Lumora para PSP (pantalla de inicio + 9 núcleos)</li><li>Lumora Sync para Mac, Windows y Linux</li><li>Manual, licencias y código fuente completo</li>',
+    'rel.req.t': 'Requisitos',
+    'rel.req.d': '<li>Cualquier PSP: 1000, 2000, 3000, Go, Street</li><li>Custom firmware, se recomienda ARK-5: sin él, la PSP no ejecuta homebrew</li><li>Tus propios juegos: Lumora no incluye ninguno</li>',
+    'rel.faq.t': 'Conviene saber',
+    'rel.faq.d': '<li>Gratis y de código abierto (MIT; los núcleos, con sus propias licencias)</li><li>Interfaz en la PSP: español, inglés, alemán, francés y japonés</li><li>No se permite la distribución comercial (licencias de los núcleos de SNES y Sega)</li>',
+    'foot.legal': 'Lumora es un proyecto independiente hecho por fans. PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine, WonderSwan y Atari Lynx son marcas de sus respectivos propietarios. Lumora no está vinculado a ninguna de estas empresas y no incluye juegos, BIOS ni firmware.',
+    'foot.license': 'Licencia', 'foot.build': 'Compílalo tú mismo'
+  };
+
+  I18N.fr = {
+    'nav.tour': 'Visite', 'nav.systems': 'Systèmes', 'nav.sync': 'Sync', 'nav.tech': 'Technique', 'nav.release': 'Sortie',
+    'hero.eyebrow': 'Version 0.1 · bientôt disponible',
+    'hero.title': 'Onze consoles.<br><span class="grad">Une PSP.</span>',
+    'hero.lead': 'Lumora fait de votre PSP la console rétro qu’elle a toujours rêvé d’être. Un seul écran d’accueil pour GBA, SNES, Mega Drive et bien d’autres, avec jaquettes, fiches de jeu et vos jeux PSP.',
+    'hero.outroEyebrow': 'Lumora 0.1',
+    'hero.outro': 'Voici votre nouvel<br><span class="grad">écran d’accueil.</span>',
+    'hero.scroll': 'Défiler',
+    'tour.1.t': 'Comme une vraie console.',
+    'tour.1.d': 'Un carrousel de tous les systèmes, de douces vagues en arrière-plan et «' + NB + 'Joués récemment' + NB + '» avec jaquette' + NB + ': une pression sur ✕ et vous voilà en jeu.',
+    'tour.2.t': 'Jaquettes et infos. Automatiquement.',
+    'tour.2.d': 'Chaque jeu avec sa jaquette, son année, son genre, son studio et son nombre de joueurs. Lumora Sync identifie vos jeux par somme de contrôle et s’occupe de tout.',
+    'tour.3.t': 'Bien plus qu’un nom de fichier.',
+    'tour.3.d': 'Appuyez sur △ pour la vue détaillée' + NB + ': grande jaquette, description et tout ce qu’il faut savoir, directement sur votre PSP.',
+    'tour.4.t': 'Vos jeux PSP ont aussi leur place.',
+    'tour.4.d': 'ISO, CSO, titres PSN, classiques PS1 et homebrew, avec l’icône et l’image de fond du jeu lui-même. Lancés via votre custom firmware.',
+    'tour.5.t': 'SELECT + START. Tout sous contrôle.',
+    'tour.5.d': 'Le menu pause s’affiche par-dessus chaque jeu' + NB + ': dix emplacements de sauvegarde, format d’image, filtres, redémarrage et retour à Lumora.',
+    'tour.1.alt': 'Écran d’accueil de Lumora avec le carrousel des systèmes',
+    'tour.2.alt': 'Liste de jeux avec jaquettes et infos',
+    'tour.3.alt': 'Vue détaillée avec description',
+    'tour.4.alt': 'Jeux PSP avec les catégories PSP, PS1 et homebrew',
+    'tour.5.alt': 'Menu pause en jeu',
+    'tour.caption': 'Captures réelles de Lumora, agrandies 6×. Les jeux présentés sont des contenus de démonstration fictifs.',
+    'more.eyebrow': 'Aussi sur votre PSP',
+    'more.title': 'Vos jeux. <span class="grad">À votre façon.</span>',
+    'more.f1.t': 'Favoris',
+    'more.f1.d': 'La première vignette, tout à gauche du carrousel, réunit vos jeux préférés de tous les systèmes. Dans n’importe quelle liste, □ ajoute ou retire un jeu. Ils s’affichent avec jaquette et infos, comme dans les listes de chaque système.',
+    'more.f2.t': 'Démarre avec votre PSP',
+    'more.f2.d': 'Si vous le souhaitez, Lumora se lance dès que vous allumez la PSP. Activez-le dans les réglages (START sur l’écran d’accueil). Maintenez L pendant le démarrage pour l’ignorer une fois. Nécessite le custom firmware ARK-5' + NB + '; quitter Lumora vous ramène au XMB, comme d’habitude.',
+    'more.f3.t': 'Cinq langues',
+    'more.f3.d': 'Français, anglais, allemand, espagnol et japonais. Lumora suit la langue système de votre PSP, et vous pouvez en changer à tout moment dans les réglages.',
+    'statement': 'Fini le chaos de dossiers. Fini le bricolage de jaquettes. Glissez vos jeux' + NB + ': Lumora reconnaît le système, récupère jaquettes et infos, et range tout au bon endroit.',
+    'sys.eyebrow': 'Systèmes',
+    'sys.title': 'Onze systèmes. <span class="grad">Neuf cœurs.</span> Un menu.',
+    'sys.psp.t': 'PSP, PS1 et homebrew',
+    'sys.psp.d': 'ISO · CSO · PBP, avec métadonnées',
+    'sync.eyebrow': 'Lumora Sync · Mac · Windows · Linux',
+    'sync.title': 'Glissez. <span class="grad">C’est fait.</span>',
+    'sync.lead': 'Lumora Sync tourne sur votre ordinateur et s’occupe du reste' + NB + ': trier les jeux, récupérer jaquettes et descriptions, installer Lumora et sauvegarder vos parties.',
+    'sync.alt': 'Lumora Sync' + NB + ': systèmes, état des jaquettes et bouton de synchronisation',
+    'sync.f1.t': 'Reconnaît chaque jeu', 'sync.f1.d': 'Sommes de contrôle CRC32 comparées aux bases No-Intro de libretro, quel que soit le nom du fichier.',
+    'sync.f2.t': 'Jaquettes et descriptions', 'sync.f2.d': 'Jaquettes issues de libretro-thumbnails, redimensionnées pour la PSP. Textes tirés de Wikipédia, en allemand ou en anglais.',
+    'sync.f3.t': 'Glisser-déposer', 'sync.f3.d': 'Déposez fichiers, dossiers ou ZIP. Systèmes, doublons, fichiers BIOS et ISO PSP sont triés automatiquement.',
+    'sync.f4.t': 'Tout reste chez vous', 'sync.f4.d': 'Fonctionne en local et ne demande que Python 3' + NB + ': aucune installation, aucun compte, aucun téléchargement de jeux.',
+    'tech.eyebrow': 'Côté technique',
+    'tech.title': 'Sous le capot.',
+    'tech.lead': 'Une enveloppe en C légère autour de cœurs libretro éprouvés, conçue pour 333' + NB + 'MHz et 32' + NB + 'Mo de RAM.',
+    'tech.s1': 'cœurs libretro, liés statiquement', 'tech.s2': 'systèmes dans un seul menu', 'tech.s3': 'pour le paquet complet', 'tech.s4': 'dépendance pour Lumora Sync',
+    'tech.c1.t': 'Architecture',
+    'tech.c1.d': 'Un EBOOT par système, chacun avec son propre cœur. L’écran d’accueil y bascule via <code>LoadExec</code>, et le jeu vous ramène exactement là où vous étiez.',
+    'tech.c2.t': 'Graphismes',
+    'tech.c2.d': 'sceGu avec un framebuffer 8888, des atlas de polices maison (Inter en T8 + CLUT) et un état GU réinitialisé à chaque image, pour qu’aucun cœur ne vienne perturber le menu.',
+    'tech.c3.t': 'Audio',
+    'tech.c3.d': 'Rééchantillonnage à 44,1' + NB + 'kHz avec ajustement dynamique du débit (±0,5' + NB + '%)' + NB + ': ni craquements, ni décalage entre l’image et le son.',
+    'tech.c4.t': 'Lanceur',
+    'tech.c4.d': 'Lit directement ISO 9660, CSO et PBP (PARAM.SFO, ICON0 et PIC1 compris) et lance les jeux PSP et PS1 via les apitypes adaptés du custom firmware.',
+    'tech.term1': '# sources avec tous les cœurs',
+    'tech.term2': '# compilation avec la toolchain pspdev',
+    'tech.credits': 'Lumora repose sur les épaules de',
+    'rel.eyebrow': 'Première préversion',
+    'rel.title': 'Lumora 0.1.<br><span class="grad">Très bientôt.</span>',
+    'rel.lead': 'La première version est en cours de test sur du vrai matériel. Suivez le dépôt sur GitHub pour ne pas la manquer.',
+    'rel.cta1': 'Voir le dépôt', 'rel.cta2': 'Voir les versions',
+    'rel.box.t': 'Contenu',
+    'rel.box.d': '<li>Lumora pour PSP (écran d’accueil + 9 cœurs)</li><li>Lumora Sync pour Mac, Windows et Linux</li><li>Mode d’emploi, licences et code source complet</li>',
+    'rel.req.t': 'Configuration requise',
+    'rel.req.d': '<li>N’importe quelle PSP' + NB + ': 1000, 2000, 3000, Go, Street</li><li>Custom firmware, ARK-5 recommandé' + NB + ': sans lui, la PSP ne lance aucun homebrew</li><li>Vos propres jeux' + NB + ': Lumora n’en contient aucun</li>',
+    'rel.faq.t': 'Bon à savoir',
+    'rel.faq.d': '<li>Gratuit et open source (MIT, cœurs sous leurs propres licences)</li><li>Interface sur la PSP' + NB + ': français, anglais, allemand, espagnol et japonais</li><li>Pas de redistribution commerciale (licences des cœurs SNES et Sega)</li>',
+    'foot.legal': 'Lumora est un projet de fan indépendant. PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine, WonderSwan et Atari Lynx sont des marques de leurs propriétaires respectifs. Lumora n’est affilié à aucune de ces entreprises et ne contient aucun jeu, BIOS ou firmware.',
+    'foot.license': 'Licence', 'foot.build': 'Compiler soi-même'
+  };
+
+  I18N.ja = {
+    'nav.tour': 'ツアー', 'nav.systems': 'システム', 'nav.sync': 'Sync', 'nav.tech': 'テクノロジー', 'nav.release': 'リリース',
+    'hero.eyebrow': 'バージョン0.1・近日公開',
+    'hero.title': '11のゲーム機を、<br><span class="grad">1台のPSPに。</span>',
+    'hero.lead': 'Lumoraは、PSPをずっとなりたかったレトロゲーム機に変えます。GBA、SNES、Mega Driveなどをひとつのホーム画面に。カバーアートやゲーム情報、PSPのゲームもいっしょに並びます。',
+    'hero.outroEyebrow': 'Lumora 0.1',
+    'hero.outro': 'これが、新しい<br><span class="grad">ホーム画面。</span>',
+    'hero.scroll': 'スクロール',
+    'tour.1.t': 'まるで、ゲーム機。',
+    'tour.1.d': 'すべてのシステムが並ぶカルーセルに、背景のやわらかな波。「最近プレイしたゲーム」はカバー付きで、ボタンひとつですぐにプレイできます。',
+    'tour.2.t': 'カバーも情報も。自動で。',
+    'tour.2.d': 'どのゲームにも、カバー、発売年、ジャンル、開発元、プレイ人数。Lumora Syncがチェックサムでゲームを識別し、すべてを整えます。',
+    'tour.3.t': 'ファイル名だけじゃない。',
+    'tour.3.d': '△で詳細画面へ。大きなカバー、紹介文、知っておきたい情報のすべてを、PSPの上で。',
+    'tour.4.t': 'PSPのゲームも、ここに。',
+    'tour.4.d': 'ISO、CSO、PSNタイトル、PS1の名作、そしてHomebrew。アイコンも背景画像もゲーム本体から読み込みます。起動はお使いのカスタムファームウェア経由で。',
+    'tour.5.t': 'SELECT + START。すべて思いのまま。',
+    'tour.5.d': 'ポーズメニューはどのゲーム中でも呼び出せます。10個のセーブスロット、画面比率、フィルター、リセット、そしてLumoraへの復帰。',
+    'tour.1.alt': 'システムのカルーセルが並ぶLumoraのホーム画面',
+    'tour.2.alt': 'カバーと情報付きのゲームリスト',
+    'tour.3.alt': '紹介文付きの詳細画面',
+    'tour.4.alt': 'PSP、PS1、Homebrewのカテゴリーに分かれたPSPのゲーム',
+    'tour.5.alt': 'ゲーム中のポーズメニュー',
+    'tour.caption': 'Lumoraの実際の画面を6倍にアップスケールしています。登場するゲームは架空のデモ用コンテンツです。',
+    'more.eyebrow': 'PSPで、もっと快適に',
+    'more.title': '好きなゲームを、<br><span class="grad">好きなように。</span>',
+    'more.f1.t': 'お気に入り',
+    'more.f1.d': 'カルーセルのいちばん左のタイルに、全システムのお気に入りをまとめました。どのゲームリストでも□を押せば追加・削除できます。表示はシステム別のリストと同じく、カバーと情報付き。',
+    'more.f2.t': 'PSPと同時に起動',
+    'more.f2.d': 'お好みで、PSPの電源を入れるとすぐにLumoraが起動するように設定できます。ホーム画面でSTARTを押して設定からオンに。起動中にLを押し続ければ、一度だけスキップできます。ARK-5カスタムファームウェアが必要です。Lumoraを終了すると、いつもどおりXMBに戻ります。',
+    'more.f3.t': '5つの言語',
+    'more.f3.d': '日本語、英語、ドイツ語、スペイン語、フランス語に対応。PSPのシステム言語に自動で合わせ、設定からいつでも切り替えられます。',
+    'statement': 'フォルダの整理も、カバー集めも、もういりません。ゲームを入れるだけで、Lumoraがシステムを判別し、カバーと情報を取得して、すべてを正しい場所に置きます。',
+    'sys.eyebrow': 'システム',
+    'sys.title': '11のシステム。<span class="grad">9つのコア。</span>ひとつのメニュー。',
+    'sys.psp.t': 'PSP、PS1、Homebrew',
+    'sys.psp.d': 'ISO · CSO · PBP（メタデータ付き）',
+    'sync.eyebrow': 'Lumora Sync · Mac · Windows · Linux',
+    'sync.title': '入れるだけ。<span class="grad">完了。</span>',
+    'sync.lead': 'Lumora Syncはパソコン上で動き、あとのことをすべて引き受けます。ゲームの仕分け、カバーと紹介文の取得、Lumoraのインストール、セーブデータのバックアップまで。',
+    'sync.alt': 'Lumora Sync：システム、カバーの取得状況、同期ボタン',
+    'sync.f1.t': 'どんなゲームも識別', 'sync.f1.d': 'CRC32チェックサムをlibretroのNo-Introデータベースと照合。ファイル名が何であっても見分けます。',
+    'sync.f2.t': 'カバーと紹介文', 'sync.f2.d': 'カバーはlibretro-thumbnailsから取得し、PSP向けに縮小。紹介文はWikipediaから、ドイツ語または英語で。',
+    'sync.f3.t': 'ドラッグ＆ドロップ', 'sync.f3.d': 'ファイル、フォルダ、ZIPをドロップするだけ。システム、重複、BIOSファイル、PSPのISOも自動で振り分けます。',
+    'sync.f4.t': 'すべて手元で', 'sync.f4.d': 'ローカルだけで動作し、必要なのはPython 3のみ。インストールもアカウントも不要で、ゲームのダウンロードも一切ありません。',
+    'tech.eyebrow': 'テック好きのあなたへ',
+    'tech.title': '中身を、のぞいてみる。',
+    'tech.lead': '実績あるlibretroコアを、軽量なCのシェルで包みました。333 MHzと32 MBのRAMのために設計しています。',
+    'tech.s1': '静的リンクされたlibretroコア', 'tech.s2': 'ひとつのメニューに並ぶシステム', 'tech.s3': 'パッケージ全体のサイズ', 'tech.s4': 'Lumora Syncに必要な依存関係',
+    'tech.c1.t': 'アーキテクチャ',
+    'tech.c1.d': 'システムごとにEBOOTがあり、それぞれが専用のコアを搭載。ホーム画面から<code>LoadExec</code>でジャンプし、ゲームを終えると元いた場所にそのまま戻ります。',
+    'tech.c2.t': 'グラフィックス',
+    'tech.c2.d': '8888フレームバッファのsceGu、独自のフォントアトラス（InterをT8 + CLUTで）、そして毎フレーム設定し直すGUステート。どのコアもメニューの邪魔をしません。',
+    'tech.c3.t': 'オーディオ',
+    'tech.c3.d': '動的レート制御（±0.5%）付きで44.1 kHzにリサンプリング。プチノイズも、映像と音のずれもありません。',
+    'tech.c4.t': 'ランチャー',
+    'tech.c4.d': 'ISO 9660、CSO、PBPを直接読み込み、PARAM.SFO、ICON0、PIC1にも対応。PSPとPS1のゲームは、カスタムファームウェアの適切なapitypeで起動します。',
+    'tech.term1': '# すべてのコアを含むソースコード',
+    'tech.term2': '# pspdevツールチェーンでビルド',
+    'tech.credits': 'Lumoraを支えるプロジェクト',
+    'rel.eyebrow': '最初のプレビュー版',
+    'rel.title': 'Lumora 0.1。<br><span class="grad">まもなく登場。</span>',
+    'rel.lead': '最初のリリースは、いま実機でテスト中です。見逃さないよう、GitHubでリポジトリをWatchしておいてください。',
+    'rel.cta1': 'リポジトリを見る', 'rel.cta2': 'リリース一覧',
+    'rel.box.t': 'パッケージ内容',
+    'rel.box.d': '<li>PSP用Lumora（ホーム画面＋9つのコア）</li><li>Mac、Windows、Linux用Lumora Sync</li><li>説明書、ライセンス、完全なソースコード</li>',
+    'rel.req.t': '動作環境',
+    'rel.req.d': '<li>すべてのPSP：1000、2000、3000、Go、Street</li><li>カスタムファームウェア（ARK-5推奨）。これがないとPSPでHomebrewを起動できません</li><li>ゲームはご自身でご用意ください。Lumoraには含まれていません</li>',
+    'rel.faq.t': '知っておきたいこと',
+    'rel.faq.d': '<li>無料のオープンソース（MIT。各コアはそれぞれのライセンス）</li><li>PSP上の表示言語：日本語、英語、ドイツ語、スペイン語、フランス語</li><li>商用での再配布は不可（SNESコアとSegaコアのライセンスによる）</li>',
+    'foot.legal': 'Lumoraは独立したファンプロジェクトです。PlayStation、PSP、Nintendo、Game Boy、SNES、SEGA、Mega Drive、Neo Geo、PC Engine、WonderSwan、Atari Lynxは、それぞれの権利者の商標です。Lumoraはこれらの企業と一切関係がなく、ゲーム、BIOS、ファームウェアは含まれていません。',
+    'foot.license': 'ライセンス', 'foot.build': '自分でビルドする'
+  };
+
   var META = {
     de: { title: 'Lumora – All-in-One-Emulator für die PSP', nav: 'Seitenbereiche' },
-    en: { title: 'Lumora – the all-in-one emulator for PSP', nav: 'Page sections' }
+    en: { title: 'Lumora – the all-in-one emulator for PSP', nav: 'Page sections',
+          desc: 'Lumora turns your PSP into a retro console: GBA, Game Boy, NES, SNES, Mega Drive, Master System, Game Gear, Neo Geo Pocket, PC Engine, WonderSwan and Atari Lynx in one home screen – with box art, game info and your PSP games. Open source.' },
+    es: { title: 'Lumora – el emulador todo en uno para PSP', nav: 'Secciones de la página',
+          desc: 'Lumora convierte la PSP en una consola retro: GBA, Game Boy, NES, SNES, Mega Drive, Master System, Game Gear, Neo Geo Pocket, PC Engine, WonderSwan y Atari Lynx en un solo menú de inicio, con carátulas, información y tus juegos de PSP. Código abierto.' },
+    fr: { title: 'Lumora – l’émulateur tout-en-un pour PSP', nav: 'Sections de la page',
+          desc: 'Lumora fait de la PSP une console rétro' + NB + ': GBA, Game Boy, NES, SNES, Mega Drive, Master System, Game Gear, Neo Geo Pocket, PC Engine, WonderSwan et Atari Lynx dans un seul écran d’accueil, avec jaquettes, fiches de jeu et vos jeux PSP. Open source.' },
+    ja: { title: 'Lumora – PSPのためのオールインワンエミュレーター', nav: 'ページ内のセクション',
+          desc: 'LumoraはPSPをレトロゲーム機に変えます。GBA、Game Boy、NES、SNES、Mega Drive、Master System、Game Gear、Neo Geo Pocket、PC Engine、WonderSwan、Atari Lynxをひとつのホーム画面に。カバーアート、ゲーム情報、PSPのゲームもいっしょに。オープンソース。' }
   };
 
   var root = document.documentElement;
@@ -80,30 +323,51 @@
   var altEls = Array.prototype.slice.call(document.querySelectorAll('[data-i18n-alt]'));
   textEls.forEach(function (el) { el._de = el.innerHTML; });
   altEls.forEach(function (el) { el._de = el.getAttribute('alt'); });
+  var descEl = document.querySelector('meta[name="description"]');
+  if (descEl) META.de.desc = descEl.getAttribute('content');
+  var langButtons = document.querySelectorAll('.lang button');
+  var langSelect = document.querySelector('.lang-select select');
+  var langCode = document.querySelector('.lang-select .lang-code');
+
+  // Text für Schlüssel k in Sprache lang; null heißt: deutschen HTML-Inhalt verwenden.
+  function t(lang, k) {
+    if (lang === 'de') return null;
+    var d = I18N[lang];
+    if (d && d[k] != null) return d[k];
+    return I18N.en[k] != null ? I18N.en[k] : null;
+  }
 
   function setLang(lang, remember) {
+    if (LANGS.indexOf(lang) < 0) lang = 'en';
     root.lang = lang;
     textEls.forEach(function (el) {
-      var k = el.getAttribute('data-i18n');
-      el.innerHTML = lang === 'en' && EN[k] != null ? EN[k] : el._de;
+      var v = t(lang, el.getAttribute('data-i18n'));
+      el.innerHTML = v != null ? v : el._de;
     });
     altEls.forEach(function (el) {
-      var k = el.getAttribute('data-i18n-alt');
-      el.setAttribute('alt', lang === 'en' && EN[k] != null ? EN[k] : el._de);
+      var v = t(lang, el.getAttribute('data-i18n-alt'));
+      el.setAttribute('alt', v != null ? v : el._de);
     });
     document.title = META[lang].title;
+    if (descEl && META[lang].desc) descEl.setAttribute('content', META[lang].desc);
     var nav = document.querySelector('.nav-links');
     if (nav) nav.setAttribute('aria-label', META[lang].nav);
-    document.querySelectorAll('.lang button').forEach(function (b) {
+    langButtons.forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang));
     });
+    if (langSelect) langSelect.value = lang;
+    if (langCode) langCode.textContent = lang.toUpperCase();
     splitWords();
+    refreshCounters();
     if (remember) { try { localStorage.setItem('lumora-lang', lang); } catch (e) {} }
     requestTick();
   }
-  document.querySelectorAll('.lang button').forEach(function (b) {
+  langButtons.forEach(function (b) {
     b.addEventListener('click', function () { setLang(b.getAttribute('data-lang'), true); });
   });
+  if (langSelect) langSelect.addEventListener('change', function () { setLang(langSelect.value, true); });
+  // Für Tests in der Konsole: Wörterbücher und Sprachliste.
+  window.LUMORA_I18N = { langs: LANGS, dict: I18N };
 
   /* ================================================================ Hilfen */
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,9 +386,22 @@
   function splitWords() {
     if (!wordsEl) return;
     var text = wordsEl.textContent.trim();
-    wordsEl.innerHTML = text.split(/\s+/).map(function (w) {
+    var parts, sep = ' ';
+    if (root.lang === 'ja') {
+      // Japanisch hat keine Leerzeichen: in Wörter/Satzteile zerlegen (sonst Zeichen für Zeichen).
+      sep = '';
+      if (window.Intl && Intl.Segmenter) {
+        parts = Array.from(new Intl.Segmenter('ja', { granularity: 'word' }).segment(text), function (x) { return x.segment; });
+      } else {
+        parts = Array.from(text);
+      }
+    } else {
+      // Geschützte Leerzeichen (z. B. französisch vor dem Doppelpunkt) nicht als Wortgrenze nehmen.
+      parts = text.split(/[^\S\u00a0\u202f]+/);
+    }
+    wordsEl.innerHTML = parts.map(function (w) {
       return '<span class="w">' + w.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>';
-    }).join(' ');
+    }).join(sep);
     words = Array.prototype.slice.call(wordsEl.querySelectorAll('.w'));
   }
 
@@ -241,7 +518,13 @@
   var counters = document.querySelectorAll('[data-count]');
   function fmt(v, dec) {
     var s = v.toFixed(dec);
-    return root.lang === 'de' ? s.replace('.', ',') : s;
+    return /^(de|es|fr)$/.test(root.lang) ? s.replace('.', ',') : s;   // Dezimalkomma
+  }
+  // Zahlen nach Sprachwechsel richtig formatieren (Komma/Punkt).
+  function refreshCounters() {
+    counters.forEach(function (el) {
+      el.textContent = fmt(parseFloat(el.getAttribute('data-count')), parseInt(el.getAttribute('data-dec') || '0', 10));
+    });
   }
   function runCounter(el) {
     var to = parseFloat(el.getAttribute('data-count'));
@@ -272,18 +555,10 @@
   }
 
   /* ================================================================ Start */
-  setLang(root.lang === 'en' ? 'en' : 'de', false);
+  setLang(root.lang, false);
   layoutHero();
   tick();
   window.addEventListener('scroll', requestTick, { passive: true });
   window.addEventListener('resize', function () { layoutHero(); current = -1; requestTick(); });
   if (reduce.addEventListener) reduce.addEventListener('change', function () { current = -1; requestTick(); });
-  // Zahlen nach Sprachwechsel richtig formatieren (Komma/Punkt).
-  document.querySelectorAll('.lang button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      counters.forEach(function (el) {
-        el.textContent = fmt(parseFloat(el.getAttribute('data-count')), parseInt(el.getAttribute('data-dec') || '0', 10));
-      });
-    });
-  });
 })();

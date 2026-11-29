@@ -6,6 +6,11 @@ Funktionen: PSP/Memory Stick erkennen, Spiele per Drag & Drop einsortieren (auch
 BIOS-Dateien), Cover/Infos/Beschreibungen laden, Lumora auf die PSP installieren,
 Spielstände sichern. Nur Python-Standardbibliothek.
 
+Texte für die Oberfläche übersetzt der Browser (web/index.html, fünf Sprachen): Der Server
+schickt statt fertiger Sätze Schlüssel (Status "new"/"duplicate"/…, "msg" bzw. "error" und
+Protokolleinträge {"k": …}) plus Werte. Nur die Sprache der Spielbeschreibungen kommt als
+"lang" beim Synchronisieren mit (siehe lumora_sync.DESC_LANGS).
+
   python3 tools/lumora-sync/lumora_sync_gui.py [--port 8777] [--no-browser] [--memory-stick PFAD]
 """
 from __future__ import annotations
@@ -61,7 +66,7 @@ def find_targets() -> list[dict]:
         vol = pathlib.Path("/Volumes")
         cands += [(p, p.name) for p in vol.iterdir()] if vol.is_dir() else []
     elif system == "Windows":
-        cands += [(pathlib.Path(f"{d}:\\"), f"Laufwerk {d}:") for d in string.ascii_uppercase if os.path.exists(f"{d}:\\")]
+        cands += [(pathlib.Path(f"{d}:\\"), f"{d}:") for d in string.ascii_uppercase if os.path.exists(f"{d}:\\")]
     else:
         user = os.environ.get("USER", "")
         for base in (pathlib.Path("/media") / user, pathlib.Path("/run/media") / user, pathlib.Path("/mnt")):
@@ -75,7 +80,7 @@ def find_targets() -> list[dict]:
         except OSError:
             pass
     if (PPSSPP_MS / "PSP").is_dir():
-        out.append(describe(PPSSPP_MS, "PPSSPP (Emulator auf diesem Computer)", "ppsspp"))
+        out.append(describe(PPSSPP_MS, "PPSSPP", "ppsspp"))   # Beschriftung übersetzt die Oberfläche
     return out
 
 
@@ -116,13 +121,13 @@ def summary(root: pathlib.Path) -> dict:
 # ---------------------------------------------------------------- Spiele einsortieren
 
 def classify(name: str, data: bytes) -> tuple[str, str] | None:
-    """Gibt (Zielordner relativ zur Memory-Stick-Wurzel, Art) zurück."""
+    """Gibt (Zielordner relativ zur Memory-Stick-Wurzel, Art) zurück. Art: System-ID, "BIOS" oder "PSP"."""
     low = name.lower()
     ext = low.rsplit(".", 1)[-1] if "." in low else ""
     if low in BIOS_FILES:
         return "LUMORA/BIOS", "BIOS"
     if ext in ("iso", "cso", "zso"):
-        return "ISO", "PSP-Spiel"
+        return "ISO", "PSP"
     if ext == "bin":
         if len(data) > 0xB3 and data[0xB2] == 0x96:
             return "LUMORA/ROMS/GBA", "GBA"
@@ -139,6 +144,14 @@ def safe_name(name: str) -> str:
     return "".join(c for c in name if c not in '<>:"|?*\0').strip() or "unbenannt"
 
 
+def result(name: str, status: str, msg: str = "", arg: str = "", system: str = "") -> dict:
+    """Ergebnis einer Datei. status: new/duplicate/unknown/error; msg: Textschlüssel der Oberfläche."""
+    r = {"file": name, "status": status, "msg": msg, "arg": arg}
+    if system:
+        r["system"] = system
+    return r
+
+
 def import_file(root: pathlib.Path, name: str, data: bytes) -> list[dict]:
     """Legt eine Datei passend ab. ZIP-Archive werden entpackt."""
     name = safe_name(name)
@@ -153,13 +166,13 @@ def import_file(root: pathlib.Path, name: str, data: bytes) -> list[dict]:
                         r["archive"] = name
                         results.append(r)
         except zipfile.BadZipFile:
-            return [{"file": name, "status": "Fehler", "detail": "ZIP-Archiv beschädigt"}]
-        return results or [{"file": name, "status": "Unbekannt", "detail": "keine Spiele im Archiv"}]
+            return [result(name, "error", "zip_bad")]
+        return results or [result(name, "unknown", "zip_empty")]
     if name.lower().endswith(".7z") or name.lower().endswith(".rar"):
-        return [{"file": name, "status": "Unbekannt", "detail": "7z/RAR bitte vorher entpacken"}]
+        return [result(name, "unknown", "unpack_first")]
     target = classify(name, data)
     if not target:
-        return [{"file": name, "status": "Unbekannt", "detail": "System nicht erkannt"}]
+        return [result(name, "unknown", "unknown_system")]
     folder, kind = target
     return [store(root, folder, name, data, kind)]
 
@@ -170,7 +183,7 @@ def store(root: pathlib.Path, folder: str, name: str, data: bytes, kind: str) ->
     crc = zlib.crc32(data) & 0xFFFFFFFF
     for existing in dest_dir.iterdir():
         if existing.is_file() and existing.stat().st_size == len(data) and zlib.crc32(existing.read_bytes()) & 0xFFFFFFFF == crc:
-            return {"file": name, "status": "Duplikat", "system": kind, "detail": f"schon vorhanden als {existing.name}"}
+            return result(name, "duplicate", "dup_as", existing.name, kind)
     dest = dest_dir / name
     n = 2
     while dest.exists():
@@ -179,7 +192,7 @@ def store(root: pathlib.Path, folder: str, name: str, data: bytes, kind: str) ->
     tmp = dest.with_suffix(dest.suffix + ".part")
     tmp.write_bytes(data)
     tmp.rename(dest)
-    return {"file": name, "status": "Neu", "system": kind, "detail": str(dest.relative_to(root))}
+    return result(name, "new", "path", str(dest.relative_to(root)), kind)
 
 
 # ---------------------------------------------------------------- Hintergrundaufgaben
@@ -190,7 +203,7 @@ class Job:
         self.running = False
         self.kind = ""
         self.progress = {}
-        self.log: list[str] = []
+        self.log: list[str | dict] = []   # dict = übersetzbarer Eintrag {"k": Schlüssel, …}, str = Rohtext
         self.stop = threading.Event()
 
     def snapshot(self) -> dict:
@@ -208,14 +221,14 @@ class Job:
             try:
                 fn()
             except Exception as e:  # noqa: BLE001 – Fehler sichtbar machen statt abstürzen
-                self.add_log(f"Fehler: {e}")
+                self.add_log({"k": "error", "text": str(e)})
             finally:
                 with self.lock:
                     self.running = False
         threading.Thread(target=run, daemon=True).start()
         return True
 
-    def add_log(self, line: str):
+    def add_log(self, line: str | dict):
         with self.lock:
             self.log.append(line)
 
@@ -226,9 +239,9 @@ class Job:
             elif e["type"] == "rom":
                 self.progress.update(index=e["index"], current=f'{SYSTEM_NAMES.get(e["system"], e["system"])}: {e["file"]}')
             elif e["type"] == "done" and not e.get("skipped"):
-                marks = ", ".join(x for x, ok in (("erkannt", e.get("recognized")), ("Cover", e.get("cover")),
-                                                   ("Text", e.get("text"))) if ok) or "nichts gefunden"
-                self.log.append(f'{e["system"]} · {e.get("title") or e["file"]} – {marks}')
+                marks = [x for x, ok in (("recognized", e.get("recognized")), ("cover", e.get("cover")),
+                                         ("text", e.get("text"))) if ok]
+                self.log.append({"k": "rom", "system": e["system"], "title": e.get("title") or e["file"], "marks": marks})
             elif e["type"] in ("finished", "cancelled"):
                 self.progress.update(index=self.progress.get("total", 0), done=True, stats=e["stats"],
                                      cancelled=e["type"] == "cancelled")
@@ -241,12 +254,12 @@ STATE = {"target": None}
 def do_sync(root: pathlib.Path, opts: dict):
     core.log = JOB.add_log if opts.get("verbose") else (lambda m: None)
     core.sync(root, None, bool(opts.get("force")), bool(opts.get("covers", True)), bool(opts.get("texts", True)),
-              on_event=JOB.event, stop=JOB.stop)
+              on_event=JOB.event, stop=JOB.stop, langs=core.desc_langs(opts.get("lang")))
 
 
 def do_install(root: pathlib.Path):
     if not (DIST / "EBOOT.PBP").exists():
-        JOB.add_log("Kein fertiges Lumora-Paket gefunden (build/dist). Bitte zuerst bauen.")
+        JOB.add_log({"k": "no_dist"})
         return
     dest = root / "PSP" / "GAME" / "LUMORA"
     files = [p for p in DIST.rglob("*") if p.is_file()]
@@ -257,7 +270,7 @@ def do_install(root: pathlib.Path):
         shutil.copy2(src, out)
         JOB.progress.update(index=i + 1, current=str(src.relative_to(DIST)))
     JOB.progress["done"] = True
-    JOB.add_log(f"Lumora installiert: {len(files)} Dateien nach PSP/GAME/LUMORA")
+    JOB.add_log({"k": "installed", "n": len(files)})
 
 
 def do_backup(root: pathlib.Path):
@@ -272,7 +285,7 @@ def do_backup(root: pathlib.Path):
             z.write(p, p.relative_to(root))
             JOB.progress.update(index=i + 1, current=p.name)
     JOB.progress["done"] = True
-    JOB.add_log(f"{len(files)} Dateien gesichert in {out}")
+    JOB.add_log({"k": "backup", "n": len(files), "path": str(out)})
 
 
 # ---------------------------------------------------------------- HTTP
@@ -314,7 +327,7 @@ class Handler(BaseHTTPRequestHandler):
         dest = dest_dir / name
         if dest.exists() and dest.stat().st_size == length:
             self.rfile.read(length)
-            return {"file": name, "status": "Duplikat", "system": "PSP-Spiel", "detail": "schon vorhanden"}
+            return result(name, "duplicate", "dup", system="PSP")
         tmp = dest.with_suffix(dest.suffix + ".part")
         left = length
         with open(tmp, "wb") as f:
@@ -326,9 +339,9 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
         if left:
             tmp.unlink(missing_ok=True)
-            return {"file": name, "status": "Fehler", "detail": "Übertragung abgebrochen"}
+            return result(name, "error", "aborted")
         tmp.rename(dest)
-        return {"file": name, "status": "Neu", "system": "PSP-Spiel", "detail": str(dest.relative_to(root))}
+        return result(name, "new", "path", str(dest.relative_to(root)), "PSP")
 
     def _root(self) -> pathlib.Path | None:
         return pathlib.Path(STATE["target"]) if STATE["target"] else None
@@ -371,7 +384,7 @@ class Handler(BaseHTTPRequestHandler):
             if name.lower().rsplit(".", 1)[-1] in ("iso", "cso", "zso"):
                 return self._json({"results": [self._stream_psp_image(root, name, length)]})
         if length > 512 * 1024 * 1024:
-            return self._json({"error": "Datei zu groß"}, 413)
+            return self._json({"error": "too_big"}, 413)
         body = self.rfile.read(length) if length else b""
 
         if url.path == "/api/target":
@@ -379,9 +392,9 @@ class Handler(BaseHTTPRequestHandler):
             if any(t["path"] == path for t in find_targets()):
                 STATE["target"] = path
                 return self._json({"ok": True})
-            return self._json({"error": "Ziel nicht gefunden"}, 400)
+            return self._json({"error": "target_missing"}, 400)
         if root is None:
-            return self._json({"error": "Keine PSP gefunden"}, 400)
+            return self._json({"error": "no_psp"}, 400)
         if url.path == "/api/upload":
             name = parse_qs(url.query).get("name", ["datei"])[0]
             return self._json({"results": import_file(root, name, body)})

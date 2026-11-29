@@ -1,0 +1,117 @@
+LUMORA @VERSION@ – Emulador todo en uno para PSP
+=====================================================
+
+Lumora es un menú de inicio para la PSP: ejecuta juegos de GBA, Game Boy (Color),
+NES, SNES, Mega Drive, Master System, Game Gear, Neo Geo Pocket, PC Engine,
+WonderSwan y Atari Lynx, y muestra tus juegos de PSP y PS1 de la Memory Stick.
+Página del proyecto: https://github.com/KSKHugo/lumora
+
+Lumora NO incluye juegos, ni BIOS, ni firmware de PSP.
+Usa únicamente tus propias copias de seguridad.
+
+
+REQUISITOS
+----------
+- PSP con custom firmware; se recomienda ARK-5. Sin custom firmware la PSP no
+  ejecuta homebrew, y por tanto tampoco Lumora. Lumora también inicia las ISO
+  de PSP y los juegos de PS1 a través del custom firmware.
+- Todos los modelos (PSP-1000/2000/3000/Go/Street). En la PSP-1000 (32 MB) la
+  memoria puede quedarse corta con juegos grandes de GBA.
+
+
+INSTALACIÓN
+-----------
+1. Conecta la PSP por USB (Ajustes → Conexión USB).
+2. Copia las carpetas "PSP" y "LUMORA" de este paquete a la raíz de la
+   Memory Stick. Las carpetas existentes solo se completan.
+3. Coloca los juegos en las carpetas correspondientes (ver abajo) o, de forma
+   más cómoda, usa Lumora Sync (ver abajo).
+4. En la PSP: Juego → Memory Stick → "Lumora".
+
+
+¿DÓNDE VAN LOS JUEGOS?
+----------------------
+  LUMORA/ROMS/GBA     Game Boy Advance        .gba
+  LUMORA/ROMS/GB      Game Boy / Color        .gb .gbc
+  LUMORA/ROMS/NES     NES / Famicom           .nes .fds
+  LUMORA/ROMS/SNES    Super Nintendo          .sfc .smc
+  LUMORA/ROMS/MD      Mega Drive / Genesis    .md .bin .gen .smd
+  LUMORA/ROMS/SMS     Master System           .sms
+  LUMORA/ROMS/GG      Game Gear               .gg
+  LUMORA/ROMS/NGP     Neo Geo Pocket (Color)  .ngp .ngc
+  LUMORA/ROMS/PCE     PC Engine               .pce
+  LUMORA/ROMS/WS      WonderSwan (Color)      .ws .wsc
+  LUMORA/ROMS/LYNX    Atari Lynx              .lnx
+  ISO/                Juegos de PSP           .iso .cso
+  PSP/GAME/…          EBOOT de PSN, PS1 y homebrew
+
+  LUMORA/BIOS         archivos BIOS opcionales (p. ej. gba_bios.bin, lynxboot.img).
+                      Sin BIOS, el emulador de GBA usa una BIOS libre de sustitución.
+
+
+CONTROLES
+---------
+Pantalla de inicio:
+  ←/→            elegir sistema; la casilla "Favoritos" está a la izquierda del todo
+  ✕              abrir / iniciar juego
+  △              en la lista de juegos: detalles con carátula y descripción
+  □              en cualquier lista de juegos: añadir / quitar favorito
+  ↓              "Recientes" (jugados recientemente)
+  L/R            pasar página; en juegos de PSP: categoría PSP / PS1 / Homebrew
+  START          ajustes de Lumora (ver abajo)
+  ◯              atrás / salir
+
+Ajustes (START en la pantalla de inicio):
+  Idioma         Sistema / Deutsch / English / Español / Français / 日本語.
+                 "Sistema" sigue el idioma del sistema de la PSP (alemán, inglés,
+                 español, francés, japonés; otros idiomas → inglés).
+  Iniciar al encender
+                 Lumora se inicia solo al encender la PSP (inicio automático,
+                 requiere ARK-5). Para ello, Lumora añade por sí mismo su
+                 pequeño plugin PSP/GAME/LUMORA/LUMOBOOT.PRX al archivo
+                 ms0:/SEPLUGINS/PLUGINS.TXT y lo quita al desactivar la opción;
+                 no hay que editar nada a mano.
+                 Con el inicio automático activado: al salir de Lumora vuelves
+                 al XMB; tras un juego de PSP o PS1 iniciado desde Lumora, la
+                 PSP vuelve a Lumora. Mantén pulsado L mientras se inicia el XMB
+                 para omitir el inicio automático una vez.
+
+Durante el juego:
+  ✕ ◯ □ △        B A Y X del sistema emulado
+  SELECT + START menú de pausa: guardar/cargar estado (10 ranuras), formato de
+                 imagen, filtro, reiniciar, volver a Lumora
+  HOME           salir de Lumora (se guarda la memoria de la batería)
+
+Partidas: LUMORA/SAVES/<SISTEMA>/   Registro: LUMORA/lumora.log
+
+
+LUMORA SYNC (Mac / Windows / Linux)
+-----------------------------------
+Carpeta "Lumora Sync": descarga carátulas, información y descripciones de los
+juegos a la Memory Stick, ordena los juegos arrastrándolos, instala Lumora y
+hace copias de seguridad de las partidas. Requiere Python 3
+(https://www.python.org).
+
+  macOS:   doble clic en "Lumora Sync.command"
+           (la primera vez: clic derecho → Abrir)
+  Todos:   python3 "Lumora Sync/lumora_sync_gui.py"
+
+La interfaz se abre en el navegador y solo es accesible desde este ordenador.
+Idiomas: alemán, inglés, español, francés, japonés (arriba a la izquierda).
+
+
+LICENCIAS
+---------
+Carpeta "LIZENZEN" (licencias). La interfaz de Lumora está bajo licencia MIT;
+cada núcleo de emulación tiene su propia licencia (GPL-2.0, zlib o no comercial).
+
+IMPORTANTE: El núcleo de SNES (Snes9x 2005) y el de Sega (PicoDrive) solo pueden
+redistribuirse sin fines comerciales. Por eso, este paquete no puede venderse.
+
+El código fuente completo (incluidos todos los núcleos de emulación exactamente
+en las versiones usadas aquí) está disponible como lumora-@VERSION@-source.tar.gz
+en la página del proyecto.
+
+PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine,
+WonderSwan y Atari Lynx son marcas de sus respectivos propietarios. Lumora no
+está vinculado a ninguna de estas empresas.

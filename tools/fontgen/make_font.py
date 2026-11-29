@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""Erzeugt src/ui/font_data.h aus Inter (SIL Open Font License 1.1).
+"""Erzeugt src/ui/font_data.h aus Inter und Noto Sans JP (beide SIL Open Font License 1.1).
 
 Rendert über Microsoft Edge (headless) tools/fontgen/fontgen.html und schreibt die
-Glyphen-Atlanten als C-Arrays (8-Bit-Alpha, für GU_PSM_T8 mit Graustufen-CLUT)."""
-import base64, html, json, pathlib, re, subprocess, sys
+Glyphen-Atlanten als C-Arrays (4-Bit-Alpha, zwei Pixel pro Byte, für GU_PSM_T4 mit
+Graustufen-CLUT). Neben Latin-1 kommen alle Zeichen hinein, die in den Texten der
+Oberfläche (src/ui/lang_strings.h) vorkommen – etwa Kana und Kanji für Japanisch."""
+import base64, html, json, pathlib, re, subprocess, sys, urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
-page = (ROOT / "tools/fontgen/fontgen.html").as_uri()
+
+# Alle Zeichen aus den String-Literalen der Übersetzungen und Sprachnamen (plus Sternchen für Favoriten).
+src = "".join((ROOT / f).read_text(encoding="utf-8") for f in ("src/ui/lang_strings.h", "src/ui/lang.c"))
+extra = set("★☆")
+for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', src):
+    extra.update(c for c in lit if ord(c) > 0xFF)
+extra = "".join(sorted(extra))
+page = (ROOT / "tools/fontgen/fontgen.html").as_uri() + "#" + urllib.parse.quote(extra)
 profile = sys.argv[1] if len(sys.argv) > 1 else "/tmp/lumora-edge-profile"
 
 dom = subprocess.run([EDGE, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}",
@@ -18,17 +27,22 @@ if not m:
     sys.exit("Keine Ausgabe von fontgen.html")
 data = json.loads(html.unescape(m.group(1)))
 if not data["ok"]:
-    sys.exit("Inter wurde nicht geladen (Netzwerk?)")
+    sys.exit("Inter oder Noto Sans JP wurde nicht geladen (Netzwerk?)")
 
 chars = data["chars"]
 lines = ["/* Automatisch erzeugt von tools/fontgen/make_font.py – nicht von Hand ändern.",
-         " * Schrift: Inter (c) The Inter Project Authors, SIL Open Font License 1.1 (assets/fonts/OFL.txt). */",
+         " * Schriften: Inter (c) The Inter Project Authors; Noto Sans JP (c) Google LLC –",
+         " * beide SIL Open Font License 1.1 (assets/fonts/OFL.txt). */",
          "#ifndef LUMORA_FONT_DATA_H", "#define LUMORA_FONT_DATA_H", "#include <stdint.h>", "",
          f"#define FONT_GLYPHS {len(chars)}",
+         f"#define FONT_BASE_GLYPHS {data['base']}  /* danach: zusätzliche Zeichen, aufsteigend sortiert */",
          "static const uint16_t font_codepoints[FONT_GLYPHS] = {" + ",".join(map(str, chars)) + "};", ""]
 faces = []
 for i, f in enumerate(data["faces"]):
-    alpha = base64.b64decode(f["alpha"])
+    a8 = base64.b64decode(f["alpha"])
+    # 4 Bit pro Pixel, linkes Pixel im unteren Halbbyte (GU_PSM_T4)
+    q = [min(15, (v + 8) // 17) for v in a8]
+    alpha = bytes(q[k] | (q[k + 1] << 4) for k in range(0, len(q), 2))
     lines.append(f"static const uint8_t __attribute__((aligned(64))) font_atlas_{i}[{len(alpha)}] = {{")
     for j in range(0, len(alpha), 32):
         lines.append("  " + ",".join(str(b) for b in alpha[j:j + 32]) + ",")

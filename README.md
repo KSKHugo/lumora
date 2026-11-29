@@ -61,7 +61,9 @@ Fertig:
 - **9 Emulator-Kerne** mit eigener Lumora-Hülle: GBA (gpSP), Game Boy/Color (Gambatte), NES (FCEUmm), SNES (Snes9x 2005), Mega Drive/Master System/Game Gear (PicoDrive), Neo Geo Pocket (RACE), PC Engine (Beetle PCE Fast), WonderSwan (Beetle WonderSwan), Atari Lynx (Handy)
 - Pause-Menü mit 10 Spielstand-Slots, Bildformat und Filter; Rückkehr zum Startbildschirm
 - In PPSSPP 1.20.4 geprüft: Startbildschirm → Kern → Spiel → zurück; Speichern/Laden in GBA, GB, NES und Master System
-- Eigene Schrift (Inter, eingebettet) – unabhängig von den PSP-Systemschriften
+- Eigene Schrift (Inter, für Japanisch Noto Sans JP, eingebettet) – unabhängig von den PSP-Systemschriften
+- Oberfläche auf Deutsch, Englisch, Spanisch, Französisch und Japanisch (folgt der Systemsprache)
+- Favoritenliste über alle Systeme, optionaler Autostart beim Einschalten (ARK-5)
 
 | ROM-Liste | PSP-Spiele vom Memory Stick |
 |---|---|

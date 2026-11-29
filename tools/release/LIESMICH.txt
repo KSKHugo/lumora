@@ -52,12 +52,29 @@ WOHIN MIT DEN SPIELEN?
 BEDIENUNG
 ---------
 Startbildschirm:
-  ←/→            System wählen
+  ←/→            System wählen; ganz links liegt die Kachel "Favoriten"
   ✕              öffnen / Spiel starten
   △              in der Spieleliste: Details mit Cover und Beschreibung
+  □              in jeder Spieleliste: Favorit hinzufügen / entfernen
   ↓              "Zuletzt gespielt"
   L/R            blättern; bei PSP-Spielen Kategorie PSP / PS1 / Homebrew
+  START          Einstellungen von Lumora (siehe unten)
   ◯              zurück / beenden
+
+Einstellungen (START auf dem Startbildschirm):
+  Sprache        System / Deutsch / English / Español / Français / 日本語.
+                 "System" folgt der Systemsprache der PSP (Deutsch, Englisch,
+                 Spanisch, Französisch, Japanisch; andere Sprachen → Englisch).
+  Beim Einschalten starten
+                 Lumora startet automatisch, wenn die PSP eingeschaltet wird
+                 (Autostart, benötigt ARK-5). Lumora trägt dafür das kleine Plugin
+                 PSP/GAME/LUMORA/LUMOBOOT.PRX selbst in die Datei
+                 ms0:/SEPLUGINS/PLUGINS.TXT ein und beim Deaktivieren wieder
+                 aus – von Hand ist nichts zu tun.
+                 Mit Autostart gilt: Lumora beenden führt ins XMB; nach einem
+                 PSP- oder PS1-Spiel, das aus Lumora gestartet wurde, kehrt die
+                 PSP zu Lumora zurück. L gedrückt halten, während das XMB
+                 startet: Autostart wird einmal übersprungen.
 
 Im Spiel:
   ✕ ◯ □ △        B A Y X des emulierten Systems
@@ -79,6 +96,7 @@ Spielstände. Benötigt Python 3 (https://www.python.org).
   Alle:    python3 "Lumora Sync/lumora_sync_gui.py"
 
 Die Oberfläche öffnet sich im Browser und ist nur auf diesem Computer erreichbar.
+Sprachen: Deutsch, Englisch, Spanisch, Französisch, Japanisch (oben links).
 
 
 LIZENZEN

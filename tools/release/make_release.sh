@@ -44,12 +44,17 @@ cp -R assets/brand assets/consoles "$SYNC/assets/"
 cp -R assets/third-party/systems assets/third-party/sony "$SYNC/assets/third-party/"
 
 # ---------------------------------------------------------------- 4. Anleitung & Lizenzen
-sed "s/@VERSION@/$VER/g" tools/release/LIESMICH.txt > $STAGE/LIESMICH.txt
+# Anleitung in fünf Sprachen (de, en, es, fr, ja – alle UTF-8)
+READMES=(LIESMICH.txt README.txt LEEME.txt LISEZMOI.txt README-JA.txt)
+for f in $READMES; do
+  [[ -f tools/release/$f ]] || { echo "Fehlt: tools/release/$f" >&2; exit 1; }
+  sed "s/@VERSION@/$VER/g" tools/release/$f > $STAGE/$f
+done
 L=$STAGE/LIZENZEN
 mkdir -p $L
 cp LICENSE $L/Lumora-MIT.txt
 cp assets/LICENSE.md $L/Lumora-Grafiken-CC-BY-SA-4.0.md
-cp assets/fonts/OFL.txt $L/Schrift-Inter-OFL.txt
+cp assets/fonts/OFL.txt $L/Schriften-Inter-NotoSansJP-OFL.txt
 cp assets/third-party/systems/README.md $L/Logos-Systeme.md
 cp assets/third-party/sony/README.md $L/Logos-Sony.md
 typeset -A LIC=(
