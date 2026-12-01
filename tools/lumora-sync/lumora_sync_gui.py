@@ -24,8 +24,10 @@ import pathlib
 import platform
 import shutil
 import string
+import subprocess
 import sys
 import threading
+import time
 import webbrowser
 import zipfile
 import zlib
@@ -197,36 +199,71 @@ def store(root: pathlib.Path, folder: str, name: str, data: bytes, kind: str) ->
 
 # ---------------------------------------------------------------- Hintergrundaufgaben
 
+# Anteil eines Spiels, der beim Beginn eines Schritts schon erledigt ist (für einen gleichmäßigen Balken).
+STEP_FRAC = {"lookup": 0.03, "text": 0.1}
+
+
 class Job:
+    """Eine Hintergrundaufgabe (Synchronisieren, Installieren, Sichern).
+
+    progress (an die Oberfläche): total/index = erledigte Einheiten (Spiele bzw. Dateien), frac = Anteil
+    der laufenden Einheit, system/file bzw. current, step/step_args = was gerade passiert, stats.
+    snapshot() ergänzt elapsed und eta (Sekunden)."""
+
     def __init__(self):
         self.lock = threading.Lock()
         self.running = False
+        self.id = 0
         self.kind = ""
         self.progress = {}
         self.log: list[str | dict] = []   # dict = übersetzbarer Eintrag {"k": Schlüssel, …}, str = Rohtext
         self.stop = threading.Event()
+        self.idle = threading.Event()
+        self.idle.set()
+        self.t0 = self.t_work = self.t_end = 0.0
 
     def snapshot(self) -> dict:
         with self.lock:
-            return {"running": self.running, "kind": self.kind, "progress": dict(self.progress), "log": self.log[-14:]}
+            p = dict(self.progress)
+            now = time.monotonic()
+            if self.id:
+                p["elapsed"] = round((now if self.running else self.t_end) - self.t0, 1)
+            units = p.get("index", 0) + p.get("frac", 0.0)
+            total = p.get("total", 0)
+            worked = now - self.t_work
+            # Restzeit erst schätzen, wenn genug gemessen wurde
+            if self.running and total and units >= 0.5 and worked >= 2:
+                p["eta"] = round(worked / units * max(total - units, 0), 1)
+            return {"id": self.id, "running": self.running, "kind": self.kind, "progress": p, "log": self.log[-14:]}
 
     def start(self, kind: str, fn) -> bool:
         with self.lock:
             if self.running:
                 return False
             self.running, self.kind, self.progress, self.log = True, kind, {}, []
+            self.id += 1
+            self.t0 = self.t_work = time.monotonic()
             self.stop.clear()
+            self.idle.clear()
 
         def run():
             try:
                 fn()
             except Exception as e:  # noqa: BLE001 – Fehler sichtbar machen statt abstürzen
                 self.add_log({"k": "error", "text": str(e)})
+                with self.lock:
+                    self.progress["error"] = str(e)
             finally:
                 with self.lock:
                     self.running = False
+                    self.t_end = time.monotonic()
+                self.idle.set()
         threading.Thread(target=run, daemon=True).start()
         return True
+
+    def set_progress(self, **kw):
+        with self.lock:
+            self.progress.update(kw)
 
     def add_log(self, line: str | dict):
         with self.lock:
@@ -234,17 +271,31 @@ class Job:
 
     def event(self, e: dict):
         with self.lock:
-            if e["type"] == "start":
-                self.progress = {"total": e["total"], "index": 0, "stats": {}}
-            elif e["type"] == "rom":
-                self.progress.update(index=e["index"], current=f'{SYSTEM_NAMES.get(e["system"], e["system"])}: {e["file"]}')
-            elif e["type"] == "done" and not e.get("skipped"):
-                marks = [x for x, ok in (("recognized", e.get("recognized")), ("cover", e.get("cover")),
-                                         ("text", e.get("text"))) if ok]
-                self.log.append({"k": "rom", "system": e["system"], "title": e.get("title") or e["file"], "marks": marks})
-            elif e["type"] in ("finished", "cancelled"):
-                self.progress.update(index=self.progress.get("total", 0), done=True, stats=e["stats"],
-                                     cancelled=e["type"] == "cancelled")
+            p = self.progress
+            t = e["type"]
+            if t == "start":
+                self.progress = {"unit": "games", "total": e["total"], "games": e["games"], "index": 0, "frac": 0.0,
+                                 "stats": e["stats"], "cover_frac": 0.55 if e.get("texts", True) else 0.1}
+                self.t_work = time.monotonic()
+            elif t == "rom":
+                p.update(index=e["index"], frac=0.0, system=SYSTEM_NAMES.get(e["system"], e["system"]),
+                         file=e["file"], step="", step_args={})
+            elif t == "step":
+                p.update(step=e["step"], step_args={k: v for k, v in e.items() if k not in ("type", "step")})
+                if e["step"] == "cover":
+                    p["frac"] = p.get("cover_frac", 0.55)
+                elif e["step"] in STEP_FRAC:
+                    p["frac"] = STEP_FRAC[e["step"]]
+            elif t == "done":
+                p.update(index=e["index"] + 1, frac=0.0, step="", stats=e.get("stats", p.get("stats")))
+                if not e.get("skipped"):
+                    marks = [x for x, ok in (("recognized", e.get("recognized")), ("cover", e.get("cover")),
+                                             ("text", e.get("text"))) if ok]
+                    self.log.append({"k": "rom", "system": e["system"], "title": e.get("title") or e["file"],
+                                     "marks": marks})
+            elif t in ("finished", "cancelled"):
+                p.update(index=p.get("total", 0) if t == "finished" else p.get("index", 0), frac=0.0, step="",
+                         done=True, stats=e["stats"], cancelled=t == "cancelled")
 
 
 JOB = Job()
@@ -263,13 +314,14 @@ def do_install(root: pathlib.Path):
         return
     dest = root / "PSP" / "GAME" / "LUMORA"
     files = [p for p in DIST.rglob("*") if p.is_file()]
-    JOB.progress = {"total": len(files), "index": 0}
+    JOB.set_progress(unit="files", total=len(files), index=0)
     for i, src in enumerate(files):
+        JOB.set_progress(current=str(src.relative_to(DIST)))
         out = dest / src.relative_to(DIST)
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, out)
-        JOB.progress.update(index=i + 1, current=str(src.relative_to(DIST)))
-    JOB.progress["done"] = True
+        JOB.set_progress(index=i + 1)
+    JOB.set_progress(done=True, current="")
     JOB.add_log({"k": "installed", "n": len(files)})
 
 
@@ -279,13 +331,32 @@ def do_backup(root: pathlib.Path):
     out = BACKUP_DIR / f"Lumora-Spielstaende_{stamp}.zip"
     sources = [root / "LUMORA" / "SAVES", root / "PSP" / "SAVEDATA"]
     files = [p for s in sources if s.is_dir() for p in s.rglob("*") if p.is_file()]
-    JOB.progress = {"total": len(files), "index": 0}
+    JOB.set_progress(unit="files", total=len(files), index=0)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for i, p in enumerate(files):
+            JOB.set_progress(current=p.name)
             z.write(p, p.relative_to(root))
-            JOB.progress.update(index=i + 1, current=p.name)
-    JOB.progress["done"] = True
+            JOB.set_progress(index=i + 1)
+    JOB.set_progress(done=True, current="")
     JOB.add_log({"k": "backup", "n": len(files), "path": str(out)})
+
+
+def notify(title: str, body: str) -> bool:
+    """Mitteilung des Betriebssystems (macOS: Mitteilungszentrale, Linux: notify-send)."""
+    title, body = str(title)[:120], str(body)[:400]
+    try:
+        if platform.system() == "Darwin":
+            q = lambda x: '"' + x.replace("\\", "\\\\").replace('"', '\\"') + '"'  # noqa: E731
+            subprocess.Popen(["osascript", "-e", f"display notification {q(body)} with title {q(title)} sound name \"Glass\""],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        if shutil.which("notify-send"):
+            subprocess.Popen(["notify-send", "-a", "Lumora Sync", title, body],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    except OSError:
+        pass
+    return False
 
 
 # ---------------------------------------------------------------- HTTP
@@ -370,6 +441,11 @@ class Handler(BaseHTTPRequestHandler):
                                "summary": summary(root) if root else None, "job": JOB.snapshot()})
         if url.path == "/api/job":
             return self._json(JOB.snapshot())
+        if url.path == "/api/wait":
+            # Wartet, bis die laufende Aufgabe endet (höchstens 20 s). So erfährt die Seite das Ende
+            # sofort, auch wenn der Browser die Zeitgeber eines Hintergrund-Tabs drosselt.
+            JOB.idle.wait(20)
+            return self._json(JOB.snapshot())
         self.send_error(404)
 
     def do_POST(self):
@@ -393,6 +469,9 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["target"] = path
                 return self._json({"ok": True})
             return self._json({"error": "target_missing"}, 400)
+        if url.path == "/api/notify":
+            data = json.loads(body or b"{}")
+            return self._json({"ok": notify(data.get("title", "Lumora Sync"), data.get("body", ""))})
         if root is None:
             return self._json({"error": "no_psp"}, 400)
         if url.path == "/api/upload":

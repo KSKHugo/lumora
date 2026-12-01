@@ -75,9 +75,27 @@ select{width:100%;margin-top:10px;background:rgba(0,0,0,.3);color:var(--text);bo
 .tg.on{background:var(--violet)}.tg.on::after{left:19px}
 .progress{display:none}
 .progress.on{display:block}
-.progress .big{height:10px;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
-.progress .big i{display:block;height:100%;background:var(--grad);transition:width .3s}
-.cur{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.phead b{font-size:14px}
+.big{height:10px;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
+.big i{display:block;height:100%;width:0;background:var(--grad);transition:width .3s}
+.big.indet i{width:30%!important;transition:none;animation:indet 1.3s ease-in-out infinite}
+@keyframes indet{0%{margin-left:-30%}100%{margin-left:100%}}
+.pline{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}
+.pline.dim{color:var(--dim)}
+.pct{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600;font-size:12.5px}
+.cur{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.cur.step{color:var(--cyan)}
+.cur:empty,.pline:empty{display:none}
+.progress.ok,.imp.ready{border-color:rgba(52,211,153,.45);background:linear-gradient(180deg,rgba(52,211,153,.10),rgba(52,211,153,.03))}
+.progress.ok .big i,.imp.ready .big i{background:var(--green)}
+.progress.ok #pTitle,.imp.ready #impTitle{color:var(--green)}
+.progress.bad,.imp.bad{border-color:rgba(248,113,113,.4)}
+.progress.bad #pTitle,.imp.bad #impTitle{color:var(--red)}
+.imp .actions{margin-top:10px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(56,225,255,.55)}50%{box-shadow:0 0 0 7px rgba(56,225,255,0)}}
+.btn.pulse{animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.btn.pulse,.big.indet i{animation:none}}
 .log{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);max-height:220px;overflow:auto;white-space:pre-wrap;line-height:1.55}
 .empty{text-align:center;padding:60px 20px;color:var(--muted)}
 .empty b{display:block;color:var(--text);font-size:18px;margin-bottom:8px}
@@ -118,6 +136,13 @@ html:lang(ja) .note,html:lang(ja) .dev small,html:lang(ja) .empty{line-height:1.
       <input type="file" id="fileInput" multiple hidden>
       <input type="file" id="folderInput" webkitdirectory multiple hidden>
     </div>
+    <div class="card imp" id="imp" hidden aria-live="polite">
+      <div class="phead"><b id="impTitle"></b><span class="pct" id="impPct"></span></div>
+      <div class="big" id="impBig"><i id="impBar"></i></div>
+      <div class="pline" id="impCount"></div>
+      <div class="cur" id="impCur"></div>
+      <div class="actions" id="impActions" hidden><button class="btn primary" id="impSync" data-i18n="syncNow">↻ Jetzt synchronisieren</button></div>
+    </div>
     <div class="card queue" id="queue" hidden></div>
     <h4 data-i18n="systems">Systeme</h4>
     <div class="card" id="systems"></div>
@@ -129,12 +154,17 @@ html:lang(ja) .note,html:lang(ja) .dev small,html:lang(ja) .empty{line-height:1.
       <div class="opt"><div><span data-i18n="covers">Cover laden</span><small data-i18n="coversSub">libretro-thumbnails, auf 160 px verkleinert</small></div><button class="tg on" data-opt="covers"></button></div>
       <div class="opt"><div><span data-i18n="texts">Beschreibungen laden</span><small data-i18n="textsSub">Wikipedia (deutsch, sonst englisch)</small></div><button class="tg on" data-opt="texts"></button></div>
       <div class="opt"><div><span data-i18n="force">Alles neu laden</span><small data-i18n="forceSub">auch Spiele, die schon Infos haben</small></div><button class="tg" data-opt="force"></button></div>
+      <div class="opt"><div><span data-i18n="notify">Benachrichtigen, wenn fertig</span><small id="notifySub" data-i18n="notifySub">Mitteilung und Ton am Ende</small></div><button class="tg on" data-opt="notify"></button></div>
     </div>
     <button class="btn primary full" id="sync" data-i18n="syncNow">↻ Jetzt synchronisieren</button>
-    <div class="card progress" id="progress">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b id="pTitle">Synchronisiere …</b><button class="btn" id="cancel" style="padding:5px 10px;font-size:12px" data-i18n="cancel">Abbrechen</button></div>
-      <div class="big"><i id="pBar" style="width:0%"></i></div>
+    <div class="card progress" id="progress" aria-live="polite">
+      <div class="phead"><b id="pTitle">Synchronisiere …</b><button class="btn" id="cancel" style="padding:5px 10px;font-size:12px" data-i18n="cancel">Abbrechen</button></div>
+      <div class="big" id="pBig"><i id="pBar"></i></div>
+      <div class="pline"><span id="pCount"></span><span class="pct" id="pPct"></span></div>
       <div class="cur" id="pCur"></div>
+      <div class="cur step" id="pStep"></div>
+      <div class="pline" id="pStats"></div>
+      <div class="pline dim" id="pTime"></div>
     </div>
     <h4 data-i18n="log">Protokoll</h4>
     <div class="card log" id="log">Noch nichts passiert.</div>
@@ -145,7 +175,7 @@ html:lang(ja) .note,html:lang(ja) .dev small,html:lang(ja) .empty{line-height:1.
 <script>
 const $ = s => document.querySelector(s);
 const LOGOS = { GBA:["gba",""], GB:["gbc","mono"], NES:["nes","chip"], SNES:["snes","mono"], MD:["megadrive",""], SMS:["mastersystem","mono"], NGP:["ngpc","mono"], WS:["wonderswan","mono"] };
-const opts = { covers:true, texts:true, force:false };
+const opts = { covers:true, texts:true, force:false, notify:true };
 let state = null, polling = null, lastJob = null, lastLog = [];
 
 /* ---------- Sprachen ----------
@@ -182,6 +212,21 @@ const I18N = {
     mark_recognized: "erkannt", mark_cover: "Cover", mark_text: "Text", mark_none: "nichts gefunden",
     log_no_dist: "Kein fertiges Lumora-Paket gefunden (build/dist). Bitte zuerst bauen.",
     log_installed: "Lumora installiert: {n} Dateien nach PSP/GAME/LUMORA", log_backup: "{n} Dateien gesichert in {path}",
+    notify: "Benachrichtigen, wenn fertig", notifySub: "Mitteilung und Ton am Ende",
+    notifyBlocked: "Browser-Mitteilungen blockiert – Ton und Systemmitteilung",
+    impReading: "Ordner wird gelesen …", found_one: "{n} Datei gefunden", found_other: "{n} Dateien gefunden",
+    impCopying: "Kopiere auf die PSP", impFiles: "{i} von {n} Dateien · {a} von {b}",
+    impReady: "Bereit zum Synchronisieren", impNothing: "Nichts Neues", impNone: "Keine Dateien gefunden",
+    impSum: "Neu: {new} · Duplikate: {dup} · Nicht erkannt: {unk}",
+    impHint: "Jetzt synchronisieren, um Cover und Infos zu laden.", impHintNothing: "Alles war schon auf der PSP.",
+    impBusy: "Bitte warten, bis alle Dateien kopiert sind.",
+    pPrepare: "Vorbereiten", pGames: "{i} von {n} Spielen", pFiles: "{i} von {n} Dateien",
+    pUpToDate: "Alle Spiele sind schon aktuell.", pNoGames: "Noch keine Spiele auf dem Memory Stick.",
+    step_db: "Lade Spieldatenbank „{name}“ ({i}/{n})", step_lookup: "Spiel wird erkannt",
+    step_text: "Suche Beschreibung", step_cover: "Lade Cover",
+    tElapsed: "Läuft seit {t}", tLeft: "noch ca. {t}", tDone: "Dauer {t}", secs: "{n} s", mins: "{n} min",
+    nSync: "Synchronisierung fertig", nInstall: "Lumora ist installiert", nBackup: "Sicherung fertig",
+    nError: "Wegen eines Fehlers abgebrochen",
   },
   en: {
     tagline: "Sync · Games, covers and info for your PSP", language: "Language",
@@ -213,6 +258,21 @@ const I18N = {
     mark_recognized: "recognized", mark_cover: "cover", mark_text: "text", mark_none: "nothing found",
     log_no_dist: "No ready-built Lumora package found (build/dist). Please build it first.",
     log_installed: "Lumora installed: {n} files to PSP/GAME/LUMORA", log_backup: "{n} files backed up to {path}",
+    notify: "Notify me when done", notifySub: "Notification and sound at the end",
+    notifyBlocked: "Browser notifications blocked – sound and system notification",
+    impReading: "Reading folder …", found_one: "{n} file found", found_other: "{n} files found",
+    impCopying: "Copying to the PSP", impFiles: "{i} of {n} files · {a} of {b}",
+    impReady: "Ready to sync", impNothing: "Nothing new", impNone: "No files found",
+    impSum: "New: {new} · Duplicates: {dup} · Not recognized: {unk}",
+    impHint: "Sync now to download covers and info.", impHintNothing: "Everything was already on the PSP.",
+    impBusy: "Please wait until all files are copied.",
+    pPrepare: "Preparing", pGames: "{i} of {n} games", pFiles: "{i} of {n} files",
+    pUpToDate: "All games are already up to date.", pNoGames: "No games on the Memory Stick yet.",
+    step_db: "Loading game database “{name}” ({i}/{n})", step_lookup: "Identifying the game",
+    step_text: "Looking for a description", step_cover: "Downloading cover",
+    tElapsed: "Running for {t}", tLeft: "about {t} left", tDone: "Took {t}", secs: "{n} s", mins: "{n} min",
+    nSync: "Sync finished", nInstall: "Lumora is installed", nBackup: "Backup finished",
+    nError: "Stopped because of an error",
   },
   es: {
     tagline: "Sync · Juegos, carátulas e información para tu PSP", language: "Idioma",
@@ -244,6 +304,21 @@ const I18N = {
     mark_recognized: "reconocido", mark_cover: "carátula", mark_text: "texto", mark_none: "no se encontró nada",
     log_no_dist: "No se ha encontrado ningún paquete de Lumora compilado (build/dist). Compílalo primero.",
     log_installed: "Lumora instalado: {n} archivos en PSP/GAME/LUMORA", log_backup: "{n} archivos guardados en {path}",
+    notify: "Avisarme al terminar", notifySub: "Notificación y sonido al final",
+    notifyBlocked: "Notificaciones del navegador bloqueadas: sonido y notificación del sistema",
+    impReading: "Leyendo la carpeta …", found_one: "{n} archivo encontrado", found_other: "{n} archivos encontrados",
+    impCopying: "Copiando a la PSP", impFiles: "{i} de {n} archivos · {a} de {b}",
+    impReady: "Listo para sincronizar", impNothing: "Nada nuevo", impNone: "No se encontraron archivos",
+    impSum: "Nuevos: {new} · Duplicados: {dup} · No reconocidos: {unk}",
+    impHint: "Sincroniza ahora para descargar carátulas e información.", impHintNothing: "Todo estaba ya en la PSP.",
+    impBusy: "Espera a que se copien todos los archivos.",
+    pPrepare: "Preparando", pGames: "{i} de {n} juegos", pFiles: "{i} de {n} archivos",
+    pUpToDate: "Todos los juegos ya están al día.", pNoGames: "Todavía no hay juegos en la Memory Stick.",
+    step_db: "Cargando la base de datos «{name}» ({i}/{n})", step_lookup: "Identificando el juego",
+    step_text: "Buscando una descripción", step_cover: "Descargando la carátula",
+    tElapsed: "En curso desde hace {t}", tLeft: "quedan unos {t}", tDone: "Duración: {t}", secs: "{n} s", mins: "{n} min",
+    nSync: "Sincronización terminada", nInstall: "Lumora está instalado", nBackup: "Copia de seguridad terminada",
+    nError: "Detenido por un error",
   },
   fr: {
     tagline: "Sync · Jeux, jaquettes et infos pour votre PSP", language: "Langue",
@@ -275,6 +350,21 @@ const I18N = {
     mark_recognized: "reconnu", mark_cover: "jaquette", mark_text: "texte", mark_none: "rien trouvé",
     log_no_dist: "Aucun paquet Lumora compilé trouvé (build/dist). Compilez-le d’abord.",
     log_installed: "Lumora installé : {n} fichiers dans PSP/GAME/LUMORA", log_backup: "{n} fichiers sauvegardés dans {path}",
+    notify: "Me prévenir à la fin", notifySub: "Notification et son à la fin",
+    notifyBlocked: "Notifications du navigateur bloquées – son et notification système",
+    impReading: "Lecture du dossier …", found_one: "{n} fichier trouvé", found_other: "{n} fichiers trouvés",
+    impCopying: "Copie vers la PSP", impFiles: "{i} sur {n} fichiers · {a} sur {b}",
+    impReady: "Prêt pour la synchronisation", impNothing: "Rien de nouveau", impNone: "Aucun fichier trouvé",
+    impSum: "Nouveaux : {new} · Doublons : {dup} · Non reconnus : {unk}",
+    impHint: "Synchronisez maintenant pour télécharger jaquettes et infos.", impHintNothing: "Tout était déjà sur la PSP.",
+    impBusy: "Patientez jusqu’à ce que tous les fichiers soient copiés.",
+    pPrepare: "Préparation", pGames: "{i} sur {n} jeux", pFiles: "{i} sur {n} fichiers",
+    pUpToDate: "Tous les jeux sont déjà à jour.", pNoGames: "Pas encore de jeux sur le Memory Stick.",
+    step_db: "Chargement de la base de données « {name} » ({i}/{n})", step_lookup: "Identification du jeu",
+    step_text: "Recherche d’une description", step_cover: "Téléchargement de la jaquette",
+    tElapsed: "En cours depuis {t}", tLeft: "encore environ {t}", tDone: "Durée : {t}", secs: "{n} s", mins: "{n} min",
+    nSync: "Synchronisation terminée", nInstall: "Lumora est installé", nBackup: "Sauvegarde terminée",
+    nError: "Arrêté à cause d’une erreur",
   },
   ja: {
     tagline: "Sync · PSP用のゲーム・カバー画像・ゲーム情報", language: "言語",
@@ -306,6 +396,21 @@ const I18N = {
     mark_recognized: "認識", mark_cover: "カバー", mark_text: "紹介文", mark_none: "見つかりませんでした",
     log_no_dist: "ビルド済みのLumoraパッケージが見つかりません（build/dist）。先にビルドしてください。",
     log_installed: "Lumoraをインストールしました：{n}ファイル → PSP/GAME/LUMORA", log_backup: "{n}ファイルを {path} にバックアップしました",
+    notify: "完了したら通知", notifySub: "終了時に通知とサウンド",
+    notifyBlocked: "ブラウザの通知がブロックされています（サウンドとシステム通知のみ）",
+    impReading: "フォルダを読み込み中…", found_other: "{n}個のファイルが見つかりました",
+    impCopying: "PSPにコピー中", impFiles: "{i}／{n}ファイル · {a}／{b}",
+    impReady: "同期の準備ができました", impNothing: "新しいファイルはありません", impNone: "ファイルが見つかりません",
+    impSum: "新規 {new} · 重複 {dup} · 判別不可 {unk}",
+    impHint: "今すぐ同期して、カバー画像とゲーム情報を取得しましょう。", impHintNothing: "すべてPSPにコピー済みです。",
+    impBusy: "すべてのファイルのコピーが終わるまでお待ちください。",
+    pPrepare: "準備中", pGames: "{i}／{n}本", pFiles: "{i}／{n}ファイル",
+    pUpToDate: "すべてのゲームは最新です。", pNoGames: "メモリースティックにまだゲームがありません。",
+    step_db: "ゲームデータベース「{name}」を読み込み中（{i}/{n}）", step_lookup: "ゲームを判別中",
+    step_text: "紹介文を検索中", step_cover: "カバー画像を取得中",
+    tElapsed: "経過 {t}", tLeft: "残り約{t}", tDone: "所要時間 {t}", secs: "{n}秒", mins: "{n}分",
+    nSync: "同期が完了しました", nInstall: "Lumoraのインストールが完了しました", nBackup: "バックアップが完了しました",
+    nError: "エラーのため中断しました",
   },
 };
 const LANG_KEY = "lumora-sync-lang";
@@ -329,7 +434,7 @@ function applyLang() {
   $("#lang").setAttribute("aria-label", t("language"));
   if (state) render();
   if (lastJob) renderJob(lastJob); else renderLog();
-  renderQueue();
+  renderQueue(); renderImp(); updateNotifySub();
 }
 $("#lang").onchange = e => {
   lang = I18N[e.target.value] ? e.target.value : "en";
@@ -350,10 +455,12 @@ function render() {
   if (!tg) {
     $("#device").innerHTML = `<img src="/assets/consoles/psp-3000.svg" alt="" style="opacity:.35"><b>${esc(t("noPsp"))}</b><small>${esc(t("noPspSub"))}</small>`;
     $("#counts").innerHTML = ""; $("#systems").innerHTML = `<div class="empty"><b>${esc(t("waiting"))}</b>${esc(t("waitingSub"))}</div>`;
-    ["#install", "#backup", "#sync"].forEach(s => $(s).disabled = true);
+    ["#install", "#backup"].forEach(s => $(s).disabled = true);
+    updateSyncBtn();
     return;
   }
-  ["#backup", "#sync"].forEach(s => $(s).disabled = !!state.job.running);
+  $("#backup").disabled = !!state.job.running;
+  updateSyncBtn();
   const used = tg.total - tg.free, sum = state.summary;
   const pic = tg.kind === "ppsspp" ? "psp-2000" : "psp-3000";
   $("#device").innerHTML = `<img src="/assets/consoles/${pic}.svg" alt=""><b>${tg.kind === "ppsspp" ? "PPSSPP" : "PSP · " + esc(tg.label)}</b><small>${esc(tg.path)}</small>
@@ -391,21 +498,136 @@ function logLine(e) {
 }
 function renderLog() { $("#log").textContent = lastLog.length ? lastLog.map(logLine).join("\n") : t("logEmpty"); }
 
+/* ---------- Zeit und Prozent ---------- */
+const pctStr = f => new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 }).format(Math.max(0, Math.min(1, f)));
+const clock = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const approx = s => s < 55 ? t("secs", { n: Math.max(5, Math.ceil(s / 5) * 5) }) : t("mins", { n: Math.max(1, Math.round(s / 60)) });
+const fmtSize = b => b < 1e6 ? (b ? Math.max(1, Math.round(b / 1e3)) : 0).toLocaleString(lang) + " KB" : fmt(b);
+const statsText = s => t("stats", { roms: s.roms, rec: s.erkannt, cov: s.cover, txt: s.texte, skip: s["übersprungen"] });
+// Restzeit glätten, damit die Anzeige nicht springt
+let etaSmooth = null, etaJob = 0;
+function smoothEta(id, eta) {
+  if (eta == null) return null;
+  if (etaJob !== id || etaSmooth == null) { etaJob = id; etaSmooth = eta; }
+  else etaSmooth = etaSmooth * 0.75 + eta * 0.25;
+  return etaSmooth;
+}
+
+/* ---------- Fertig-Meldungen: Ton, Mitteilung, Tab-Titel ---------- */
+let audio = null, titleMark = "";
+function unlockAudio() {   // Browser erlauben Ton erst nach einem Klick
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) {}
+}
+function chime() {
+  if (!audio) return;
+  try {
+    if (audio.state === "suspended") audio.resume();
+    const t0 = audio.currentTime + 0.05;
+    [[880, 0], [1318.5, 0.15]].forEach(([f, d]) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.2, t0 + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.7);
+      o.connect(g).connect(audio.destination);
+      o.start(t0 + d); o.stop(t0 + d + 0.75);
+    });
+  } catch (e) {}
+}
+const canNotify = () => "Notification" in window;
+function askNotify() {
+  unlockAudio();
+  if (opts.notify && canNotify() && Notification.permission === "default")
+    try { Notification.requestPermission().then(updateNotifySub); } catch (e) {}
+}
+function updateNotifySub() {
+  $("#notifySub").textContent = t(canNotify() && Notification.permission === "denied" ? "notifyBlocked" : "notifySub");
+}
+const away = () => document.hidden || !document.hasFocus();
+function announce(title, body, ok) {
+  if (away()) { titleMark = (ok ? "✓ " : "✕ ") + title; updateDocTitle(); }
+  if (!opts.notify) return;
+  chime();
+  if (!away()) return;   // Seite ist im Blick: Karte und Ton reichen
+  if (canNotify() && Notification.permission === "granted") {
+    try {
+      const n = new Notification(title, { body, tag: "lumora-sync" });
+      n.onclick = () => { window.focus(); n.close(); };
+      return;
+    } catch (e) {}
+  }
+  api("/api/notify", { title, body }).catch(() => {});   // Rückfall: Mitteilung des Betriebssystems
+}
+function updateDocTitle() {
+  let pre = titleMark;
+  const p = lastJob && lastJob.progress || {};
+  if (lastJob && lastJob.running) pre = p.total ? pctStr(jobFrac(lastJob)) : "…";
+  else if (imp && imp.phase === "copying") pre = `${imp.done}/${imp.total}`;
+  else if (imp && imp.phase === "reading") pre = "…";
+  document.title = pre ? `${pre} – Lumora Sync` : "Lumora Sync";
+}
+const clearMark = () => { if (titleMark && !away()) { titleMark = ""; updateDocTitle(); } };
+window.addEventListener("focus", clearMark);
+document.addEventListener("visibilitychange", clearMark);
+
+/* ---------- Hintergrundaufgaben (Synchronisieren, Installieren, Sichern) ---------- */
+const seenRunning = new Set(), announced = new Set();
+function jobFrac(job) {
+  const p = job.progress || {}, total = p.total || 0;
+  if (!total) return job.running ? 0 : 1;
+  if (p.done && !p.cancelled) return 1;
+  return Math.min(total, (p.index || 0) + (p.frac || 0)) / total;
+}
+function jobEnded(job) {
+  const p = job.progress || {};
+  const last = job.log && job.log.length ? logLine(job.log[job.log.length - 1]) : "";
+  if (p.error) return announce(t("nError"), p.error, false);
+  if (p.cancelled) return announce(t("pCancelled"), job.kind === "sync" && p.stats ? statsText(p.stats) : "", false);
+  if (!p.done) return announce(t("st_error"), last, false);
+  if (job.kind === "sync") return announce(t("nSync"), p.stats ? statsText(p.stats) : "", true);
+  announce(t(job.kind === "install" ? "nInstall" : "nBackup"), last, true);
+}
 function renderJob(job) {
   lastJob = job;
+  if (job.running) seenRunning.add(job.id);
+  else if (seenRunning.has(job.id) && !announced.has(job.id)) { announced.add(job.id); jobEnded(job); }
+
   const p = job.progress || {};
-  $("#progress").classList.toggle("on", job.running || !!p.done);
+  const ended = !job.running && (p.done || p.error || p.cancelled);
+  const card = $("#progress");
+  card.classList.toggle("on", job.running || !!ended);
+  card.classList.toggle("ok", !job.running && !!p.done && !p.cancelled && !p.error);
+  card.classList.toggle("bad", !job.running && !!(p.error || p.cancelled));
   const titles = { sync: "pSync", install: "pInstall", backup: "pBackup" };
-  $("#pTitle").textContent = job.running ? t(titles[job.kind] || "pWork") + t("ellipsis") : t(p.cancelled ? "pCancelled" : "pDone");
+  $("#pTitle").textContent = job.running ? t(titles[job.kind] || "pWork") + t("ellipsis")
+    : t(p.error ? "st_error" : p.cancelled ? "pCancelled" : "pDone");
   $("#cancel").hidden = !(job.running && job.kind === "sync");
-  const total = p.total || 0, idx = p.done ? total : (p.index || 0);
-  $("#pBar").style.width = (total ? Math.round(idx / total * 100) : (job.running ? 5 : 100)) + "%";
-  let cur = p.current || "";
-  if (p.done && p.stats && job.kind === "sync")
-    cur = t("stats", { roms: p.stats.roms, rec: p.stats.erkannt, cov: p.stats.cover, txt: p.stats.texte, skip: p.stats["übersprungen"] });
-  $("#pCur").textContent = cur;
+
+  const total = p.total || 0, frac = jobFrac(job);
+  $("#pBig").classList.toggle("indet", job.running && p.total === undefined);   // noch beim Vorbereiten
+  $("#pBar").style.width = Math.round(frac * 1000) / 10 + "%";
+  $("#pPct").textContent = total || ended ? pctStr(frac) : "";
+  let count = "";
+  if (p.total === undefined) count = job.running ? t("pPrepare") + t("ellipsis") : "";
+  else if (total) count = t(p.unit === "files" ? "pFiles" : "pGames", { i: Math.min(p.index || 0, total), n: total });
+  else if (job.kind === "sync") count = t(p.games ? "pUpToDate" : "pNoGames");
+  $("#pCount").textContent = count;
+  $("#pCur").textContent = job.running ? (p.system ? `${p.system} · ${p.file}` : (p.current || "")) : "";
+  $("#pStep").textContent = job.running && p.step ? t("step_" + p.step, p.step_args || {}) : "";
+  $("#pStats").textContent = job.kind === "sync" && p.stats && (job.running ? p.games : true) ? statsText(p.stats) : "";
+  let time = "";
+  if (p.elapsed != null) {
+    if (job.running) {
+      const eta = smoothEta(job.id, p.eta);
+      time = t("tElapsed", { t: clock(p.elapsed) }) + (eta != null ? " · " + t("tLeft", { t: approx(eta) }) : "");
+    } else if (ended) time = t("tDone", { t: clock(p.elapsed) });
+  }
+  $("#pTime").textContent = time;
+
   if (job.log && job.log.length) lastLog = job.log;
   renderLog();
+  updateSyncBtn();
+  updateDocTitle();
 }
 
 async function refresh() {
@@ -414,6 +636,7 @@ async function refresh() {
   if (state.job.running) startPolling();
 }
 function startPolling() {
+  waitForEnd();
   if (polling) return;
   polling = setInterval(async () => {
     const job = await api("/api/job");
@@ -421,17 +644,59 @@ function startPolling() {
     if (!job.running) { clearInterval(polling); polling = null; refresh(); }
   }, 500);
 }
+// Wartet beim Server auf das Ende der Aufgabe. Antworten kommen auch in Hintergrund-Tabs sofort an,
+// während der Browser dort Zeitgeber stark drosselt – so kommt die Fertig-Meldung pünktlich.
+let waiting = false;
+async function waitForEnd() {
+  if (waiting) return;
+  waiting = true;
+  try {
+    for (;;) {
+      const job = await api("/api/wait");
+      if (!job.running) { renderJob(job); refresh(); break; }
+    }
+  } catch (e) {} finally { waiting = false; }
+}
 setInterval(() => { if (!polling) refresh(); }, 3000);
 
 /* ---------- Optionen & Aktionen ---------- */
-document.querySelectorAll(".tg").forEach(b => b.onclick = () => { b.classList.toggle("on"); opts[b.dataset.opt] = b.classList.contains("on"); });
-// lang: Sprache der Spielbeschreibungen (der Server wählt danach Wikipedia de/en, siehe lumora_sync.DESC_LANGS)
-$("#sync").onclick = () => api("/api/sync", { ...opts, lang }).then(() => { startPolling(); });
+const NOTIFY_KEY = "lumora-sync-notify";
+try { if (localStorage.getItem(NOTIFY_KEY) === "0") opts.notify = false; } catch (e) {}
+document.querySelectorAll(".tg").forEach(b => {
+  b.classList.toggle("on", !!opts[b.dataset.opt]);
+  b.setAttribute("role", "switch");
+  b.setAttribute("aria-checked", String(!!opts[b.dataset.opt]));
+  b.onclick = () => {
+    b.classList.toggle("on"); opts[b.dataset.opt] = b.classList.contains("on");
+    b.setAttribute("aria-checked", String(opts[b.dataset.opt]));
+    if (b.dataset.opt === "notify") {
+      try { localStorage.setItem(NOTIFY_KEY, opts.notify ? "1" : "0"); } catch (e) {}
+      if (opts.notify) askNotify();
+    }
+  };
+});
+function startSync() {
+  askNotify();
+  if (imp && imp.phase === "ready") { imp = null; renderImp(); }
+  // lang: Sprache der Spielbeschreibungen (der Server wählt danach Wikipedia de/en, siehe lumora_sync.DESC_LANGS)
+  api("/api/sync", { ...opts, lang }).then(startPolling);
+}
+const importing = () => !!imp && (imp.phase === "reading" || imp.phase === "copying");
+function updateSyncBtn() {
+  const running = !!(lastJob && lastJob.running), noTarget = !state || !state.target;
+  const btn = $("#sync");
+  btn.disabled = noTarget || running || importing();
+  btn.title = importing() ? t("impBusy") : "";
+  btn.classList.toggle("pulse", !btn.disabled && !!imp && imp.phase === "ready" && imp.counts.new > 0);
+  $("#impSync").disabled = btn.disabled;
+}
+$("#sync").onclick = startSync;
+$("#impSync").onclick = startSync;
 $("#cancel").onclick = () => api("/api/cancel", {});
-$("#install").onclick = () => api("/api/install", {}).then(startPolling);
-$("#backup").onclick = () => api("/api/backup", {}).then(startPolling);
+$("#install").onclick = () => { askNotify(); api("/api/install", {}).then(startPolling); };
+$("#backup").onclick = () => { askNotify(); api("/api/backup", {}).then(startPolling); };
 
-/* ---------- Drag & Drop ---------- */
+/* ---------- Spiele hinzufügen: lesen → kopieren → bereit ---------- */
 // Zeilen: { file, status: new|duplicate|unknown|error|loading, system?, msg?, arg?, archive?, detail? (Rohtext) }
 const queue = [];
 function renderQueue() {
@@ -448,21 +713,114 @@ function addQueue(rows) {
   rows.forEach(r => queue.unshift(r));
   renderQueue();
 }
-async function uploadFiles(files) {
-  for (const f of files) {
-    if (f.name.startsWith(".")) continue;
-    addQueue([{ file: f.name, status: "loading" }]);
-    try {
-      const res = await api("/api/upload?name=" + encodeURIComponent(f.name), f, true);
-      queue.shift();
-      addQueue(res.results || [{ file: f.name, status: "error", msg: res.error || "" }]);
-    } catch (e) { queue.shift(); addQueue([{ file: f.name, status: "error", detail: String(e) }]); }
+
+// imp: { phase: reading|copying|ready|nopsp, found, total, done, bytesTotal, bytesDone, bytesCur, cur, counts, t0 }
+let imp = null, reading = 0, copying = false;
+const pending = [];
+function newImport() {
+  if (!imp || imp.phase === "ready" || imp.phase === "nopsp")
+    imp = { phase: "reading", found: 0, total: 0, done: 0, bytesTotal: 0, bytesDone: 0, bytesCur: 0, cur: "",
+            counts: { new: 0, duplicate: 0, unknown: 0, error: 0 }, t0: 0 };
+}
+let impFrame = 0;
+const renderImpSoon = () => { if (!impFrame) impFrame = requestAnimationFrame(() => { impFrame = 0; renderImp(); }); };
+function renderImp() {
+  const el = $("#imp");
+  el.hidden = !imp;
+  updateSyncBtn(); updateDocTitle();
+  if (!imp) return;
+  const ready = imp.phase === "ready";
+  el.classList.toggle("ready", ready && imp.counts.new > 0);
+  el.classList.toggle("bad", imp.phase === "nopsp");
+  $("#impBig").hidden = imp.phase === "nopsp";
+  $("#impBig").classList.toggle("indet", imp.phase === "reading");
+  $("#impActions").hidden = !(ready && imp.total > 0);
+  let title = "", pct = "", count = "", cur = "", frac = 0;
+  if (imp.phase === "nopsp") {
+    title = t("m_no_psp"); cur = t("noPspSub");
+  } else if (imp.phase === "reading") {
+    title = t("impReading"); count = tn("found", imp.found);
+  } else if (imp.phase === "copying") {
+    const bytes = imp.bytesDone + imp.bytesCur;
+    frac = imp.bytesTotal ? bytes / imp.bytesTotal : imp.done / Math.max(1, imp.total);
+    title = t("impCopying") + t("ellipsis"); pct = pctStr(frac);
+    count = t("impFiles", { i: imp.done, n: imp.total, a: fmtSize(bytes), b: fmtSize(imp.bytesTotal) });
+    const secs = (performance.now() - imp.t0) / 1000;
+    if (secs > 2 && frac > 0.02 && frac < 1) count += " · " + t("tLeft", { t: approx(secs / frac * (1 - frac)) });
+    if (reading) count += " · " + tn("found", imp.found);
+    cur = imp.cur;
+  } else {
+    const c = imp.counts;
+    frac = 1;
+    title = !imp.total ? t("impNone") : c.new ? "✓ " + t("impReady") : t("impNothing");
+    count = imp.total ? t("impSum", { new: c.new, dup: c.duplicate, unk: c.unknown + c.error }) : "";
+    cur = !imp.total ? "" : c.new ? t("impHint") : t("impHintNothing");
   }
+  $("#impTitle").textContent = title;
+  $("#impPct").textContent = pct;
+  $("#impBar").style.width = Math.round(frac * 1000) / 10 + "%";
+  $("#impCount").textContent = count;
+  $("#impCur").textContent = cur;
+}
+function uploadOne(f) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/upload?name=" + encodeURIComponent(f.name));
+    x.setRequestHeader("X-Lumora", "1");
+    x.upload.onprogress = e => { imp.bytesCur = Math.min(e.loaded, f.size); renderImpSoon(); };
+    x.onload = () => { try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(new Error("HTTP " + x.status)); } };
+    x.onerror = () => reject(new Error(t("m_aborted")));
+    x.send(f);
+  });
+}
+function enqueue(files) {
+  files = files.filter(f => !f.name.startsWith("."));
+  newImport();
+  imp.total += files.length;
+  imp.bytesTotal += files.reduce((a, f) => a + f.size, 0);
+  pending.push(...files);
+  if (!copying) copyAll(); else renderImp();
+}
+async function copyAll() {
+  copying = true;
+  if (pending.length) { imp.phase = "copying"; imp.t0 = performance.now(); }
+  while (pending.length) {
+    const f = pending.shift();
+    imp.cur = f.name; imp.bytesCur = 0;
+    renderImp();
+    addQueue([{ file: f.name, status: "loading" }]);
+    let rows;
+    try {
+      const res = await uploadOne(f);
+      rows = res.results || [{ file: f.name, status: "error", msg: res.error || "" }];
+    } catch (e) { rows = [{ file: f.name, status: "error", detail: String(e.message || e) }]; }
+    queue.shift(); addQueue(rows);
+    rows.forEach(r => { if (r.status in imp.counts) imp.counts[r.status]++; });
+    imp.done++; imp.bytesDone += f.size; imp.bytesCur = 0;
+  }
+  copying = false;
+  if (reading) return renderImp();   // es wird noch ein Ordner gelesen – danach geht es weiter
+  imp.phase = "ready"; imp.cur = "";
+  renderImp();
   refresh();
+  if (imp.total) announce(imp.counts.new ? t("impReady") : t("impNothing"),
+    t("impSum", { new: imp.counts.new, dup: imp.counts.duplicate, unk: imp.counts.unknown + imp.counts.error }), true);
+}
+async function addFiles(getFiles) {
+  if (!state || !state.target) { imp = { phase: "nopsp" }; return renderImp(); }
+  newImport();
+  reading++;
+  renderImp();
+  let files = [];
+  try { files = await getFiles(); } finally { reading--; }
+  if (!files.length && !copying && !pending.length && !reading && imp.phase === "reading") {
+    imp.phase = "ready"; return renderImp();
+  }
+  enqueue(files);
 }
 function readEntry(entry) {
   return new Promise(resolve => {
-    if (entry.isFile) return entry.file(f => resolve([f]), () => resolve([]));
+    if (entry.isFile) return entry.file(f => { imp.found++; renderImpSoon(); resolve([f]); }, () => resolve([]));
     const reader = entry.createReader(), all = [];
     const next = () => reader.readEntries(async ents => {
       if (!ents.length) return resolve((await Promise.all(all.map(readEntry))).flat());
@@ -474,17 +832,19 @@ function readEntry(entry) {
 const drop = $("#drop");
 ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", async e => {
-  if (!state || !state.target) return;
+drop.addEventListener("drop", e => {
+  unlockAudio();
   const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-  const files = entries.length ? (await Promise.all(entries.map(readEntry))).flat() : [...e.dataTransfer.files];
-  uploadFiles(files);
+  const plain = [...e.dataTransfer.files];
+  addFiles(async () => entries.length ? (await Promise.all(entries.map(readEntry))).flat() : plain);
 });
-$("#pickFiles").onclick = e => { e.stopPropagation(); $("#fileInput").click(); };
-$("#pickFolder").onclick = e => { e.stopPropagation(); $("#folderInput").click(); };
-drop.onclick = () => $("#fileInput").click();
-$("#fileInput").onchange = e => uploadFiles([...e.target.files]);
-$("#folderInput").onchange = e => uploadFiles([...e.target.files]);
+$("#pickFiles").onclick = e => { e.stopPropagation(); unlockAudio(); $("#fileInput").click(); };
+$("#pickFolder").onclick = e => { e.stopPropagation(); unlockAudio(); $("#folderInput").click(); };
+drop.onclick = () => { unlockAudio(); $("#fileInput").click(); };
+// value zurücksetzen, damit derselbe Ordner noch einmal gewählt werden kann
+const picked = e => { const files = [...e.target.files]; e.target.value = ""; addFiles(async () => { imp.found += files.length; return files; }); };
+$("#fileInput").onchange = picked;
+$("#folderInput").onchange = picked;
 
 applyLang();
 refresh();

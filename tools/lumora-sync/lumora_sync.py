@@ -246,11 +246,18 @@ def parse_dat(text: str, field: str | None = None) -> dict[str, str]:
 
 
 class SystemDB:
-    def __init__(self, name: str):
+    def __init__(self, name: str, progress=None):
+        """progress(i, n): wird vor jeder der n DAT-Dateien aufgerufen (für die Fortschrittsanzeige)."""
+        step = progress or (lambda i, n: None)
+        n = 1 + len(META_FIELDS)
         self.name = name
+        step(1, n)
         self.names = parse_dat(cached_db("no-intro", name))
         self.by_name = {n.lower(): c for c, n in self.names.items()}
-        self.meta = {k: parse_dat(cached_db(k, name), f) for k, f in META_FIELDS.items()}
+        self.meta = {}
+        for i, (k, f) in enumerate(META_FIELDS.items(), 2):
+            step(i, n)
+            self.meta[k] = parse_dat(cached_db(k, name), f)
 
     def lookup(self, crc: str, stem: str) -> tuple[str | None, str, dict[str, str]]:
         """Erst per Prüfsumme, sonst per exaktem No-Intro-Dateinamen. Rückgabe: Name, Art, Metadaten."""
@@ -332,6 +339,9 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
     roms_root = lumora / "ROMS"
     if not roms_root.is_dir():
         log(f"Kein Ordner {roms_root} – ist das der Memory Stick (bzw. ~/.config/ppsspp)?")
+        empty = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "texte": 0, "übersprungen": 0}
+        emit({"type": "start", "total": 0, "games": 0, "stats": empty})
+        emit({"type": "finished", "stats": empty})
         return 2
     dbs: dict[str, SystemDB] = {}
     stats = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "texte": 0, "übersprungen": 0}
@@ -343,91 +353,102 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
         folder = roms_root / sys_id
         if folder.is_dir():
             jobs += [(sys_id, p) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix[1:].lower() in ROM_EXT]
-    emit({"type": "start", "total": len(jobs)})
+
+    # Vorab aussortieren, was schon Infos (und ggf. Cover) hat – so zählt der Fortschritt nur echte Arbeit.
+    todo = []
+    for sys_id, rom in jobs:
+        meta_path = lumora / "META" / sys_id / f"{rom.stem}.txt"
+        cover_path = lumora / "COVERS" / sys_id / f"{rom.stem}.png"
+        if not force and meta_path.exists() and (cover_path.exists() or not covers):
+            stats["übersprungen"] += 1
+        else:
+            todo.append((sys_id, rom))
+    stats["roms"] = len(jobs)
+    emit({"type": "start", "total": len(todo), "games": len(jobs), "stats": dict(stats),
+          "covers": covers, "texts": texts})
 
     current_sys = None
-    for index, (sys_id, rom) in enumerate(jobs):
+    for index, (sys_id, rom) in enumerate(todo):
         if stop is not None and stop.is_set():
-            emit({"type": "cancelled", "stats": stats})
+            emit({"type": "cancelled", "stats": dict(stats)})
             log("Abgebrochen.")
             return 1
         mapping = SYSTEMS[sys_id]
         if sys_id != current_sys:
             current_sys = sys_id
-            log(f"\n{sys_id}: {sum(1 for j in jobs if j[0] == sys_id)} Spiele")
-        if True:   # Block-Einrückung aus der Kommandozeilen-Version beibehalten
-            stats["roms"] += 1
-            emit({"type": "rom", "index": index, "total": len(jobs), "system": sys_id, "file": rom.name})
-            stem = rom.stem
-            meta_path = lumora / "META" / sys_id / f"{stem}.txt"
-            cover_path = lumora / "COVERS" / sys_id / f"{stem}.png"
-            if not force and meta_path.exists() and (cover_path.exists() or not covers):
-                stats["übersprungen"] += 1
-                emit({"type": "done", "index": index, "system": sys_id, "file": rom.name, "skipped": True})
-                continue
+            log(f"\n{sys_id}: {sum(1 for j in todo if j[0] == sys_id)} Spiele")
+        emit({"type": "rom", "index": index, "total": len(todo), "system": sys_id, "file": rom.name})
+        stem = rom.stem
+        meta_path = lumora / "META" / sys_id / f"{stem}.txt"
+        cover_path = lumora / "COVERS" / sys_id / f"{stem}.png"
 
-            lr_system = mapping.get(rom.suffix[1:].lower(), mapping["*"])
-            if lr_system not in dbs:
-                log(f"  Lade Datenbank „{lr_system}“ …")
-                dbs[lr_system] = SystemDB(lr_system)
-            db = dbs[lr_system]
-            crc = rom_crc(rom, sys_id)
-            name, how, meta = db.lookup(crc, stem)
-            if name:
-                stats["erkannt"] += 1
-            fields = {
-                "title": clean_title(name or stem),
-                "name": name or "",
-                "year": meta.get("releaseyear", ""),
-                "genre": genre_de(meta.get("genre", "")) if langs[0] == "de" else meta.get("genre", ""),
-                "developer": meta.get("developer", ""),
-                "publisher": meta.get("publisher", ""),
-                "players": meta.get("maxusers", ""),
-                "crc": crc,
-                "system": lr_system,
-                "source": f"libretro-database ({how})" if name else "Dateiname",
-            }
-            if texts:
-                desc = screenscraper_description(crc, rom, sys_id, langs)
-                source = "ScreenScraper"
-                if not desc:
-                    desc = wiki_description(fields["title"], sys_id, langs)
-                    source = "Wikipedia"
-                if desc:
-                    text, lang, url = desc
-                    fields["description"] = to_font(text)
-                    fields["description_source"] = f"{source} ({lang})"
-                    fields["description_url"] = url
-                    fields["description_license"] = "CC BY-SA 4.0" if source == "Wikipedia" else ""
-                    stats["texte"] += 1
-            write_meta(meta_path, fields)
-            stats["meta"] += 1
+        lr_system = mapping.get(rom.suffix[1:].lower(), mapping["*"])
+        if lr_system not in dbs:
+            log(f"  Lade Datenbank „{lr_system}“ …")
+            dbs[lr_system] = SystemDB(lr_system, lambda i, n, lr=lr_system:
+                                      emit({"type": "step", "step": "db", "name": lr, "i": i, "n": n}))
+        db = dbs[lr_system]
+        emit({"type": "step", "step": "lookup"})
+        crc = rom_crc(rom, sys_id)
+        name, how, meta = db.lookup(crc, stem)
+        if name:
+            stats["erkannt"] += 1
+        fields = {
+            "title": clean_title(name or stem),
+            "name": name or "",
+            "year": meta.get("releaseyear", ""),
+            "genre": genre_de(meta.get("genre", "")) if langs[0] == "de" else meta.get("genre", ""),
+            "developer": meta.get("developer", ""),
+            "publisher": meta.get("publisher", ""),
+            "players": meta.get("maxusers", ""),
+            "crc": crc,
+            "system": lr_system,
+            "source": f"libretro-database ({how})" if name else "Dateiname",
+        }
+        if texts:
+            emit({"type": "step", "step": "text"})
+            desc = screenscraper_description(crc, rom, sys_id, langs)
+            source = "ScreenScraper"
+            if not desc:
+                desc = wiki_description(fields["title"], sys_id, langs)
+                source = "Wikipedia"
+            if desc:
+                text, lang, url = desc
+                fields["description"] = to_font(text)
+                fields["description_source"] = f"{source} ({lang})"
+                fields["description_url"] = url
+                fields["description_license"] = "CC BY-SA 4.0" if source == "Wikipedia" else ""
+                stats["texte"] += 1
+        write_meta(meta_path, fields)
+        stats["meta"] += 1
 
-            cover_ok = False
-            if covers:
-                repo = lr_system.replace(" ", "_")
-                for candidate in ([name] if name else []) + [stem]:
-                    png = fetch(THUMB_RAW.format(repo=urllib.parse.quote(repo),
-                                                 name=urllib.parse.quote(thumb_name(candidate))))
-                    if png and png[:8] == b"\x89PNG\r\n\x1a\n":
-                        with tempfile.TemporaryDirectory() as tmp:
-                            src = pathlib.Path(tmp) / "src.png"
-                            src.write_bytes(png)
-                            cover_path.parent.mkdir(parents=True, exist_ok=True)
-                            cover_ok = resize(src, cover_path)
-                        break
-                if cover_ok:
-                    stats["cover"] += 1
-            mark = ("✓" if how == "Prüfsumme" else "≈") if name else "?"
-            log(f"  {mark} {stem}  →  {fields['title']}"
-                f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}"
-                f"{'  · Text (' + fields['description_source'] + ')' if fields.get('description') else ''}")
-            emit({"type": "done", "index": index, "system": sys_id, "file": rom.name, "title": fields["title"],
-                  "recognized": bool(name), "cover": cover_ok, "text": bool(fields.get("description"))})
+        cover_ok = False
+        if covers:
+            emit({"type": "step", "step": "cover"})
+            repo = lr_system.replace(" ", "_")
+            for candidate in ([name] if name else []) + [stem]:
+                png = fetch(THUMB_RAW.format(repo=urllib.parse.quote(repo),
+                                             name=urllib.parse.quote(thumb_name(candidate))))
+                if png and png[:8] == b"\x89PNG\r\n\x1a\n":
+                    with tempfile.TemporaryDirectory() as tmp:
+                        src = pathlib.Path(tmp) / "src.png"
+                        src.write_bytes(png)
+                        cover_path.parent.mkdir(parents=True, exist_ok=True)
+                        cover_ok = resize(src, cover_path)
+                    break
+            if cover_ok:
+                stats["cover"] += 1
+        mark = ("✓" if how == "Prüfsumme" else "≈") if name else "?"
+        log(f"  {mark} {stem}  →  {fields['title']}"
+            f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}"
+            f"{'  · Text (' + fields['description_source'] + ')' if fields.get('description') else ''}")
+        emit({"type": "done", "index": index, "system": sys_id, "file": rom.name, "title": fields["title"],
+              "recognized": bool(name), "cover": cover_ok, "text": bool(fields.get("description")),
+              "stats": dict(stats)})
 
     log(f"\nFertig: {stats['roms']} Spiele, {stats['erkannt']} erkannt, {stats['meta']} Infos, "
         f"{stats['cover']} Cover, {stats['texte']} Beschreibungen, {stats['übersprungen']} unverändert.")
-    emit({"type": "finished", "stats": stats})
+    emit({"type": "finished", "stats": dict(stats)})
     return 0
 
 
