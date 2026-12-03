@@ -45,7 +45,8 @@ import lumora_sync as core  # noqa: E402
 PPSSPP_MS = pathlib.Path.home() / ".config" / "ppsspp"
 BACKUP_DIR = pathlib.Path.home() / "Documents" / "Lumora-Backups"
 REPORT_DIR = pathlib.Path.home() / "Documents" / "Lumora-Berichte"
-# Ziel für Fehlerberichte („Problem melden“). Leer = nur als ZIP speichern. Ein Discord-Webhook
+# Ziel für Fehlerberichte („Problem melden“): Adresse des Cloudflare Workers aus tools/report-inbox
+# (Einrichtung siehe tools/report-inbox/LIESMICH.md). Leer = nur als ZIP speichern. Ein Discord-Webhook
 # (https://discord.com/api/webhooks/…) wird erkannt; jede andere Adresse bekommt ein multipart/form-data-POST
 # mit den Feldern id, note und file (ZIP). Zum Ausprobieren: Umgebungsvariable LUMORA_REPORT_URL.
 REPORT_URL = os.environ.get("LUMORA_REPORT_URL", "")

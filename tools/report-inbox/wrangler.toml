@@ -1,0 +1,21 @@
+# Cloudflare Worker für die Fehlerberichte aus Lumora Sync (Einrichtung: LIESMICH.md)
+name = "lumora-berichte"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Ablage der Berichte. Namensraum anlegen mit
+#   npx wrangler kv namespace create berichte
+# und die ausgegebene id hier eintragen.
+[[kv_namespaces]]
+binding = "REPORTS"
+id = "HIER_DIE_KV_ID_EINTRAGEN"
+
+# Höchstens 5 Berichte pro Minute je Absender
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+# Keine Anfrage-Protokolle bei Cloudflare speichern
+[observability]
+enabled = false

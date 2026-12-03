@@ -1,0 +1,81 @@
+# Empfang für Fehlerberichte („Problem melden“)
+
+Lumora Sync kann die Protokolle der PSP mit einem Klick anonym an dich schicken. Dafür braucht es
+eine kleine Empfangsstelle im Netz. Dieser Ordner enthält sie als **Cloudflare Worker**: kostenlos,
+ohne eigenen Server und ohne Kreditkarte.
+
+| Datei | Zweck |
+|---|---|
+| `worker.js` | nimmt Berichte entgegen, prüft sie (ZIP, höchstens 2 MB, 5 pro Minute je Absender) und legt sie ab |
+| `wrangler.toml` | Einstellungen für Cloudflare (Name, Ablage, Begrenzung, keine Anfrage-Protokolle) |
+| `abholen.py` | holt neue Berichte auf deinen Mac nach `Dokumente › Lumora-Berichte › Eingang` |
+
+**Datenschutz:** Gespeichert werden nur die ZIP-Datei und die Beschreibung des Nutzers, keine
+IP-Adresse und keine Kopfzeilen. Die IP dient nur kurz als Schlüssel für die Begrenzung. Berichte
+löschen sich nach 90 Tagen von selbst. Cloudflare sieht als Betreiber technisch die Verbindung,
+der Worker merkt sich davon aber nichts. Anfrage-Protokolle („Observability“) sind ausgeschaltet.
+
+## Einrichten (einmalig, etwa 10 Minuten)
+
+Du brauchst Node.js (ist auf deinem Mac vorhanden) und ein kostenloses Cloudflare-Konto:
+<https://dash.cloudflare.com/sign-up>.
+
+Im Terminal, im Ordner `tools/report-inbox`:
+
+1. Bei Cloudflare anmelden (öffnet den Browser):
+
+   ```bash
+   npx wrangler login
+   ```
+
+2. Ablage anlegen:
+
+   ```bash
+   npx wrangler kv namespace create berichte
+   ```
+
+   Die ausgegebene `id` in `wrangler.toml` bei `HIER_DIE_KV_ID_EINTRAGEN` eintragen.
+
+3. Worker veröffentlichen:
+
+   ```bash
+   npx wrangler deploy
+   ```
+
+   Am Ende steht die Adresse, z. B. `https://lumora-berichte.<dein-name>.workers.dev`.
+
+4. Zugangsschlüssel zum Abholen festlegen (ein langes Zufallspasswort, z. B. aus
+   `openssl rand -hex 24`; gut aufheben, etwa im Passwort-Manager):
+
+   ```bash
+   npx wrangler secret put ADMIN_KEY
+   ```
+
+5. Die Adresse aus Schritt 3 in `tools/lumora-sync/lumora_sync_gui.py` bei `REPORT_URL` eintragen
+   und das Release-Paket neu bauen. Ab dann zeigt Lumora Sync bei „Problem melden“ den Knopf
+   **Anonym senden**.
+
+   Ausprobieren, ohne den Code zu ändern:
+
+   ```bash
+   LUMORA_REPORT_URL=https://lumora-berichte.<dein-name>.workers.dev python3 tools/lumora-sync/lumora_sync_gui.py
+   ```
+
+## Berichte abholen
+
+```bash
+python3 tools/report-inbox/abholen.py https://lumora-berichte.<dein-name>.workers.dev
+```
+
+Das Skript fragt nach dem `ADMIN_KEY` (oder liest ihn aus `LUMORA_ADMIN_KEY`), lädt alle neuen
+Berichte herunter und zeigt jeweils die Beschreibung des Nutzers. Schon abgeholte Berichte werden
+übersprungen. Jeder Bericht trägt die Nummer, die der Nutzer in Lumora Sync gesehen hat, so findest
+du ihn wieder, wenn sich jemand auf GitHub darauf bezieht.
+
+Jede ZIP enthält `LUMORA/lumora.log`, `LUMORA/boot.log` und `LUMORA/settings.txt` (soweit
+vorhanden), `info.json` (Betriebssystem, freier Speicher, Spiele je System) und bei Bedarf `note.txt`.
+
+## Grenzen des kostenlosen Tarifs
+
+Workers KV erlaubt 1000 neue Berichte pro Tag und 1 GB Speicher. Ein Bericht hat meist nur einige
+KB, höchstens 2 MB. Wird es je knapp, lässt sich die Ablage auf R2 umstellen.
