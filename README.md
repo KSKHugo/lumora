@@ -64,6 +64,8 @@ Fertig:
 - Eigene Schrift (Inter, für Japanisch Noto Sans JP, eingebettet) – unabhängig von den PSP-Systemschriften
 - Oberfläche auf Deutsch, Englisch, Spanisch, Französisch und Japanisch (folgt der Systemsprache)
 - Favoritenliste über alle Systeme, optionaler Autostart beim Einschalten (ARK-5)
+- Suche über alle Systeme mit Bildschirmtastatur (△ oder SELECT), Treffer schon beim Tippen
+- Lumora Sync: schnelles Kopieren auch großer Sammlungen (Prüfsummen-Cache statt Zurücklesen), Cover parallel, Beschreibungen gebündelt; „Problem melden“ verpackt die PSP-Protokolle anonymisiert als ZIP
 
 | ROM-Liste | PSP-Spiele vom Memory Stick |
 |---|---|

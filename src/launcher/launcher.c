@@ -91,7 +91,7 @@ static char s_base[FS_PATH_MAX];     /* Ordner der Launcher-EBOOT */
 
 /* ---------------------------------------------------------------- Zustand & Verlauf */
 
-typedef enum { SCR_HOME, SCR_LIST, SCR_PSP, SCR_DETAIL, SCR_SETTINGS } Screen;
+typedef enum { SCR_HOME, SCR_LIST, SCR_PSP, SCR_DETAIL, SCR_SETTINGS, SCR_SEARCH } Screen;
 static struct { Screen screen; int sys, row, focus_recent, recent_sel; } st = { SCR_HOME, SYS_DEFAULT, 0, 0, 0 };
 
 #define STATE_FILE   LUMORA_ROOT "/launcher.state"
@@ -103,11 +103,17 @@ typedef struct { char sys[8]; char path[256]; Image cover; int has_cover; char t
 static Recent s_recent[MAX_RECENT];
 static int s_recent_count;
 
-/* Zustand: Ansicht, System-Kennung, Zeile, PSP-Kategorie */
+/* Suche über alle Systeme (Zustand; Umsetzung weiter unten) */
+#define QUERY_MAX 32
+static char s_query[QUERY_MAX + 1];
+static int s_search_mode;   /* Spieleliste und Details zeigen die Suchtreffer */
+
+/* Zustand: Ansicht, System-Kennung, Zeile, PSP-Kategorie, Suche aktiv, Suchtext */
 static void save_state(void)
 {
-    char buf[64];
-    int n = snprintf(buf, sizeof(buf), "%d %s %d %d\n", (int)st.screen, s_sys[st.sys].id, st.row, s_psp_group);
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf), "%d %s %d %d %d %s\n", (int)st.screen, s_sys[st.sys].id, st.row, s_psp_group,
+                     s_search_mode, s_query);
     lm_fs_write_all(STATE_FILE, buf, (size_t)n);
 }
 
@@ -117,14 +123,15 @@ static void load_state(void)
     char *buf = lm_fs_read_all(STATE_FILE, &n);
     if (!buf)
         return;
-    char tmp[64];
+    char tmp[128];
     size_t k = n < sizeof(tmp) - 1 ? n : sizeof(tmp) - 1;
     memcpy(tmp, buf, k);
     tmp[k] = 0;
     free(buf);
-    int scr, row, grp = 0;
-    char id[8];
-    if (sscanf(tmp, "%d %7s %d %d", &scr, id, &row, &grp) < 3 || scr < 0 || scr > SCR_DETAIL)
+    int scr, row, grp = 0, search = 0;
+    char id[8], q[QUERY_MAX + 1] = "";
+    int got = sscanf(tmp, "%d %7s %d %d %d %32[^\r\n]", &scr, id, &row, &grp, &search, q);
+    if (got < 3 || scr < 0 || scr > SCR_SEARCH || scr == SCR_SETTINGS)
         return;
     for (int i = 0; i < NSYS; i++)
         if (strcmp(s_sys[i].id, id) == 0) {
@@ -132,6 +139,11 @@ static void load_state(void)
             st.sys = i;
             st.row = row < 0 ? 0 : row;
             s_psp_group = grp >= 0 && grp <= 2 ? grp : 0;
+            s_search_mode = got >= 5 && search && (st.screen == SCR_LIST || st.screen == SCR_SEARCH);
+            if (s_search_mode)
+                snprintf(s_query, sizeof(s_query), "%s", q);
+            else if (st.screen == SCR_SEARCH)
+                st.screen = SCR_HOME;
         }
 }
 
@@ -382,9 +394,16 @@ static int toggle_favorite(const char *sys_id, const char *path)
     return i < 0;
 }
 
+static void index_clear(void);
+static void index_add(int sys, int psp, const char *name, const char *display, unsigned long size);
+
+/* Spiele je System zählen und dabei das Suchverzeichnis aufbauen */
 static void count_all(void)
 {
     static FsEntry tmp[MAX_ROMS];
+    index_clear();
+    for (int k = 0; k < s_psp_count; k++)
+        index_add(sys_index(s_psp[k].group == PG_PS1 ? "PS1" : "PSP"), k, s_psp[k].title, s_psp[k].title, s_psp[k].size);
     for (int i = 0; i < NSYS; i++) {
         System *s = &s_sys[i];
         if (i == SYS_FAV)
@@ -400,6 +419,11 @@ static void count_all(void)
         rom_dir(s, dir, sizeof(dir));
         lm_fs_mkdirs(dir);
         s->count = lm_fs_list(dir, s->exts, tmp, MAX_ROMS);
+        for (int k = 0; k < s->count; k++) {
+            char stem[200];
+            lm_fs_stem(tmp[k].name, stem, sizeof(stem));
+            index_add(i, -1, tmp[k].name, stem, tmp[k].size);
+        }
     }
     build_fav_items();
 }
@@ -407,18 +431,26 @@ static void count_all(void)
 /* ---------------------------------------------------------------- Einträge der Spieleliste
  * Die Liste zeigt entweder die ROMs eines Systems (s_roms) oder die Favoriten (s_fav_items). */
 
-static int in_fav(void) { return st.sys == SYS_FAV; }
-static int item_count(void) { return in_fav() ? s_fav_item_count : s_rom_count; }
-static System *item_sys(int i) { return in_fav() ? &s_sys[s_fav_items[i].sys] : &s_sys[st.sys]; }
-static const PspGame *item_psp(int i) { return in_fav() && s_fav_items[i].psp >= 0 ? &s_psp[s_fav_items[i].psp] : NULL; }
-static unsigned long item_size(int i) { return in_fav() ? s_fav_items[i].size : s_roms[i].size; }
+/* Suchtreffer: gleiche Form wie die Favoriten-Einträge */
+#define MAX_HITS 500
+static FavItem s_hits[MAX_HITS];
+static int s_hit_count, s_hit_total;
+
+static int in_fav(void) { return !s_search_mode && st.sys == SYS_FAV; }
+/* Liste mit Einträgen aus mehreren Systemen (Favoriten oder Suchtreffer) */
+static int virt(void) { return s_search_mode || st.sys == SYS_FAV; }
+static const FavItem *vitem(int i) { return s_search_mode ? &s_hits[i] : &s_fav_items[i]; }
+static int item_count(void) { return s_search_mode ? s_hit_count : in_fav() ? s_fav_item_count : s_rom_count; }
+static System *item_sys(int i) { return virt() ? &s_sys[vitem(i)->sys] : &s_sys[st.sys]; }
+static const PspGame *item_psp(int i) { return virt() && vitem(i)->psp >= 0 ? &s_psp[vitem(i)->psp] : NULL; }
+static unsigned long item_size(int i) { return virt() ? vitem(i)->size : s_roms[i].size; }
 /* Dateiname bzw. Pfad für Cover und Spielinfos */
-static const char *item_file(int i) { return in_fav() ? s_fav_items[i].path : s_roms[i].name; }
+static const char *item_file(int i) { return virt() ? vitem(i)->path : s_roms[i].name; }
 
 static void item_path(int i, char *out, size_t n)
 {
-    if (in_fav()) {
-        snprintf(out, n, "%s", s_fav_items[i].path);
+    if (virt()) {
+        snprintf(out, n, "%s", vitem(i)->path);
     } else {
         char dir[FS_PATH_MAX];
         rom_dir(&s_sys[st.sys], dir, sizeof(dir));
@@ -428,8 +460,8 @@ static void item_path(int i, char *out, size_t n)
 
 static void item_name(int i, char *out, size_t n)
 {
-    if (in_fav())
-        snprintf(out, n, "%s", s_fav_items[i].name);
+    if (virt())
+        snprintf(out, n, "%s", vitem(i)->name);
     else
         lm_fs_stem(s_roms[i].name, out, n);
 }
@@ -574,6 +606,7 @@ static int launch_psp_game(const PspGame *g);
 static void open_system(void);
 static void open_detail(void);
 static void open_settings(void);
+static void open_search(void);
 static int launch_recent(const Recent *r);
 
 static void draw_home(void)
@@ -647,20 +680,24 @@ static void draw_home(void)
         lm_text_draw(FONT_REGULAR, tx, y + 28, 0.45f, on ? RGBA(0x0B, 0x0F, 0x26, 0xA0) : C_DIM, ALIGN_LEFT, sysname);
     }
 
-    static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
-    const char *const l[] = { T(T_OPEN), T(T_QUIT) };
+    static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_CIRCLE };
+    const char *const l[] = { T(T_OPEN), T(T_HINT_SEARCH), T(T_QUIT) };
     char right[96];
     if (s_recent_count)
         snprintf(right, sizeof(right), "%s · %s", T(T_HINT_RECENT), T(T_HINT_SETTINGS));
     else
         snprintf(right, sizeof(right), "%s", T(T_HINT_SETTINGS));
-    lm_theme_hints(2, g, l, right);
+    lm_theme_hints(3, g, l, right);
 }
 
 static void home_input(uint32_t k)
 {
     if (k & PSP_CTRL_START) {
         open_settings();
+        return;
+    }
+    if (k & (PSP_CTRL_TRIANGLE | PSP_CTRL_SELECT)) {
+        open_search();
         return;
     }
     if (st.focus_recent) {
@@ -694,6 +731,7 @@ static void open_system(void)
     System *s = &s_sys[st.sys];
     st.row = 0;
     s_detail_row = -1;
+    s_search_mode = 0;
     if (st.sys == SYS_FAV) {
         build_fav_items();
         st.screen = SCR_LIST;
@@ -726,14 +764,25 @@ static void draw_list(void)
 {
     System *s = &s_sys[st.sys];
     int count = item_count();
-    lm_theme_background(lerp_color(C_NAVY_TOP, s->c1, 0.35f), C_NAVY_BOT);
     char sub[128], games[32];
-    games_label(count, games, sizeof(games));
-    snprintf(sub, sizeof(sub), "· %s · %s", games, s->core_name);
-    lm_theme_header(s->name, sub);
+    if (s_search_mode) {
+        System *cs = count ? item_sys(st.row < count ? st.row : 0) : s;
+        lm_theme_background(lerp_color(C_NAVY_TOP, cs->c1, 0.30f), C_NAVY_BOT);
+        games_label(s_hit_total, games, sizeof(games));
+        snprintf(sub, sizeof(sub), "· \"%s\" · %s", s_query, games);
+        lm_text_fit(FONT_REGULAR, 0.55f, sub, sizeof(sub), 300);
+        lm_theme_header(T(T_SEARCH), sub);
+    } else {
+        lm_theme_background(lerp_color(C_NAVY_TOP, s->c1, 0.35f), C_NAVY_BOT);
+        games_label(count, games, sizeof(games));
+        snprintf(sub, sizeof(sub), "· %s · %s", games, s->core_name);
+        lm_theme_header(s->name, sub);
+    }
 
     if (count == 0) {
-        if (in_fav()) {
+        if (s_search_mode) {
+            lm_text_draw(FONT_BOLD, 240, 130, 0.8f, C_TEXT, ALIGN_CENTER, T(T_SEARCH_NONE));
+        } else if (in_fav()) {
             lm_text_draw(FONT_BOLD, 240, 120, 0.8f, C_TEXT, ALIGN_CENTER, s->name);
             lm_text_draw(FONT_REGULAR, 240, 144, 0.6f, C_MUTED, ALIGN_CENTER, T(T_NO_FAVS));
         } else {
@@ -755,7 +804,7 @@ static void draw_list(void)
             char name[200], path[FS_PATH_MAX];
             item_name(idx, name, sizeof(name));
             float tx = 18, maxw = 254;
-            if (in_fav()) {
+            if (virt()) {
                 /* System-Kürzel rechts in der Zeile */
                 const char *sid = item_sys(idx)->id;
                 float sw = lm_text_width(FONT_REGULAR, 0.45f, sid);
@@ -806,7 +855,7 @@ static void draw_list(void)
             snprintf(line, sizeof(line), "%s · %s", pc_format_name(g->format), size);
             lm_text_draw(FONT_REGULAR, 296, y + 15, 0.48f, C_DIM, ALIGN_LEFT, line);
         } else {
-            if (in_fav()) {
+            if (virt()) {
                 lm_text_draw(FONT_REGULAR, 296, y, 0.52f, C_MUTED, ALIGN_LEFT, is->name);
                 y += 15;
             }
@@ -816,7 +865,7 @@ static void draw_list(void)
                 lm_text_draw(FONT_REGULAR, 296, y, 0.52f, C_MUTED, ALIGN_LEFT, line);
                 y += 15;
             }
-            if (fresh && s_has_meta && s_meta.developer[0] && !in_fav()) {
+            if (fresh && s_has_meta && s_meta.developer[0] && !virt()) {
                 snprintf(line, sizeof(line), "%s", s_meta.developer);
                 lm_text_fit(FONT_REGULAR, 0.52f, line, sizeof(line), 176);
                 lm_text_draw(FONT_REGULAR, 296, y, 0.52f, C_MUTED, ALIGN_LEFT, line);
@@ -864,7 +913,8 @@ static void launch_item(int i)
 
 static void list_input(uint32_t k)
 {
-    if (k & PSP_CTRL_CIRCLE) { st.screen = SCR_HOME; return; }
+    if (k & PSP_CTRL_CIRCLE) { st.screen = s_search_mode ? SCR_SEARCH : SCR_HOME; return; }
+    if ((k & PSP_CTRL_SELECT) && !s_search_mode) { open_search(); return; }
     int count = item_count();
     if (count == 0)
         return;
@@ -944,7 +994,10 @@ static void draw_detail(void)
     System *s = item_sys(st.row);
     const PspGame *g = item_psp(st.row);
     lm_theme_background(lerp_color(C_NAVY_TOP, s->c1, 0.45f), C_NAVY_BOT);
-    lm_theme_header(s_sys[st.sys].name, in_fav() ? s->name : NULL);
+    if (s_search_mode)
+        lm_theme_header(T(T_SEARCH), s->name);
+    else
+        lm_theme_header(s_sys[st.sys].name, in_fav() ? s->name : NULL);
 
     /* Cover links */
     if (s_has_cover) {
@@ -1189,6 +1242,7 @@ static void draw_psp(void)
 static void psp_input(uint32_t k)
 {
     if (k & PSP_CTRL_CIRCLE) { st.screen = SCR_HOME; return; }
+    if (k & PSP_CTRL_SELECT) { open_search(); return; }
     if (k & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) {
         int dir = (k & PSP_CTRL_RTRIGGER) ? 1 : -1;
         s_psp_group = (s_psp_group + dir + 3) % 3;   /* PSP → PS1 → Homebrew */
@@ -1207,6 +1261,382 @@ static void psp_input(uint32_t k)
     }
     if (k & PSP_CTRL_CROSS)
         launch_psp_game(&s_psp[s_view[st.row]]);
+}
+
+/* ---------------------------------------------------------------- Suche über alle Systeme
+ * Beim Start entsteht ein Verzeichnis aller Spiele (ROM-Dateinamen und Titel der PSP-/PS1-Inhalte).
+ * Gesucht wird ohne Groß-/Kleinschreibung, Akzente und Satzzeichen; jedes eingegebene Wort muss
+ * vorkommen. Treffer am Namensanfang zuerst, dann Treffer an Wortanfängen, dann der Rest. */
+
+typedef struct { uint8_t sys; int16_t psp; uint32_t name, norm; unsigned long size; } SearchEntry;
+static SearchEntry *s_idx;
+static int s_idx_count, s_idx_cap;
+static char *s_arena;
+static size_t s_arena_len, s_arena_cap;
+static int *s_match, s_match_cap;
+static uint8_t *s_rank;
+
+static void index_clear(void)
+{
+    s_idx_count = 0;
+    s_arena_len = 0;
+}
+
+static uint32_t arena_add(const char *str)
+{
+    size_t len = strlen(str) + 1;
+    if (s_arena_len + len > s_arena_cap) {
+        size_t cap = s_arena_cap ? s_arena_cap * 2 : 64 * 1024;
+        while (cap < s_arena_len + len)
+            cap *= 2;
+        char *a = realloc(s_arena, cap);
+        if (!a)
+            return UINT32_MAX;
+        s_arena = a;
+        s_arena_cap = cap;
+    }
+    memcpy(s_arena + s_arena_len, str, len);
+    uint32_t off = (uint32_t)s_arena_len;
+    s_arena_len += len;
+    return off;
+}
+
+/* Für den Vergleich: Kleinbuchstaben, Akzente weg (é → e), Apostrophe weg, alles andere wird zu
+ * einem Leerzeichen. Das Ergebnis beginnt mit einem Leerzeichen, damit " wort" Wortanfänge findet. */
+static void search_norm(const char *in, char *out, size_t cap)
+{
+    /* U+00C0 … U+00FF (UTF-8 C3 80 … C3 BF) */
+    static const char fold[] = "aaaaaaaceeeeiiiidnooooo ouuuuyts" "aaaaaaaceeeeiiiidnooooo ouuuuyty";
+    size_t n = 0;
+    int sep = 1;
+    if (cap < 2) {
+        if (cap)
+            out[0] = 0;
+        return;
+    }
+    out[n++] = ' ';
+    for (const unsigned char *p = (const unsigned char *)in; *p && n < cap - 1; p++) {
+        unsigned char c = *p;
+        char o;
+        if (c >= 'A' && c <= 'Z')
+            o = (char)(c + 32);
+        else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+            o = (char)c;
+        else if (c == '\'')
+            continue;
+        else if (c == 0xE2 && p[1] == 0x80 && p[2] == 0x99) {   /* ’ */
+            p += 2;
+            continue;
+        } else if (c == 0xC3 && p[1] >= 0x80 && p[1] <= 0xBF)
+            o = fold[*++p - 0x80];
+        else if (c >= 0x80)
+            o = (char)c;   /* andere Schriften bleiben unverändert */
+        else
+            o = ' ';
+        if (o == ' ') {
+            if (!sep)
+                out[n++] = ' ';
+            sep = 1;
+            continue;
+        }
+        out[n++] = o;
+        sep = 0;
+    }
+    if (n > 1 && out[n - 1] == ' ')
+        n--;
+    out[n] = 0;
+}
+
+static void index_add(int sys, int psp, const char *name, const char *display, unsigned long size)
+{
+    if (sys < 0)
+        return;
+    if (s_idx_count == s_idx_cap) {
+        int cap = s_idx_cap ? s_idx_cap * 2 : 1024;
+        SearchEntry *e = realloc(s_idx, (size_t)cap * sizeof(SearchEntry));
+        if (!e)
+            return;
+        s_idx = e;
+        s_idx_cap = cap;
+    }
+    char norm[256];
+    search_norm(display, norm, sizeof(norm));
+    uint32_t a = arena_add(name), b = arena_add(norm);
+    if (a == UINT32_MAX || b == UINT32_MAX)
+        return;
+    s_idx[s_idx_count++] = (SearchEntry){ (uint8_t)sys, (int16_t)psp, a, b, size };
+}
+
+static int cmp_match(const void *pa, const void *pb)
+{
+    int a = *(const int *)pa, b = *(const int *)pb;
+    if (s_rank[a] != s_rank[b])
+        return s_rank[a] - s_rank[b];
+    int c = strcasecmp(s_arena + s_idx[a].name, s_arena + s_idx[b].name);
+    return c ? c : s_idx[a].sys - s_idx[b].sys;
+}
+
+static void run_search(void)
+{
+    s_hit_count = s_hit_total = 0;
+    char q[96];
+    search_norm(s_query, q, sizeof(q));
+    if (!q[1] || !s_idx_count)
+        return;
+    if (s_match_cap < s_idx_count) {
+        free(s_match);
+        free(s_rank);
+        s_match = malloc((size_t)s_idx_count * sizeof(int));
+        s_rank = malloc((size_t)s_idx_count);
+        s_match_cap = s_match && s_rank ? s_idx_count : 0;
+        if (!s_match_cap)
+            return;
+    }
+    /* Wörter der Anfrage, jeweils mit führendem Leerzeichen (für den Wortanfang) */
+    char words[8][QUERY_MAX + 2];
+    int nw = 0;
+    for (char *p = q; *p && nw < 8;) {
+        char *e = strchr(p + 1, ' ');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len > 1 && len < sizeof(words[0])) {
+            memcpy(words[nw], p, len);
+            words[nw++][len] = 0;
+        }
+        p += len;
+    }
+    size_t qlen = strlen(q);
+    int nm = 0;
+    for (int i = 0; i < s_idx_count; i++) {
+        const char *norm = s_arena + s_idx[i].norm;
+        int ok = 1, all_starts = 1;
+        for (int w = 0; w < nw && ok; w++) {
+            if (!strstr(norm, words[w]))
+                all_starts = 0, ok = strstr(norm, words[w] + 1) != NULL;
+        }
+        if (!ok)
+            continue;
+        s_rank[i] = strncmp(norm, q, qlen) == 0 ? 0 : all_starts ? 1 : 2;
+        s_match[nm++] = i;
+    }
+    qsort(s_match, (size_t)nm, sizeof(int), cmp_match);
+    s_hit_total = nm;
+    for (int m = 0; m < nm && s_hit_count < MAX_HITS; m++) {
+        const SearchEntry *e = &s_idx[s_match[m]];
+        FavItem *it = &s_hits[s_hit_count++];
+        it->sys = e->sys;
+        it->psp = e->psp;
+        it->size = e->size;
+        if (e->psp >= 0) {
+            snprintf(it->path, sizeof(it->path), "%s", s_psp[e->psp].path);
+            snprintf(it->name, sizeof(it->name), "%s", s_psp[e->psp].title);
+        } else {
+            char dir[FS_PATH_MAX];
+            rom_dir(&s_sys[e->sys], dir, sizeof(dir));
+            snprintf(it->path, sizeof(it->path), "%s/%s", dir, s_arena + e->name);
+            lm_fs_stem(s_arena + e->name, it->name, sizeof(it->name));
+        }
+    }
+}
+
+/* Bildschirmtastatur: fünf Zeilen à zehn Spalten; Sondertasten sind breiter. */
+enum { KEY_SPACE = 1, KEY_DEL, KEY_CLEAR, KEY_OK };
+typedef struct { char ch; uint8_t row, col, span; } Key;
+static Key s_keys[48];
+static int s_key_count, s_kb_row, s_kb_col, s_blink;
+
+#define KB_X 12.0f
+#define KB_Y 64.0f
+#define KB_CW 26.0f
+#define KB_CH 24.0f
+
+static void kb_init(void)
+{
+    static const char *rows[] = { "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789" };
+    s_key_count = 0;
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; rows[r][c]; c++)
+            s_keys[s_key_count++] = (Key){ rows[r][c], (uint8_t)r, (uint8_t)c, 1 };
+    s_keys[s_key_count++] = (Key){ KEY_SPACE, 3, 6, 2 };
+    s_keys[s_key_count++] = (Key){ KEY_DEL, 3, 8, 2 };
+    s_keys[s_key_count++] = (Key){ KEY_CLEAR, 4, 0, 4 };
+    s_keys[s_key_count++] = (Key){ KEY_OK, 4, 4, 6 };
+}
+
+static const Key *key_at(int row, int col)
+{
+    for (int i = 0; i < s_key_count; i++)
+        if (s_keys[i].row == row && col >= s_keys[i].col && col < s_keys[i].col + s_keys[i].span)
+            return &s_keys[i];
+    return NULL;
+}
+
+static void open_search(void)
+{
+    if (!s_key_count)
+        kb_init();
+    s_search_mode = 1;
+    st.screen = SCR_SEARCH;
+    st.row = 0;
+    s_detail_row = -1;
+    run_search();
+}
+
+static void search_show_results(void)
+{
+    lm_fs_log("[Lumora] Suche \"%s\": %d Treffer (Verzeichnis: %d Spiele)\n", s_query, s_hit_total, s_idx_count);
+    if (s_hit_count == 0) {
+        toast(T(s_query[0] ? T_SEARCH_NONE : T_SEARCH_PROMPT));
+        return;
+    }
+    st.row = 0;
+    s_detail_row = -1;
+    st.screen = SCR_LIST;
+}
+
+static void search_type(int ch)
+{
+    size_t len = strlen(s_query);
+    if (ch == KEY_DEL) {
+        if (len)
+            s_query[len - 1] = 0;
+    } else if (ch == KEY_CLEAR) {
+        s_query[0] = 0;
+    } else if (ch == KEY_SPACE) {
+        if (len && s_query[len - 1] != ' ' && len < QUERY_MAX)
+            strcat(s_query, " ");
+    } else if (len < QUERY_MAX) {
+        s_query[len] = (char)ch;
+        s_query[len + 1] = 0;
+    }
+    s_blink = 0;
+    run_search();
+}
+
+static void search_input(uint32_t k)
+{
+    if (k & PSP_CTRL_CIRCLE) {
+        s_search_mode = 0;
+        st.screen = SCR_HOME;
+        return;
+    }
+    if (k & PSP_CTRL_START) { search_show_results(); return; }
+    if (k & PSP_CTRL_SELECT) search_type(KEY_CLEAR);
+    if (k & PSP_CTRL_SQUARE) search_type(KEY_DEL);
+    if (k & PSP_CTRL_TRIANGLE) search_type(KEY_SPACE);
+    const Key *cur = key_at(s_kb_row, s_kb_col);
+    if (!cur) {
+        s_kb_row = s_kb_col = 0;
+        cur = key_at(0, 0);
+    }
+    if (k & PSP_CTRL_LEFT) {
+        int c = cur->col - 1;
+        if (c < 0) {   /* ans Ende der Zeile */
+            c = 9;
+            while (c > 0 && !key_at(s_kb_row, c))
+                c--;
+        }
+        s_kb_col = key_at(s_kb_row, c)->col;
+    }
+    if (k & PSP_CTRL_RIGHT) {
+        int c = cur->col + cur->span;
+        s_kb_col = key_at(s_kb_row, c) ? c : 0;
+    }
+    if (k & (PSP_CTRL_UP | PSP_CTRL_DOWN)) {
+        int col = s_kb_col;
+        s_kb_row = (s_kb_row + ((k & PSP_CTRL_UP) ? 4 : 1)) % 5;
+        while (col > 0 && !key_at(s_kb_row, col))   /* kürzere Zeile */
+            col--;
+        s_kb_col = col;
+    }
+    if (k & PSP_CTRL_CROSS) {
+        cur = key_at(s_kb_row, s_kb_col);
+        if (cur->ch == KEY_OK)
+            search_show_results();
+        else
+            search_type(cur->ch);
+    }
+}
+
+static void draw_search(void)
+{
+    lm_theme_background(C_NAVY_TOP, C_NAVY_BOT);
+    char sub[64];
+    snprintf(sub, sizeof(sub), "· %s", T(T_SYS_FAV_SUB));
+    lm_theme_header(T(T_SEARCH), sub);
+
+    /* Suchfeld */
+    lm_gfx_rect(12, 30, 456, 26, RGBA(0, 0, 0, 0x78));
+    lm_gfx_rect_hgrad(12, 55, 456, 1, C_CYAN, C_PINK);
+    float x = 22;
+    if (s_query[0]) {
+        x = lm_text_draw(FONT_BOLD, 22, 49, 0.72f, C_TEXT, ALIGN_LEFT, s_query) + 2;
+        char hits[32];
+        games_label(s_hit_total, hits, sizeof(hits));
+        lm_text_draw(FONT_REGULAR, 460, 48, 0.55f, s_hit_total ? C_CYAN : C_PINK, ALIGN_RIGHT, s_hit_total ? hits : T(T_SEARCH_NONE));
+    } else {
+        lm_text_draw(FONT_REGULAR, 30, 48, 0.58f, C_DIM, ALIGN_LEFT, T(T_SEARCH_PROMPT));
+    }
+    if ((s_blink++ / 30) % 2 == 0)
+        lm_gfx_rect(x, 35, 2, 16, C_CYAN);
+
+    /* Tastatur */
+    for (int i = 0; i < s_key_count; i++) {
+        const Key *key = &s_keys[i];
+        int on = key->row == s_kb_row && s_kb_col >= key->col && s_kb_col < key->col + key->span;
+        float kx = KB_X + key->col * KB_CW, ky = KB_Y + key->row * KB_CH;
+        float kw = key->span * KB_CW - 3, kh = KB_CH - 3;
+        if (on) {
+            lm_gfx_rect(kx, ky, kw, kh, RGBA(0xFF, 0xFF, 0xFF, 0xF2));
+            lm_gfx_rect_hgrad(kx, ky + kh - 2, kw, 2, C_CYAN, C_PINK);
+        } else {
+            lm_gfx_rect(kx, ky, kw, kh, key->ch == KEY_OK ? RGBA(0x38, 0xE1, 0xFF, 0x30) : RGBA(0xFF, 0xFF, 0xFF, 0x14));
+        }
+        char label[48];
+        float size = 0.62f;
+        FontKind f = FONT_BOLD;
+        if (key->ch >= ' ' + 1 && key->ch < 127) {
+            label[0] = key->ch;
+            label[1] = 0;
+        } else {
+            static const TextId ids[] = { 0, T_KEY_SPACE, T_KEY_DEL, T_KEY_CLEAR, T_KEY_OK };
+            snprintf(label, sizeof(label), "%s", T(ids[(int)key->ch]));
+            size = 0.48f;
+            f = key->ch == KEY_OK ? FONT_BOLD : FONT_REGULAR;
+            lm_text_fit(f, size, label, sizeof(label), kw - 6);
+        }
+        lm_text_draw(f, kx + kw / 2, ky + kh / 2 + 5, size, on ? C_INK : C_TEXT, ALIGN_CENTER, label);
+    }
+
+    /* Treffer als Vorschau */
+    const float rx = 290, rw = 178;
+    lm_text_draw(FONT_BOLD, rx, KB_Y + 8, 0.45f, C_DIM, ALIGN_LEFT, T(T_SEARCH_HITS));
+    int shown = s_hit_count < 6 ? s_hit_count : 6;
+    for (int i = 0; i < shown; i++) {
+        float y = KB_Y + 14 + i * 17;
+        const FavItem *it = &s_hits[i];
+        const System *hs = &s_sys[it->sys];
+        lm_gfx_rect(rx, y + 2, 3, 13, hs->c1);
+        float sw = lm_text_width(FONT_REGULAR, 0.42f, hs->id);
+        lm_text_draw(FONT_REGULAR, rx + rw, y + 13, 0.42f, C_DIM, ALIGN_RIGHT, hs->id);
+        char name[160];
+        snprintf(name, sizeof(name), "%s", it->name);
+        lm_text_fit(FONT_REGULAR, 0.5f, name, sizeof(name), rw - sw - 14);
+        lm_text_draw(FONT_REGULAR, rx + 8, y + 13, 0.5f, C_TEXT, ALIGN_LEFT, name);
+    }
+    if (s_hit_total > shown) {
+        char more[48];
+        snprintf(more, sizeof(more), T(T_SEARCH_MORE), s_hit_total - shown);
+        lm_text_draw(FONT_REGULAR, rx + 8, KB_Y + 14 + shown * 17 + 13, 0.48f, C_CYAN, ALIGN_LEFT, more);
+    } else if (!s_hit_count) {
+        char tip[160];
+        snprintf(tip, sizeof(tip), "%s", T(s_query[0] ? T_SEARCH_NONE : T_SEARCH_TIP));
+        lm_text_fit(FONT_REGULAR, 0.48f, tip, sizeof(tip), rw);
+        lm_text_draw(FONT_REGULAR, rx, KB_Y + 27, 0.48f, C_MUTED, ALIGN_LEFT, tip);
+    }
+
+    static const ButtonGlyph gl[] = { BTN_CROSS, BTN_SQUARE, BTN_CIRCLE };
+    const char *const l[] = { T(T_KEY_TYPE), T(T_KEY_DEL), T(T_BACK) };
+    lm_theme_hints(3, gl, l, T(T_HINT_RESULTS));
 }
 
 /* ---------------------------------------------------------------- Einstellungen */
@@ -1417,11 +1847,23 @@ int main(int argc, char *argv[])
     }
     load_state();
     s_anim = (float)st.sys;
-    if (st.screen == SCR_LIST)
-        { int row = st.row; open_system(); st.row = row < item_count() ? row : 0; }
-    else if (st.screen == SCR_SETTINGS)
+    if (s_search_mode) {   /* zurück aus einem Spiel, das über die Suche gestartet wurde */
+        int row = st.row;
+        Screen scr = st.screen;
+        open_search();
+        if (scr == SCR_LIST && s_hit_count > 0) {
+            st.screen = SCR_LIST;
+            st.row = row < s_hit_count ? row : 0;
+        }
+    } else if (st.screen == SCR_LIST) {
+        int row = st.row;
+        open_system();
+        st.row = row < item_count() ? row : 0;
+    } else if (st.screen == SCR_SETTINGS) {
         st.screen = SCR_HOME;
-    lm_fs_log("[Lumora] %d PSP-Inhalte, %d Favoriten gefunden\n", s_psp_count, s_fav_item_count);
+    }
+    lm_fs_log("[Lumora] %d PSP-Inhalte, %d Favoriten, Suchverzeichnis %d Spiele (%u KB)\n", s_psp_count, s_fav_item_count,
+              s_idx_count, (unsigned)((s_arena_len + (size_t)s_idx_count * sizeof(SearchEntry)) >> 10));
 
     /* Entwickler-Selbsttest: Datei ms0:/LUMORA/launcher-selftest spielt eine feste Tastenfolge ab. */
     if (lm_fs_exists(LUMORA_ROOT "/launcher-selftest")) {
@@ -1460,11 +1902,39 @@ int main(int argc, char *argv[])
         int detail = txt && n >= 6 && memcmp(txt, "detail", 6) == 0;
         int cross = txt && n >= 5 && memcmp(txt, "cross", 5) == 0;   /* in aktueller Liste ✕ drücken */
         int fav = txt && n >= 3 && memcmp(txt, "fav", 3) == 0;
+        int search = txt && n >= 6 && memcmp(txt, "search", 6) == 0;
         static const InputStep cross_script[] = { { 60, 61, PSP_CTRL_CROSS } };
+        /* Variante "search": Suche öffnen, „TEST“ tippen, □ löscht ein Zeichen, wieder ergänzen,
+         * Ergebnisse, zweiter Treffer, Details, zurück bis zur Tastatur */
+        static const InputStep search_script[] = {
+            { 40, 41, PSP_CTRL_TRIANGLE },                             /* Suche */
+            { 80, 81, PSP_CTRL_DOWN }, { 95, 96, PSP_CTRL_LEFT },      /* → T */
+            { 110, 111, PSP_CTRL_CROSS },
+            { 125, 126, PSP_CTRL_UP },                                 /* → J */
+            { 140, 141, PSP_CTRL_LEFT }, { 150, 151, PSP_CTRL_LEFT }, { 160, 161, PSP_CTRL_LEFT },
+            { 170, 171, PSP_CTRL_LEFT }, { 180, 181, PSP_CTRL_LEFT },  /* → E */
+            { 195, 196, PSP_CTRL_CROSS },
+            { 210, 211, PSP_CTRL_DOWN },                               /* → O */
+            { 225, 226, PSP_CTRL_RIGHT }, { 235, 236, PSP_CTRL_RIGHT }, { 245, 246, PSP_CTRL_RIGHT },
+            { 255, 256, PSP_CTRL_RIGHT },                              /* → S */
+            { 270, 271, PSP_CTRL_CROSS },
+            { 285, 286, PSP_CTRL_RIGHT }, { 300, 301, PSP_CTRL_CROSS },/* T */
+            { 315, 316, PSP_CTRL_SQUARE },                             /* löschen */
+            { 330, 331, PSP_CTRL_CROSS },                              /* T wieder */
+            { 420, 421, PSP_CTRL_START },                              /* Ergebnisse */
+            { 500, 501, PSP_CTRL_DOWN },
+            { 600, 601, PSP_CTRL_TRIANGLE },                           /* Details */
+            { 700, 701, PSP_CTRL_CIRCLE }, { 760, 761, PSP_CTRL_CIRCLE },
+        };
         free(txt);
         sceIoRemove(LUMORA_ROOT "/launcher-selftest");
         if (cross) {
             lm_input_set_script(cross_script, 1);
+        } else if (search) {
+            lm_input_set_script(search_script, sizeof(search_script) / sizeof(search_script[0]));
+            st.screen = SCR_HOME;
+            s_search_mode = 0;
+            s_query[0] = 0;
         } else if (detail) {
             lm_input_set_script(detail_script, sizeof(detail_script) / sizeof(detail_script[0]));
         } else if (fav) {
@@ -1486,7 +1956,7 @@ int main(int argc, char *argv[])
     lm_input_wait_release();
     while (!g_quit) {
         if (st.screen != prev || (st.screen == SCR_PSP && s_psp_group != prev_group)) {
-            static const char *names[] = { "Start", "ROM-Liste", "PSP-Spiele", "Details", "Einstellungen" };
+            static const char *names[] = { "Start", "ROM-Liste", "PSP-Spiele", "Details", "Einstellungen", "Suche" };
             lm_fs_log("[Lumora] Ansicht: %s (System %s, Kategorie %d)\n", names[st.screen], s_sys[st.sys].id, s_psp_group);
             prev = st.screen;
             prev_group = s_psp_group;
@@ -1499,6 +1969,7 @@ int main(int argc, char *argv[])
         case SCR_PSP:  psp_input(k); break;
         case SCR_DETAIL: detail_input(k); break;
         case SCR_SETTINGS: settings_input(k); break;
+        case SCR_SEARCH: search_input(k); break;
         }
         lm_theme_tick();
         lm_gfx_begin(C_NAVY_BOT);
@@ -1508,6 +1979,7 @@ int main(int argc, char *argv[])
         case SCR_PSP:  draw_psp(); break;
         case SCR_DETAIL: draw_detail(); break;
         case SCR_SETTINGS: draw_settings(); break;
+        case SCR_SEARCH: draw_search(); break;
         }
         if (s_toast_t > 0) {
             lm_theme_toast(s_toast);

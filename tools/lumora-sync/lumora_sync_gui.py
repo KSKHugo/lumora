@@ -22,12 +22,15 @@ import json
 import os
 import pathlib
 import platform
+import secrets
 import shutil
 import string
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
+import uuid
 import webbrowser
 import zipfile
 import zlib
@@ -41,6 +44,13 @@ import lumora_sync as core  # noqa: E402
 
 PPSSPP_MS = pathlib.Path.home() / ".config" / "ppsspp"
 BACKUP_DIR = pathlib.Path.home() / "Documents" / "Lumora-Backups"
+REPORT_DIR = pathlib.Path.home() / "Documents" / "Lumora-Berichte"
+# Ziel für Fehlerberichte („Problem melden“). Leer = nur als ZIP speichern. Ein Discord-Webhook
+# (https://discord.com/api/webhooks/…) wird erkannt; jede andere Adresse bekommt ein multipart/form-data-POST
+# mit den Feldern id, note und file (ZIP). Zum Ausprobieren: Umgebungsvariable LUMORA_REPORT_URL.
+REPORT_URL = os.environ.get("LUMORA_REPORT_URL", "")
+REPORT_FILES = ("lumora.log", "boot.log", "settings.txt")
+REPORT_TAIL = 512 * 1024   # je Protokoll höchstens das letzte halbe MB
 # Im Release-Paket liegen Grafiken neben dem Skript und das fertige Lumora eine Ebene höher;
 # im Quellcode-Repository unter assets/ bzw. build/dist/.
 ASSETS = HERE / "assets" if (HERE / "assets").is_dir() else ROOT / "assets"
@@ -101,13 +111,42 @@ def count_files(folder: pathlib.Path, exts: set[str] | None = None, pattern: str
     return sum(1 for p in folder.glob(pattern) if p.is_file() and (exts is None or p.suffix[1:].lower() in exts))
 
 
+# Ob eine Infodatei eine Beschreibung enthält – gemerkt je Datei (Größe, Änderungszeit), damit die
+# Übersicht nicht bei jeder Abfrage alle Infodateien über USB liest.
+_TEXT_FLAGS: dict[str, tuple[int, float, bool]] = {}
+
+
+def has_text(meta: pathlib.Path) -> bool:
+    st = meta.stat()
+    e = _TEXT_FLAGS.get(str(meta))
+    if e and e[0] == st.st_size and e[1] == st.st_mtime:
+        return e[2]
+    flag = "\ndescription=" in meta.read_text(encoding="utf-8", errors="ignore")
+    _TEXT_FLAGS[str(meta)] = (st.st_size, st.st_mtime, flag)
+    return flag
+
+
+def prepare_volume(path: pathlib.Path) -> None:
+    """macOS: Spotlight soll die PSP nicht durchsuchen – das Indexieren liest jede neue Datei
+    gleich wieder über USB und bremst das Kopieren stark. Eine leere Datei .metadata_never_index
+    im Wurzelordner schaltet das ab (die PSP ignoriert sie)."""
+    if platform.system() != "Darwin":
+        return
+    flag = path / ".metadata_never_index"
+    try:
+        if not flag.exists():
+            flag.touch()
+    except OSError:
+        pass
+
+
 def summary(root: pathlib.Path) -> dict:
     lum = root / "LUMORA"
     systems = []
     for sid, name in SYSTEM_NAMES.items():
         roms = count_files(lum / "ROMS" / sid, core.ROM_EXT)
         metas = list((lum / "META" / sid).glob("*.txt")) if (lum / "META" / sid).is_dir() else []
-        texts = sum(1 for m in metas if "\ndescription=" in m.read_text(encoding="utf-8", errors="ignore"))
+        texts = sum(1 for m in metas if has_text(m))
         systems.append({"id": sid, "name": name, "roms": roms, "meta": len(metas),
                         "covers": count_files(lum / "COVERS" / sid, {"png"}), "texts": texts})
     psp_games = count_files(root / "ISO", {"iso", "cso", "zso"}, "**/*")
@@ -180,27 +219,38 @@ def import_file(root: pathlib.Path, name: str, data: bytes) -> list[dict]:
 
 
 def store(root: pathlib.Path, folder: str, name: str, data: bytes, kind: str) -> dict:
+    """Datei ablegen, wenn sie noch nicht da ist. Für den Vergleich mit gleich großen Dateien dient der
+    Prüfsummen-Cache: Früher wurde jede gleich große Datei vom Memory Stick zurückgelesen – bei
+    GBA-ROMs (meist 4, 8, 16 oder 32 MB) wurde das Kopieren dadurch mit jeder Datei langsamer."""
     dest_dir = root / folder
     dest_dir.mkdir(parents=True, exist_ok=True)
-    crc = zlib.crc32(data) & 0xFFFFFFFF
+    cache = core.cache_for(root)
+    crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
     for existing in dest_dir.iterdir():
-        if existing.is_file() and existing.stat().st_size == len(data) and zlib.crc32(existing.read_bytes()) & 0xFFFFFFFF == crc:
-            return result(name, "duplicate", "dup_as", existing.name, kind)
+        try:
+            if existing.is_file() and not existing.name.endswith(".part") and existing.stat().st_size == len(data) \
+                    and cache.get(existing)[0] == crc:
+                return result(name, "duplicate", "dup_as", existing.name, kind)
+        except OSError:
+            continue
     dest = dest_dir / name
     n = 2
     while dest.exists():
         dest = dest_dir / f"{pathlib.Path(name).stem} ({n}){pathlib.Path(name).suffix}"
         n += 1
     tmp = dest.with_suffix(dest.suffix + ".part")
-    tmp.write_bytes(data)
-    tmp.rename(dest)
+    with core.DISK:
+        tmp.write_bytes(data)
+        tmp.rename(dest)
+    cache.put(dest, data, kind)
     return result(name, "new", "path", str(dest.relative_to(root)), kind)
 
 
 # ---------------------------------------------------------------- Hintergrundaufgaben
 
 # Anteil eines Spiels, der beim Beginn eines Schritts schon erledigt ist (für einen gleichmäßigen Balken).
-STEP_FRAC = {"lookup": 0.03, "text": 0.1}
+# Reihenfolge: erkennen → Cover (Durchgang 1, parallel) → Beschreibung (Durchgang 2, nacheinander).
+STEP_FRAC = {"lookup": 0.03, "text": 0.5}
 
 
 class Job:
@@ -221,6 +271,8 @@ class Job:
         self.idle = threading.Event()
         self.idle.set()
         self.t0 = self.t_work = self.t_end = 0.0
+        self.inflight: dict[str, float] = {}
+        self.u0 = 0.0   # bei t_work schon erledigte Einheiten
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -231,9 +283,10 @@ class Job:
             units = p.get("index", 0) + p.get("frac", 0.0)
             total = p.get("total", 0)
             worked = now - self.t_work
+            rate_units = units - self.u0
             # Restzeit erst schätzen, wenn genug gemessen wurde
-            if self.running and total and units >= 0.5 and worked >= 2:
-                p["eta"] = round(worked / units * max(total - units, 0), 1)
+            if self.running and total and rate_units >= 0.5 and worked >= 2:
+                p["eta"] = round(worked / rate_units * max(total - units, 0), 1)
             return {"id": self.id, "running": self.running, "kind": self.kind, "progress": p, "log": self.log[-14:]}
 
     def start(self, kind: str, fn) -> bool:
@@ -273,21 +326,44 @@ class Job:
         with self.lock:
             p = self.progress
             t = e["type"]
+            # Mehrere Spiele laufen gleichzeitig: index = fertige Spiele, frac = Summe der Anteile der
+            # gerade bearbeiteten Spiele; angezeigt wird das zuletzt aktive Spiel.
+            inflight = self.inflight
             if t == "start":
                 self.progress = {"unit": "games", "total": e["total"], "games": e["games"], "index": 0, "frac": 0.0,
-                                 "stats": e["stats"], "cover_frac": 0.55 if e.get("texts", True) else 0.1}
+                                 "stats": e["stats"], "cover_frac": 0.1}
+                inflight.clear()
                 self.t_work = time.monotonic()
+                self.u0 = 0.0
             elif t == "rom":
-                p.update(index=e["index"], frac=0.0, system=SYSTEM_NAMES.get(e["system"], e["system"]),
-                         file=e["file"], step="", step_args={})
+                inflight[e["file"]] = 0.0
+                p.update(system=SYSTEM_NAMES.get(e["system"], e["system"]), file=e["file"], step="", step_args={},
+                         frac=sum(inflight.values()))
             elif t == "step":
-                p.update(step=e["step"], step_args={k: v for k, v in e.items() if k not in ("type", "step")})
-                if e["step"] == "cover":
-                    p["frac"] = p.get("cover_frac", 0.55)
-                elif e["step"] in STEP_FRAC:
-                    p["frac"] = STEP_FRAC[e["step"]]
+                p.update(step=e["step"], step_args={k: v for k, v in e.items()
+                                                    if k not in ("type", "step", "system", "file", "clear")})
+                if e.get("clear"):   # Spiel erkannt – bis zur eigentlichen Arbeit nicht mehr „in Arbeit“
+                    inflight.pop(e["file"], None)
+                    p["frac"] = sum(inflight.values())
+                elif "file" in e:
+                    p.update(system=SYSTEM_NAMES.get(e["system"], e["system"]), file=e["file"])
+                    if e["step"] == "cover":
+                        inflight[e["file"]] = p.get("cover_frac", 0.55)
+                    elif e["step"] in STEP_FRAC:
+                        inflight[e["file"]] = STEP_FRAC[e["step"]]
+                    p["frac"] = sum(inflight.values())
+                else:   # Datenbank bzw. Wikipedia: Restzeit ab hier neu messen
+                    p.update(file="", system="")
+                    self.t_work = time.monotonic()
+                    self.u0 = p.get("index", 0) + p.get("frac", 0.0)
+            elif t == "stats":
+                p["stats"] = e["stats"]
             elif t == "done":
-                p.update(index=e["index"] + 1, frac=0.0, step="", stats=e.get("stats", p.get("stats")))
+                inflight.pop(e["file"], None)
+                p.update(index=e.get("completed", e["index"] + 1), frac=sum(inflight.values()),
+                         stats=e.get("stats", p.get("stats")))
+                if not inflight:
+                    p["step"] = ""
                 if not e.get("skipped"):
                     marks = [x for x, ok in (("recognized", e.get("recognized")), ("cover", e.get("cover")),
                                              ("text", e.get("text"))) if ok]
@@ -357,6 +433,106 @@ def notify(title: str, body: str) -> bool:
     except OSError:
         pass
     return False
+
+
+# ---------------------------------------------------------------- Fehlerberichte („Problem melden“)
+
+def anonymize(text: str, root: pathlib.Path) -> str:
+    """Pfade mit Benutzer- oder Laufwerksnamen unkenntlich machen."""
+    for path, mark in ((str(root), "<MemoryStick>"), (str(pathlib.Path.home()), "~")):
+        if path and path not in ("/", "."):
+            text = text.replace(path, mark)
+    return text
+
+
+def read_tail(path: pathlib.Path, limit: int = REPORT_TAIL) -> str:
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        size = f.tell()
+        f.seek(max(0, size - limit))
+        data = f.read()
+    text = data.decode("utf-8", errors="replace")
+    if size > limit:   # an einer Zeilengrenze beginnen
+        text = "[… gekürzt …]\n" + text[text.find("\n") + 1:]
+    return text
+
+
+def collect_report(root: pathlib.Path, note: str = "", ui_lang: str = "") -> tuple[str, dict[str, str]]:
+    """Inhalt eines Berichts: (Nummer, {Dateiname: Text}). Nur Protokolle, Einstellungen und Zahlen –
+    keine Spielstände, keine Spiele, keine Namen von Computer oder Benutzerkonto."""
+    rid = secrets.token_hex(3).upper()
+    files: dict[str, str] = {}
+    for name in REPORT_FILES:
+        p = root / "LUMORA" / name
+        if p.is_file():
+            try:
+                files[f"LUMORA/{name}"] = anonymize(read_tail(p), root)
+            except OSError:
+                pass
+    try:
+        du = shutil.disk_usage(root)
+        disk = {"total_mb": du.total >> 20, "free_mb": du.free >> 20}
+    except OSError:
+        disk = {}
+    kind = next((t["kind"] for t in find_targets() if t["path"] == str(root)), "")
+    info = {
+        "report": rid,
+        "created_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+        "computer": f"{platform.system()} {platform.release()} ({platform.machine()})",
+        "python": platform.python_version(),
+        "target": kind,
+        "memory_stick": disk,
+        "ui_language": ui_lang,
+        "library": summary(root),
+    }
+    files["info.json"] = json.dumps(info, ensure_ascii=False, indent=2)
+    if note.strip():
+        files["note.txt"] = anonymize(note.strip()[:4000], root)
+    return rid, files
+
+
+def report_zip(files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+    return buf.getvalue()
+
+
+def send_report(rid: str, note: str, data: bytes) -> None:
+    """Schickt den Bericht an REPORT_URL. Wirft bei einem Fehler eine Ausnahme."""
+    boundary = uuid.uuid4().hex
+    if "discord.com/api/webhooks/" in REPORT_URL or "discordapp.com/api/webhooks/" in REPORT_URL:
+        content = f"Lumora-Bericht {rid}" + (f"\n> {note.strip()[:1500]}" if note.strip() else "")
+        fields = {"payload_json": json.dumps({"content": content, "allowed_mentions": {"parse": []}})}
+        file_field = "files[0]"
+    else:
+        fields = {"id": rid, "note": note.strip()[:4000]}
+        file_field = "file"
+    parts = []
+    for k, v in fields.items():
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; '
+                 f'filename="lumora-bericht-{rid}.zip"\r\nContent-Type: application/zip\r\n\r\n'.encode() + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    req = urllib.request.Request(REPORT_URL, data=b"".join(parts), method="POST", headers={
+        "Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": "LumoraSync"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        if r.status >= 300:
+            raise OSError(f"HTTP {r.status}")
+
+
+def reveal(path: pathlib.Path) -> None:
+    """Datei im Finder bzw. Explorer zeigen."""
+    try:
+        if platform.system() == "Darwin":
+            subprocess.Popen(["open", "-R", str(path)])
+        elif platform.system() == "Windows":
+            subprocess.Popen(["explorer", "/select,", str(path)])
+        else:
+            subprocess.Popen(["xdg-open", str(path.parent)])
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------- HTTP
@@ -437,10 +613,20 @@ class Handler(BaseHTTPRequestHandler):
             if not STATE["target"] and targets:
                 STATE["target"] = targets[0]["path"]
             root = self._root()
+            if root and any(t["path"] == STATE["target"] and t["kind"] == "psp" for t in targets):
+                prepare_volume(root)
             return self._json({"targets": targets, "target": STATE["target"],
                                "summary": summary(root) if root else None, "job": JOB.snapshot()})
         if url.path == "/api/job":
             return self._json(JOB.snapshot())
+        if url.path == "/api/report":
+            root = self._root()
+            if root is None:
+                return self._json({"error": "no_psp"}, 400)
+            _, files = collect_report(root)
+            logs = {k: v for k, v in files.items() if k.startswith("LUMORA/")}
+            return self._json({"files": [{"name": k, "size": len(v.encode())} for k, v in logs.items()],
+                               "preview": files, "can_send": bool(REPORT_URL)})
         if url.path == "/api/wait":
             # Wartet, bis die laufende Aufgabe endet (höchstens 20 s). So erfährt die Seite das Ende
             # sofort, auch wenn der Browser die Zeitgeber eines Hintergrund-Tabs drosselt.
@@ -477,6 +663,25 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/upload":
             name = parse_qs(url.query).get("name", ["datei"])[0]
             return self._json({"results": import_file(root, name, body)})
+        if url.path in ("/api/report/send", "/api/report/save"):
+            data = json.loads(body or b"{}")
+            note = str(data.get("note", ""))
+            rid, files = collect_report(root, note, str(data.get("lang", "")))
+            blob = report_zip(files)
+            if url.path == "/api/report/save":
+                REPORT_DIR.mkdir(parents=True, exist_ok=True)
+                stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M")
+                out = REPORT_DIR / f"Lumora-Bericht_{stamp}_{rid}.zip"
+                out.write_bytes(blob)
+                reveal(out)
+                return self._json({"ok": True, "id": rid, "path": str(out)})
+            if not REPORT_URL:
+                return self._json({"error": "no_endpoint"}, 400)
+            try:
+                send_report(rid, note, blob)
+            except Exception as e:  # noqa: BLE001 – Grund an die Oberfläche geben
+                return self._json({"error": "send_failed", "detail": str(e)[:200]}, 502)
+            return self._json({"ok": True, "id": rid})
         if url.path == "/api/sync":
             opts = json.loads(body or b"{}")
             ok = JOB.start("sync", lambda: do_sync(root, opts))

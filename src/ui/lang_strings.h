@@ -66,6 +66,21 @@ X(T_NO_FAVS,         "Noch keine Favoriten – drücke □ in einer Spieleliste"
 X(T_HINT_SETTINGS,   "START: Einstellungen", "START: Settings", "START: Ajustes", "START : Réglages", "START：設定")
 X(T_HINT_RECENT,     "↓ Zuletzt gespielt", "↓ Recently played", "↓ Recientes", "↓ Récents", "↓ 最近のゲーム")
 
+/* ---------------------------------------------------------------- Suche */
+X(T_SEARCH,          "Suche", "Search", "Búsqueda", "Recherche", "検索")
+X(T_HINT_SEARCH,     "Suchen", "Search", "Buscar", "Chercher", "検索")
+X(T_SEARCH_PROMPT,   "Spielnamen eingeben …", "Type a game name …", "Escribe el nombre de un juego …", "Saisissez le nom d’un jeu …", "ゲーム名を入力 …")
+X(T_SEARCH_TIP,      "Sucht in allen Systemen", "Searches every system", "Busca en todos los sistemas", "Cherche dans tous les systèmes", "全システムを検索")
+X(T_SEARCH_HITS,     "TREFFER", "MATCHES", "RESULTADOS", "RÉSULTATS", "検索結果")
+X(T_SEARCH_NONE,     "Keine Treffer", "No matches", "Sin resultados", "Aucun résultat", "見つかりません")
+X(T_SEARCH_MORE,     "+ %d weitere", "+ %d more", "+ %d más", "+ %d de plus", "ほか%d件")
+X(T_KEY_TYPE,        "Eingeben", "Type", "Escribir", "Saisir", "入力")
+X(T_KEY_DEL,         "Löschen", "Delete", "Borrar", "Effacer", "削除")
+X(T_KEY_SPACE,       "Leer", "Space", "Espacio", "Espace", "スペース")
+X(T_KEY_CLEAR,       "Alles löschen", "Clear", "Borrar todo", "Tout effacer", "全消去")
+X(T_KEY_OK,          "Ergebnisse zeigen", "Show results", "Ver resultados", "Voir les résultats", "結果を表示")
+X(T_HINT_RESULTS,    "START: Ergebnisse", "START: Results", "START: Resultados", "START : Résultats", "START：結果")
+
 /* ---------------------------------------------------------------- Spieleliste und Details */
 X(T_NO_GAMES_FOUND,  "Noch keine Spiele gefunden", "No games found yet", "Aún no se han encontrado juegos", "Aucun jeu trouvé", "ゲームが見つかりません")
 X(T_COPY_HERE,       "Kopiere deine Spiele in diesen Ordner:", "Copy your games to this folder:", "Copia tus juegos en esta carpeta:", "Copiez vos jeux dans ce dossier :", "ゲームをこのフォルダーにコピーしてください：")

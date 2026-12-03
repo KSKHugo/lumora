@@ -59,7 +59,15 @@ Startbildschirm:
   ↓              "Zuletzt gespielt"
   L/R            blättern; bei PSP-Spielen Kategorie PSP / PS1 / Homebrew
   START          Einstellungen von Lumora (siehe unten)
+  △ oder SELECT  Suche über alle Systeme (SELECT auch in den Spielelisten)
   ◯              zurück / beenden
+
+Suche:
+  ✕ tippt den gewählten Buchstaben, □ löscht, △ Leerzeichen, SELECT leert
+  das Feld. Treffer erscheinen schon beim Tippen; START (oder "Ergebnisse
+  zeigen") öffnet die Liste mit Cover, ✕ startet, △ Details, ◯ zurück.
+  Gesucht wird in Dateinamen und PSP-Titeln, ohne Groß-/Kleinschreibung
+  und Akzente; alle eingegebenen Wörter müssen vorkommen.
 
 Einstellungen (START auf dem Startbildschirm):
   Sprache        System / Deutsch / English / Español / Français / 日本語.

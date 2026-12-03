@@ -59,7 +59,15 @@ Home screen:
   ↓              "Recently played"
   L/R            page through; for PSP games: category PSP / PS1 / Homebrew
   START          Lumora settings (see below)
+  △ or SELECT    search all systems (SELECT also works in game lists)
   ◯              back / quit
+
+Search:
+  ✕ types the selected letter, □ deletes, △ adds a space, SELECT clears
+  the field. Matches appear while you type; START (or "Show results")
+  opens the list with covers, ✕ starts, △ details, ◯ back. Lumora searches
+  file names and PSP titles, ignoring case and accents; every word you
+  type has to match.
 
 Settings (START on the home screen):
   Language       System / Deutsch / English / Español / Français / 日本語.

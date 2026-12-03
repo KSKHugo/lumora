@@ -100,6 +100,15 @@ select{width:100%;margin-top:10px;background:rgba(0,0,0,.3);color:var(--text);bo
 .empty{text-align:center;padding:60px 20px;color:var(--muted)}
 .empty b{display:block;color:var(--text);font-size:18px;margin-bottom:8px}
 .note{font-size:11.5px;color:var(--dim);line-height:1.5}
+.rep{margin-top:12px}
+.rep b{display:block;font-size:14px;margin-bottom:4px}
+.rep textarea{width:100%;min-height:74px;resize:vertical;margin:10px 0 6px;background:rgba(0,0,0,.3);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px;font:inherit;font-size:13px}
+.rep details{margin:6px 0 10px;font-size:12px;color:var(--muted)}
+.rep summary{cursor:pointer;color:var(--cyan)}
+.rep pre{margin-top:6px;max-height:200px}
+.rep .actions{display:flex;flex-wrap:wrap;gap:8px}
+.rep .status{margin-top:8px;font-size:12.5px;color:var(--muted);word-break:break-word}
+.rep .status.ok{color:var(--green)}.rep .status.bad{color:var(--red)}
 /* Japanisch: japanische Schriften, kein Sperrsatz bei Überschriften, strenger Zeilenumbruch */
 html:lang(ja){--font:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",YuGothic,sans-serif}
 html:lang(ja) body{line-break:strict;overflow-wrap:anywhere}
@@ -125,6 +134,16 @@ html:lang(ja) .note,html:lang(ja) .dev small,html:lang(ja) .empty{line-height:1.
     <button class="btn full" id="install">Lumora auf die PSP installieren</button>
     <button class="btn full" id="backup" data-i18n="backup">Spielstände sichern</button>
     <p class="note" id="backupNote" data-i18n="backupNote">Sicherung als ZIP in Dokumente › Lumora-Backups.</p>
+    <button class="btn full" id="report" data-i18n="report">Problem melden</button>
+    <div class="card rep" id="rep" hidden>
+      <b data-i18n="repTitle">Protokolle senden</b>
+      <p class="note" id="repIntro"></p>
+      <textarea id="repNote" maxlength="4000"></textarea>
+      <p class="note" id="repIncl"></p>
+      <details><summary data-i18n="repShow">Inhalt ansehen</summary><pre class="log" id="repPreview"></pre></details>
+      <div class="actions"><button class="btn primary" id="repSend" data-i18n="repSend">Anonym senden</button><button class="btn" id="repSave" data-i18n="repSave">Als ZIP speichern</button></div>
+      <div class="status" id="repStatus" aria-live="polite"></div>
+    </div>
   </aside>
 
   <main class="col">
@@ -223,10 +242,25 @@ const I18N = {
     pPrepare: "Vorbereiten", pGames: "{i} von {n} Spielen", pFiles: "{i} von {n} Dateien",
     pUpToDate: "Alle Spiele sind schon aktuell.", pNoGames: "Noch keine Spiele auf dem Memory Stick.",
     step_db: "Lade Spieldatenbank „{name}“ ({i}/{n})", step_lookup: "Spiel wird erkannt",
-    step_text: "Suche Beschreibung", step_cover: "Lade Cover",
+    step_wiki: "Hole Beschreibungen von Wikipedia ({i}/{n})", step_text: "Suche Beschreibung", step_cover: "Lade Cover",
     tElapsed: "Läuft seit {t}", tLeft: "noch ca. {t}", tDone: "Dauer {t}", secs: "{n} s", mins: "{n} min",
     nSync: "Synchronisierung fertig", nInstall: "Lumora ist installiert", nBackup: "Sicherung fertig",
     nError: "Wegen eines Fehlers abgebrochen",
+    report: "Problem melden",
+    repTitle: "Protokolle an Lumora senden",
+    repIntro: "Hilft bei der Fehlersuche: Die Protokolle deiner PSP gehen anonym an den Entwickler – ohne Konto und ohne E-Mail-Adresse.",
+    repNotePh: "Was ist passiert? (optional – z. B. welches Spiel, was du gerade gemacht hast)",
+    repIncl: "Enthalten: {files} sowie Betriebssystem, freier Speicher und Anzahl der Spiele je System. Nicht enthalten: Spiele, Spielstände, Name deines Computers oder Benutzerkontos. In den Protokollen können Spielnamen stehen.",
+    repShow: "Inhalt ansehen",
+    repSend: "Anonym senden",
+    repSave: "Als ZIP speichern",
+    repSending: "Wird gesendet …",
+    repSent: "✓ Gesendet – danke! Bericht-Nummer: {id}",
+    repSaved: "Gespeichert: {path}",
+    repFail: "Senden hat nicht geklappt ({err}). Speichere den Bericht als ZIP und schick ihn auf anderem Weg.",
+    repNoEndpoint: "Direktes Senden ist in dieser Version noch nicht eingerichtet. Speichere den Bericht als ZIP und hänge ihn an eine E-Mail oder ein GitHub-Issue.",
+    repNoLogs: "Auf dem Memory Stick gibt es noch keine Protokolle – starte Lumora einmal auf der PSP.",
+    repNone: "keine Protokolle",
   },
   en: {
     tagline: "Sync · Games, covers and info for your PSP", language: "Language",
@@ -269,10 +303,25 @@ const I18N = {
     pPrepare: "Preparing", pGames: "{i} of {n} games", pFiles: "{i} of {n} files",
     pUpToDate: "All games are already up to date.", pNoGames: "No games on the Memory Stick yet.",
     step_db: "Loading game database “{name}” ({i}/{n})", step_lookup: "Identifying the game",
-    step_text: "Looking for a description", step_cover: "Downloading cover",
+    step_wiki: "Fetching descriptions from Wikipedia ({i}/{n})", step_text: "Looking for a description", step_cover: "Downloading cover",
     tElapsed: "Running for {t}", tLeft: "about {t} left", tDone: "Took {t}", secs: "{n} s", mins: "{n} min",
     nSync: "Sync finished", nInstall: "Lumora is installed", nBackup: "Backup finished",
     nError: "Stopped because of an error",
+    report: "Report a problem",
+    repTitle: "Send logs to Lumora",
+    repIntro: "Helps track down bugs: your PSP’s logs go to the developer anonymously – no account, no email address.",
+    repNotePh: "What happened? (optional – e.g. which game, what you were doing)",
+    repIncl: "Included: {files} plus operating system, free space and number of games per system. Not included: games, save data, the name of your computer or user account. Game names may appear in the logs.",
+    repShow: "Show contents",
+    repSend: "Send anonymously",
+    repSave: "Save as ZIP",
+    repSending: "Sending …",
+    repSent: "✓ Sent – thank you! Report number: {id}",
+    repSaved: "Saved: {path}",
+    repFail: "Sending failed ({err}). Save the report as a ZIP and send it another way.",
+    repNoEndpoint: "Direct sending isn’t set up in this version yet. Save the report as a ZIP and attach it to an email or a GitHub issue.",
+    repNoLogs: "There are no logs on the memory stick yet – start Lumora on the PSP once.",
+    repNone: "no logs",
   },
   es: {
     tagline: "Sync · Juegos, carátulas e información para tu PSP", language: "Idioma",
@@ -315,10 +364,25 @@ const I18N = {
     pPrepare: "Preparando", pGames: "{i} de {n} juegos", pFiles: "{i} de {n} archivos",
     pUpToDate: "Todos los juegos ya están al día.", pNoGames: "Todavía no hay juegos en la Memory Stick.",
     step_db: "Cargando la base de datos «{name}» ({i}/{n})", step_lookup: "Identificando el juego",
-    step_text: "Buscando una descripción", step_cover: "Descargando la carátula",
+    step_wiki: "Obteniendo descripciones de Wikipedia ({i}/{n})", step_text: "Buscando una descripción", step_cover: "Descargando la carátula",
     tElapsed: "En curso desde hace {t}", tLeft: "quedan unos {t}", tDone: "Duración: {t}", secs: "{n} s", mins: "{n} min",
     nSync: "Sincronización terminada", nInstall: "Lumora está instalado", nBackup: "Copia de seguridad terminada",
     nError: "Detenido por un error",
+    report: "Informar de un problema",
+    repTitle: "Enviar registros a Lumora",
+    repIntro: "Ayuda a encontrar errores: los registros de tu PSP llegan al desarrollador de forma anónima, sin cuenta ni correo electrónico.",
+    repNotePh: "¿Qué ha pasado? (opcional: p. ej., qué juego, qué estabas haciendo)",
+    repIncl: "Incluye: {files}, además del sistema operativo, el espacio libre y el número de juegos por sistema. No incluye: juegos, partidas guardadas ni el nombre de tu ordenador o cuenta de usuario. Los registros pueden contener nombres de juegos.",
+    repShow: "Ver contenido",
+    repSend: "Enviar de forma anónima",
+    repSave: "Guardar como ZIP",
+    repSending: "Enviando …",
+    repSent: "✓ Enviado. ¡Gracias! Número de informe: {id}",
+    repSaved: "Guardado: {path}",
+    repFail: "No se pudo enviar ({err}). Guarda el informe como ZIP y envíalo de otra forma.",
+    repNoEndpoint: "El envío directo aún no está configurado en esta versión. Guarda el informe como ZIP y adjúntalo a un correo o a un issue de GitHub.",
+    repNoLogs: "Aún no hay registros en la Memory Stick: inicia Lumora una vez en la PSP.",
+    repNone: "sin registros",
   },
   fr: {
     tagline: "Sync · Jeux, jaquettes et infos pour votre PSP", language: "Langue",
@@ -361,10 +425,25 @@ const I18N = {
     pPrepare: "Préparation", pGames: "{i} sur {n} jeux", pFiles: "{i} sur {n} fichiers",
     pUpToDate: "Tous les jeux sont déjà à jour.", pNoGames: "Pas encore de jeux sur le Memory Stick.",
     step_db: "Chargement de la base de données « {name} » ({i}/{n})", step_lookup: "Identification du jeu",
-    step_text: "Recherche d’une description", step_cover: "Téléchargement de la jaquette",
+    step_wiki: "Récupération des descriptions sur Wikipédia ({i}/{n})", step_text: "Recherche d’une description", step_cover: "Téléchargement de la jaquette",
     tElapsed: "En cours depuis {t}", tLeft: "encore environ {t}", tDone: "Durée : {t}", secs: "{n} s", mins: "{n} min",
     nSync: "Synchronisation terminée", nInstall: "Lumora est installé", nBackup: "Sauvegarde terminée",
     nError: "Arrêté à cause d’une erreur",
+    report: "Signaler un problème",
+    repTitle: "Envoyer les journaux à Lumora",
+    repIntro: "Aide à corriger les bugs : les journaux de votre PSP sont envoyés anonymement au développeur – sans compte ni adresse e-mail.",
+    repNotePh: "Que s’est-il passé ? (facultatif – p. ex. quel jeu, ce que vous faisiez)",
+    repIncl: "Contenu : {files}, ainsi que le système d’exploitation, l’espace libre et le nombre de jeux par système. Non inclus : jeux, sauvegardes, nom de votre ordinateur ou compte utilisateur. Les journaux peuvent contenir des noms de jeux.",
+    repShow: "Voir le contenu",
+    repSend: "Envoyer anonymement",
+    repSave: "Enregistrer en ZIP",
+    repSending: "Envoi …",
+    repSent: "✓ Envoyé – merci ! Numéro du rapport : {id}",
+    repSaved: "Enregistré : {path}",
+    repFail: "L’envoi a échoué ({err}). Enregistrez le rapport en ZIP et envoyez-le autrement.",
+    repNoEndpoint: "L’envoi direct n’est pas encore configuré dans cette version. Enregistrez le rapport en ZIP et joignez-le à un e-mail ou à une issue GitHub.",
+    repNoLogs: "Il n’y a pas encore de journaux sur la Memory Stick – lancez Lumora une fois sur la PSP.",
+    repNone: "aucun journal",
   },
   ja: {
     tagline: "Sync · PSP用のゲーム・カバー画像・ゲーム情報", language: "言語",
@@ -407,10 +486,25 @@ const I18N = {
     pPrepare: "準備中", pGames: "{i}／{n}本", pFiles: "{i}／{n}ファイル",
     pUpToDate: "すべてのゲームは最新です。", pNoGames: "メモリースティックにまだゲームがありません。",
     step_db: "ゲームデータベース「{name}」を読み込み中（{i}/{n}）", step_lookup: "ゲームを判別中",
-    step_text: "紹介文を検索中", step_cover: "カバー画像を取得中",
+    step_wiki: "Wikipediaから説明を取得中（{i}/{n}）", step_text: "紹介文を検索中", step_cover: "カバー画像を取得中",
     tElapsed: "経過 {t}", tLeft: "残り約{t}", tDone: "所要時間 {t}", secs: "{n}秒", mins: "{n}分",
     nSync: "同期が完了しました", nInstall: "Lumoraのインストールが完了しました", nBackup: "バックアップが完了しました",
     nError: "エラーのため中断しました",
+    report: "問題を報告",
+    repTitle: "ログをLumoraに送信",
+    repIntro: "不具合の調査に役立ちます。PSPのログが匿名で開発者に届きます。アカウントもメールアドレスも不要です。",
+    repNotePh: "何が起きましたか？（任意：どのゲームで、何をしていたかなど）",
+    repIncl: "含まれるもの：{files}、OS、空き容量、システムごとのゲーム数。含まれないもの：ゲーム、セーブデータ、コンピューター名やユーザー名。ログにはゲーム名が含まれる場合があります。",
+    repShow: "内容を表示",
+    repSend: "匿名で送信",
+    repSave: "ZIPとして保存",
+    repSending: "送信中…",
+    repSent: "✓ 送信しました。ありがとうございます！レポート番号：{id}",
+    repSaved: "保存しました：{path}",
+    repFail: "送信できませんでした（{err}）。レポートをZIPとして保存し、別の方法で送ってください。",
+    repNoEndpoint: "このバージョンでは直接送信はまだ設定されていません。レポートをZIPとして保存し、メールやGitHubのIssueに添付してください。",
+    repNoLogs: "メモリースティックにまだログがありません。PSPでLumoraを一度起動してください。",
+    repNone: "ログなし",
   },
 };
 const LANG_KEY = "lumora-sync-lang";
@@ -434,7 +528,7 @@ function applyLang() {
   $("#lang").setAttribute("aria-label", t("language"));
   if (state) render();
   if (lastJob) renderJob(lastJob); else renderLog();
-  renderQueue(); renderImp(); updateNotifySub();
+  renderQueue(); renderImp(); updateNotifySub(); renderRep();
 }
 $("#lang").onchange = e => {
   lang = I18N[e.target.value] ? e.target.value : "en";
@@ -657,7 +751,8 @@ async function waitForEnd() {
     }
   } catch (e) {} finally { waiting = false; }
 }
-setInterval(() => { if (!polling) refresh(); }, 3000);
+// Während des Kopierens nicht nachfragen: jede Abfrage liest den Memory Stick und bremst das Schreiben.
+setInterval(() => { if (!polling && !copying && !reading) refresh(); }, 3000);
 
 /* ---------- Optionen & Aktionen ---------- */
 const NOTIFY_KEY = "lumora-sync-notify";
@@ -695,6 +790,48 @@ $("#impSync").onclick = startSync;
 $("#cancel").onclick = () => api("/api/cancel", {});
 $("#install").onclick = () => { askNotify(); api("/api/install", {}).then(startPolling); };
 $("#backup").onclick = () => { askNotify(); api("/api/backup", {}).then(startPolling); };
+
+/* ---------- Problem melden ---------- */
+let rep = null;   // Antwort von /api/report: { files, preview, can_send }
+function repStatus(text, cls) { const el = $("#repStatus"); el.textContent = text || ""; el.className = "status " + (cls || ""); }
+function renderRep() {
+  if ($("#rep").hidden) return;
+  $("#repIntro").textContent = t("repIntro");
+  $("#repNote").placeholder = t("repNotePh");
+  const names = rep && rep.files.length ? rep.files.map(f => f.name.replace("LUMORA/", "") + " (" + fmtSize(f.size) + ")").join(", ") : t("repNone");
+  $("#repIncl").textContent = t("repIncl", { files: names });
+  $("#repSend").hidden = !(rep && rep.can_send);
+  if (rep) $("#repPreview").textContent = Object.entries(rep.preview).map(([k, v]) => `===== ${k} =====\n${v}`).join("\n\n");
+}
+$("#report").onclick = async () => {
+  const el = $("#rep");
+  el.hidden = !el.hidden;
+  if (el.hidden) return;
+  repStatus("");
+  if (!state || !state.target) { rep = null; renderRep(); return repStatus(t("m_no_psp"), "bad"); }
+  rep = await api("/api/report").catch(() => null);
+  if (!rep || rep.error) { rep = null; renderRep(); return repStatus(t("m_no_psp"), "bad"); }
+  renderRep();
+  if (!rep.files.length) repStatus(t("repNoLogs"));
+  else if (!rep.can_send) repStatus(t("repNoEndpoint"));
+};
+async function repAction(kind) {
+  const send = kind === "send";
+  $("#repSend").disabled = $("#repSave").disabled = true;
+  if (send) repStatus(t("repSending"));
+  try {
+    const r = await api("/api/report/" + kind, { note: $("#repNote").value, lang });
+    if (r.ok) {
+      repStatus(send ? t("repSent", { id: r.id }) : t("repSaved", { path: r.path }), "ok");
+      if (send) $("#repNote").value = "";
+    } else {
+      repStatus(r.error === "no_endpoint" ? t("repNoEndpoint") : t("repFail", { err: r.detail || r.error }), "bad");
+    }
+  } catch (e) { repStatus(t("repFail", { err: String(e.message || e) }), "bad"); }
+  $("#repSend").disabled = $("#repSave").disabled = false;
+}
+$("#repSend").onclick = () => repAction("send");
+$("#repSave").onclick = () => repAction("save");
 
 /* ---------- Spiele hinzufügen: lesen → kopieren → bereit ---------- */
 // Zeilen: { file, status: new|duplicate|unknown|error|loading, system?, msg?, arg?, archive?, detail? (Rohtext) }

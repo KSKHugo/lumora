@@ -13,6 +13,11 @@ Ablauf je ROM in <Memory Stick>/LUMORA/ROMS/<SYSTEM>/:
 
 Nur Python-Standardbibliothek. Verkleinern über `sips` (macOS) oder ImageMagick.
 
+Tempo: Mehrere Spiele laufen gleichzeitig (Netzwerk), der Memory Stick wird aber nur von einem
+Faden gelesen/beschrieben. Prüfsummen merkt sich LUMORA/.lumora-sync-cache.json (Größe + Änderungszeit),
+damit ROMs nur einmal über USB gelesen werden. Welche Cover es gibt, verrät eine Dateiliste je
+System (GitHub-API, 7 Tage zwischengespeichert) – das spart vergebliche Anfragen.
+
 Aufruf:
   python3 tools/lumora-sync/lumora_sync.py /Volumes/PSP
   python3 tools/lumora-sync/lumora_sync.py ~/.config/ppsspp --systems GBA,SNES --force
@@ -20,26 +25,32 @@ Aufruf:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
+import http.client
+import json
 import os
 import pathlib
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import zlib
 
 UA = os.environ.get("LUMORA_SYNC_UA", "retro-metadata-sync/0.2 (personal game library tool)")
 DB_RAW = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat"
 THUMB_RAW = "https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/Named_Boxarts/{name}.png"
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "lumora-sync"
+TREE_API = "https://api.github.com/repos/libretro-thumbnails/{repo}/git/trees/master?recursive=1"
 COVER_MAX = 160          # längste Kante in Pixeln – passt zur Anzeige auf der PSP
 CACHE_DAYS = 7
+WORKERS = 6              # Spiele, die gleichzeitig bearbeitet werden
+CRC_CACHE = ".lumora-sync-cache.json"
 
 # Lumora-Ordner → libretro-Systemname(n), je Dateiendung
 SYSTEMS = {
@@ -116,17 +127,90 @@ def norm(t: str) -> str:
     return re.sub(r"[^a-z0-9äöüß]+", "", t)
 
 
+def wiki_api(lang: str, params: dict) -> dict:
+    """Anfrage an die Wikipedia-API mit Zwischenspeicher auf dem Rechner (wiederholte Läufe oder ein
+    zweiter Memory Stick fragen nicht erneut) und nacheinander, wie Wikimedia es erwartet."""
+    url = WIKI_API.format(lang=lang) + "?" + urllib.parse.urlencode(params)
+    key = CACHE / "wiki" / f"{hashlib.sha1(url.encode()).hexdigest()[:20]}.json"
+    data = None
+    try:
+        if time.time() - key.stat().st_mtime < CACHE_DAYS * 86400:
+            data = key.read_bytes()
+    except OSError:
+        pass
+    if data is None:
+        with WIKI_LIMIT:
+            data = fetch(url, attempts=4)
+        if data:
+            key.parent.mkdir(parents=True, exist_ok=True)
+            key.write_bytes(data)
+    try:
+        return json.loads(data) if data else {}
+    except ValueError:
+        return {}
+
+
+WIKI_PAGE = {"prop": "extracts|categories|info", "inprop": "url", "exintro": "1", "explaintext": "1",
+             "exlimit": "max", "cllimit": "max", "redirects": "1"}
+
+
 def wiki_query(lang: str, title: str) -> list[dict]:
     params = {"action": "query", "format": "json", "generator": "search", "gsrsearch": f'intitle:"{title}"',
-              "gsrlimit": "6", "prop": "extracts|categories|info", "inprop": "url", "exintro": "1",
-              "explaintext": "1", "exlimit": "max", "cllimit": "max", "redirects": "1"}
-    data = fetch(WIKI_API.format(lang=lang) + "?" + urllib.parse.urlencode(params))
-    time.sleep(0.5)   # Wikimedia schonen
-    if not data:
-        return []
-    import json
-    pages = json.loads(data).get("query", {}).get("pages", {})
+              "gsrlimit": "6", **WIKI_PAGE}
+    pages = wiki_api(lang, params).get("query", {}).get("pages", {})
     return sorted(pages.values(), key=lambda p: p.get("index", 0))
+
+
+WIKI_SUFFIX = {"de": " (Computerspiel)", "en": " (video game)"}
+ARTICLE_END = re.compile(r"^(.*), (The|A|An|Der|Die|Das|Le|La|Les|El|Los)$")
+
+
+def wiki_title(title: str) -> str:
+    """No-Intro-Schreibweise → Wikipedia: „Castlevania - Aria of Sorrow“ → „Castlevania: Aria of Sorrow“,
+    „Cat in the Hat, The“ → „The Cat in the Hat“."""
+    m = ARTICLE_END.match(title)
+    if m:
+        title = f"{m.group(2)} {m.group(1)}"
+    return title.replace(" - ", ": ")
+
+
+def wiki_prefetch(titles: list[str], langs=DEFAULT_LANGS, progress=None,
+                  years: dict[str, str] | None = None) -> dict[str, dict[str, list[dict]]]:
+    """Artikel für viele Spiele auf einmal holen: je Anfrage zehn Titel (jeweils „Titel“ und
+    „Titel (video game)“). Ergebnis: {Sprache: {norm(Artikeltitel): [Seiten]}}. Nur wer hier nichts
+    Passendes bekommt, wird danach einzeln gesucht – das spart die meisten Anfragen."""
+    out: dict[str, dict[str, list[dict]]] = {}
+    left = list(dict.fromkeys(t for t in titles if t))
+    for lang in (l for l in langs if l in WIKI_PLATFORM):
+        found: dict[str, list[dict]] = {}
+        step = 6   # bis zu drei Schreibweisen je Spiel, höchstens 20 Artikel je Anfrage
+        for i in range(0, len(left), step):
+            chunk = left[i:i + step]
+            if progress:
+                progress(lang, i, len(left))
+            names = []
+            for t in chunk:
+                names += [t, t + WIKI_SUFFIX[lang]]
+                year = (years or {}).get(t)
+                if lang == "en" and year:
+                    names.append(f"{t} ({year} video game)")
+            names = [n for n in names if "|" not in n]
+            data = wiki_api(lang, {"action": "query", "format": "json", "titles": "|".join(names), **WIKI_PAGE})
+            for page in data.get("query", {}).get("pages", {}).values():
+                if "missing" not in page and "invalid" not in page:
+                    found.setdefault(norm(page["title"]), []).append(page)
+        out[lang] = found
+        # Für die nächste Sprache nur, was hier keinen Spielartikel hatte
+        left = [t for t in left if not any(wiki_is_game(p, lang) for p in found.get(norm(t), []))]
+        if not left:
+            break
+    return out
+
+
+def wiki_is_game(page: dict, lang: str) -> bool:
+    cats = [c["title"].split(":", 1)[1] for c in page.get("categories", [])]
+    return bool(page.get("extract")) and not any(SERIES_CAT.search(c) for c in cats) \
+        and any(GAME_CAT[lang].match(c) for c in cats)
 
 
 def clean_text(text: str, limit: int = 900) -> str:
@@ -139,20 +223,25 @@ def clean_text(text: str, limit: int = 900) -> str:
     return text
 
 
-def wiki_description(title: str, sys_id: str, langs=DEFAULT_LANGS) -> tuple[str, str, str] | None:
-    """Gibt (Text, Sprache, URL) zurück – nur bei eindeutigem Treffer."""
+def wiki_description(title: str, sys_id: str, langs=DEFAULT_LANGS,
+                     pre: dict[str, dict[str, list[dict]]] | None = None) -> tuple[str, str, str] | None:
+    """Gibt (Text, Sprache, URL) zurück – nur bei eindeutigem Treffer. pre: Ergebnis von wiki_prefetch."""
+    title = wiki_title(title)
     want = norm(title)
     for lang in (l for l in langs if l in WIKI_PLATFORM):
-        best, best_score = None, 0
-        for p in wiki_query(lang, title):
-            cats = [c["title"].split(":", 1)[1] for c in p.get("categories", [])]
-            if any(SERIES_CAT.search(c) for c in cats) or not any(GAME_CAT[lang].match(c) for c in cats):
-                continue
-            if norm(p["title"]) != want:
-                continue
-            score = 1 + (2 if any(re.search(WIKI_PLATFORM[lang][sys_id], c) for c in cats) else 0)
-            if score > best_score and p.get("extract"):
-                best, best_score = p, score
+        def pick(pages):
+            best, best_score = None, 0
+            for p in pages:
+                if not wiki_is_game(p, lang) or norm(p["title"]) != want:
+                    continue
+                cats = [c["title"].split(":", 1)[1] for c in p.get("categories", [])]
+                score = 1 + (2 if any(re.search(WIKI_PLATFORM[lang][sys_id], c) for c in cats) else 0)
+                if score > best_score:
+                    best, best_score = p, score
+            return best
+        best = pick((pre or {}).get(lang, {}).get(want, []))
+        if best is None and (pre is None or lang in pre):
+            best = pick(wiki_query(lang, title))
         if best:
             return clean_text(best["extract"]), lang, best.get("fullurl", "")
     return None
@@ -173,10 +262,10 @@ def screenscraper_description(crc: str, rom: pathlib.Path, sys_id: str,
               "ssid": env["SS_USER"], "sspassword": env["SS_PASSWORD"], "output": "json",
               "crc": crc, "systemeid": str(ids.get(sys_id, 0)), "romtype": "rom",
               "romnom": rom.name, "romtaille": str(rom.stat().st_size)}
-    data = fetch("https://api.screenscraper.fr/api2/jeuInfos.php?" + urllib.parse.urlencode(params))
+    with SS_LIMIT:     # ScreenScraper erlaubt ohne Förderstatus nur eine Anfrage gleichzeitig
+        data = fetch("https://api.screenscraper.fr/api2/jeuInfos.php?" + urllib.parse.urlencode(params))
     if not data:
         return None
-    import json
     try:
         jeu = json.loads(data)["response"]["jeu"]
     except (ValueError, KeyError):
@@ -194,18 +283,69 @@ def log(msg: str) -> None:
 
 # ---------------------------------------------------------------- Netzwerk & Cache
 
-def fetch(url: str) -> bytes | None:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    for attempt in range(3):
+class RateLimit:
+    """Höchstens `parallel` gleichzeitige Anfragen und mindestens `gap` Sekunden zwischen zwei Starts."""
+
+    def __init__(self, parallel: int, gap: float):
+        self.sem = threading.Semaphore(parallel)
+        self.lock = threading.Lock()
+        self.gap, self.next = gap, 0.0
+
+    def __enter__(self):
+        self.sem.acquire()
+        with self.lock:
+            now = time.monotonic()
+            wait = self.next - now
+            self.next = max(now, self.next) + self.gap
+        if wait > 0:
+            time.sleep(wait)
+
+    def __exit__(self, *exc):
+        self.sem.release()
+
+
+WIKI_LIMIT = RateLimit(1, 0.1)
+SS_LIMIT = RateLimit(1, 0.0)
+
+# Offene Verbindungen je Faden und Server wiederverwenden (spart den TLS-Aufbau bei jeder Anfrage).
+_tls = threading.local()
+_SSL = ssl.create_default_context()
+
+
+def _connection(host: str, fresh: bool = False) -> http.client.HTTPSConnection:
+    pool = getattr(_tls, "pool", None)
+    if pool is None:
+        pool = _tls.pool = {}
+    if fresh and host in pool:
+        pool.pop(host).close()
+    if host not in pool:
+        pool[host] = http.client.HTTPSConnection(host, timeout=30, context=_SSL)
+    return pool[host]
+
+
+def fetch(url: str, _redirects: int = 3, attempts: int = 3) -> bytes | None:
+    u = urllib.parse.urlsplit(url)
+    path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+    for attempt in range(attempts):
+        conn = _connection(u.netloc, fresh=attempt > 0)
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return None
+            conn.request("GET", path, headers={"User-Agent": UA})
+            r = conn.getresponse()
+            body = r.read()
+        except (OSError, http.client.HTTPException):
+            _connection(u.netloc, fresh=True)
             time.sleep(1 + attempt * 2)
-        except (urllib.error.URLError, TimeoutError):
-            time.sleep(1 + attempt * 2)
+            continue
+        if r.status == 200:
+            return body
+        if r.status == 404:
+            return None
+        if r.status in (301, 302, 303, 307, 308) and _redirects and r.getheader("Location"):
+            return fetch(urllib.parse.urljoin(url, r.getheader("Location")), _redirects - 1, attempts)
+        wait = 1 + attempt * 2
+        if r.status in (429, 503) and (r.getheader("Retry-After") or "").isdigit():
+            wait = min(int(r.getheader("Retry-After")), 60)   # der Server sagt, wie lange
+        time.sleep(wait)
     return None
 
 
@@ -247,17 +387,25 @@ def parse_dat(text: str, field: str | None = None) -> dict[str, str]:
 
 class SystemDB:
     def __init__(self, name: str, progress=None):
-        """progress(i, n): wird vor jeder der n DAT-Dateien aufgerufen (für die Fortschrittsanzeige)."""
+        """progress(i, n): nach jeder der n geladenen DAT-Dateien (für die Fortschrittsanzeige)."""
         step = progress or (lambda i, n: None)
-        n = 1 + len(META_FIELDS)
+        kinds = [("no-intro", None)] + list(META_FIELDS.items())
+        n = len(kinds)
         self.name = name
-        step(1, n)
-        self.names = parse_dat(cached_db("no-intro", name))
+        step(0, n)
+        done = 0
+        parsed = {}
+        # Die sieben DAT-Dateien gleichzeitig laden
+        with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
+            futs = {pool.submit(lambda k=k, f=f: parse_dat(cached_db(k, name), f)): k for k, f in kinds}
+            for fut in concurrent.futures.as_completed(futs):
+                parsed[futs[fut]] = fut.result()
+                done += 1
+                step(done, n)
+        self.names = parsed["no-intro"]
         self.by_name = {n.lower(): c for c, n in self.names.items()}
-        self.meta = {}
-        for i, (k, f) in enumerate(META_FIELDS.items(), 2):
-            step(i, n)
-            self.meta[k] = parse_dat(cached_db(k, name), f)
+        self.meta = {k: parsed[k] for k in META_FIELDS}
+        self.loaded = time.time()
 
     def lookup(self, crc: str, stem: str) -> tuple[str | None, str, dict[str, str]]:
         """Erst per Prüfsumme, sonst per exaktem No-Intro-Dateinamen. Rückgabe: Name, Art, Metadaten."""
@@ -271,8 +419,8 @@ class SystemDB:
 
 # ---------------------------------------------------------------- ROMs
 
-def rom_crc(path: pathlib.Path, system: str) -> str:
-    data = path.read_bytes()
+def db_crc(data: bytes, system: str) -> str:
+    """Prüfsumme wie in No-Intro (ohne Kopfzeilen von Kopierern bzw. Emulatoren)."""
     if system == "NES" and data[:4] == b"NES\x1a":
         data = data[16:]                       # No-Intro zählt ohne iNES-Kopf
     elif system == "LYNX" and data[:4] == b"LYNX":
@@ -280,6 +428,100 @@ def rom_crc(path: pathlib.Path, system: str) -> str:
     elif system == "SNES" and len(data) % 1024 == 512:
         data = data[512:]                      # Kopierer-Kopf
     return f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
+
+
+def rom_crc(path: pathlib.Path, system: str, root: pathlib.Path | None = None) -> str:
+    """No-Intro-Prüfsumme; root = Memory-Stick-Wurzel (Standard: drei Ebenen über der ROM)."""
+    root = root or path.parents[3]
+    return cache_for(root).get(path, system)[1]
+
+
+# Der Memory Stick hängt per USB an der PSP und ist langsam: immer nur ein Faden liest oder schreibt.
+DISK = threading.RLock()
+
+
+class CrcCache:
+    """Prüfsummen der Dateien auf dem Memory Stick (ganze Datei für Duplikate, No-Intro-Prüfsumme
+    für die Datenbank). Gilt, solange Größe und Änderungszeit stimmen. Liegt in
+    LUMORA/.lumora-sync-cache.json, reist also mit dem Memory Stick."""
+
+    def __init__(self, root: pathlib.Path):
+        self.root = root
+        self.path = root / "LUMORA" / CRC_CACHE
+        self.lock = threading.Lock()
+        self.dirty = False
+        self.timer: threading.Timer | None = None
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            self.files = raw["files"] if raw.get("v") == 1 else {}
+        except (OSError, ValueError, KeyError):
+            self.files = {}
+
+    def _key(self, p: pathlib.Path) -> str:
+        return p.relative_to(self.root).as_posix()
+
+    def get(self, p: pathlib.Path, system: str | None = None) -> tuple[str, str | None]:
+        """(Prüfsumme der Datei, No-Intro-Prüfsumme oder None). Liest die Datei nur, wenn nötig."""
+        st = p.stat()
+        with self.lock:
+            e = self.files.get(self._key(p))
+        if e and e[0] == st.st_size and e[1] == int(st.st_mtime) and (system is None or e[3]):
+            return e[2], e[3]
+        with DISK:
+            data = p.read_bytes()
+        return self.put(p, data, system)
+
+    def put(self, p: pathlib.Path, data: bytes, system: str | None = None) -> tuple[str, str | None]:
+        st = p.stat()
+        fc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
+        dc = db_crc(data, system) if system in SYSTEMS else None
+        with self.lock:
+            self.files[self._key(p)] = [st.st_size, int(st.st_mtime), fc, dc]
+            self.dirty = True
+        self.save_soon()
+        return fc, dc
+
+    def forget_missing(self, prefix: str, keep: set[str]) -> None:
+        with self.lock:
+            for k in [k for k in self.files if k.startswith(prefix) and k not in keep]:
+                del self.files[k]
+                self.dirty = True
+
+    def save_soon(self, delay: float = 4.0) -> None:
+        """Gesammelt speichern (nicht nach jeder Datei auf den langsamen Stick schreiben)."""
+        with self.lock:
+            if self.timer is None:
+                self.timer = threading.Timer(delay, self.save)
+                self.timer.daemon = True
+                self.timer.start()
+
+    def save(self) -> None:
+        with self.lock:
+            self.timer = None
+            if not self.dirty:
+                return
+            body = json.dumps({"v": 1, "files": self.files}, separators=(",", ":"))
+            self.dirty = False
+        try:
+            tmp = self.path.with_suffix(".tmp")
+            with DISK:
+                tmp.write_text(body, encoding="utf-8")
+                os.replace(tmp, self.path)
+        except OSError:
+            pass
+
+
+_CACHES: dict[str, CrcCache] = {}
+_CACHES_LOCK = threading.Lock()
+
+
+def cache_for(root: pathlib.Path) -> CrcCache:
+    """Prüfsummen-Cache eines Memory Sticks (eine Instanz je Wurzelordner)."""
+    with _CACHES_LOCK:
+        key = str(pathlib.Path(root).resolve())
+        if key not in _CACHES:
+            _CACHES[key] = CrcCache(pathlib.Path(root).resolve())
+        return _CACHES[key]
 
 
 def clean_title(name: str) -> str:
@@ -290,6 +532,64 @@ def clean_title(name: str) -> str:
 
 def thumb_name(name: str) -> str:
     return re.sub(r'[&*/:`<>?\\|"]', "_", name)
+
+
+_COVER_INDEX: dict[str, dict | None] = {}
+_COVER_LOCK = threading.Lock()
+
+
+def cover_index(lr_system: str) -> dict | None:
+    """Welche Box-Cover es für ein System gibt: {"names": set, "by_title": {Titel normiert: [Namen]}}.
+    Aus der Dateiliste des libretro-thumbnails-Repositorys (7 Tage zwischengespeichert). None, wenn
+    die Liste nicht zu bekommen ist – dann wird wie früher einfach probiert."""
+    with _COVER_LOCK:
+        if lr_system in _COVER_INDEX:
+            return _COVER_INDEX[lr_system]
+        repo = lr_system.replace(" ", "_")
+        CACHE.mkdir(parents=True, exist_ok=True)
+        path = CACHE / f"covers-{hashlib.sha1(repo.encode()).hexdigest()[:16]}.txt"
+        names = None
+        if path.exists() and time.time() - path.stat().st_mtime < CACHE_DAYS * 86400:
+            names = path.read_text(encoding="utf-8").splitlines()
+        else:
+            data = fetch(TREE_API.format(repo=urllib.parse.quote(repo)))
+            try:
+                tree = json.loads(data) if data else None
+            except ValueError:
+                tree = None
+            if tree and not tree.get("truncated"):
+                names = [e["path"][len("Named_Boxarts/"):-4] for e in tree.get("tree", [])
+                         if e.get("path", "").startswith("Named_Boxarts/") and e["path"].endswith(".png")]
+                path.write_text("\n".join(names), encoding="utf-8")
+            elif path.exists():
+                names = path.read_text(encoding="utf-8").splitlines()
+        index = None
+        if names:
+            by_title: dict[str, list[str]] = {}
+            for n in names:
+                by_title.setdefault(norm(clean_title(n)), []).append(n)
+            index = {"names": set(names), "by_title": by_title}
+        _COVER_INDEX[lr_system] = index
+        return index
+
+
+REGION_ORDER = ("Europe", "Germany", "USA", "World", "Japan")
+
+
+def cover_candidates(lr_system: str, name: str | None, stem: str) -> list[str]:
+    """Dateinamen (ohne .png), unter denen ein Cover liegen dürfte – die besten zuerst."""
+    wanted = [thumb_name(c) for c in ([name] if name else []) + [stem]]
+    index = cover_index(lr_system)
+    if index is None:
+        return wanted
+    hits = [c for c in wanted if c in index["names"]]
+    if hits:
+        return hits[:1]
+    # Kein exakter Treffer: gleicher Spieltitel in einer anderen Fassung (Region, Revision)
+    same = index["by_title"].get(norm(clean_title(name or stem)), [])
+    tags = (name or stem)
+    return sorted(same, key=lambda n: (0 if any(r in n and r in tags for r in REGION_ORDER) else 1,
+                                       next((i for i, r in enumerate(REGION_ORDER) if r in n), 9), len(n)))[:1]
 
 
 def resize(src: pathlib.Path, dst: pathlib.Path) -> bool:
@@ -330,11 +630,28 @@ def write_meta(path: pathlib.Path, fields: dict[str, str]) -> None:
 
 # ---------------------------------------------------------------- Hauptablauf
 
+_DBS: dict[str, SystemDB] = {}   # bleibt im Speicher (Lumora Sync mit Oberfläche synchronisiert öfter)
+
+
+def load_db(lr_system: str, progress=None) -> SystemDB:
+    db = _DBS.get(lr_system)
+    if db is None or time.time() - db.loaded > 3600:
+        db = _DBS[lr_system] = SystemDB(lr_system, progress)
+    return db
+
+
 def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, texts: bool = True,
-         on_event=None, stop=None, langs: tuple[str, ...] = DEFAULT_LANGS) -> int:
+         on_event=None, stop=None, langs: tuple[str, ...] = DEFAULT_LANGS, workers: int = WORKERS) -> int:
     """on_event(dict): Fortschritt für die Oberfläche; stop: threading.Event zum Abbrechen;
-    langs: bevorzugte Sprachen für Beschreibungen (Genres nur bei Deutsch übersetzt)."""
-    emit = on_event or (lambda e: None)
+    langs: bevorzugte Sprachen für Beschreibungen (Genres nur bei Deutsch übersetzt);
+    workers: Spiele, die gleichzeitig bearbeitet werden."""
+    emit_raw = on_event or (lambda e: None)
+    emit_lock = threading.Lock()
+
+    def emit(e: dict) -> None:
+        with emit_lock:
+            emit_raw(e)
+
     lumora = root / "LUMORA"
     roms_root = lumora / "ROMS"
     if not roms_root.is_dir():
@@ -343,8 +660,9 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
         emit({"type": "start", "total": 0, "games": 0, "stats": empty})
         emit({"type": "finished", "stats": empty})
         return 2
-    dbs: dict[str, SystemDB] = {}
     stats = {"roms": 0, "erkannt": 0, "cover": 0, "meta": 0, "texte": 0, "übersprungen": 0}
+    stats_lock = threading.Lock()
+    cache = cache_for(root)
 
     jobs = []
     for sys_id, mapping in SYSTEMS.items():
@@ -353,46 +671,81 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
         folder = roms_root / sys_id
         if folder.is_dir():
             jobs += [(sys_id, p) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix[1:].lower() in ROM_EXT]
+    if not only:   # gelöschte ROMs aus dem Prüfsummen-Cache entfernen
+        cache.forget_missing("LUMORA/ROMS/", {p.relative_to(cache.root).as_posix() for _, p in jobs})
 
     # Vorab aussortieren, was schon Infos (und ggf. Cover) hat – so zählt der Fortschritt nur echte Arbeit.
+    # Die Ordner einmal auflisten statt jede Datei einzeln abzufragen (schneller über USB).
+    def listing(folder: pathlib.Path) -> set[str]:
+        return {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+
+    have_meta = {sid: listing(lumora / "META" / sid) for sid in SYSTEMS}
+    have_cover = {sid: listing(lumora / "COVERS" / sid) for sid in SYSTEMS}
     todo = []
     for sys_id, rom in jobs:
-        meta_path = lumora / "META" / sys_id / f"{rom.stem}.txt"
-        cover_path = lumora / "COVERS" / sys_id / f"{rom.stem}.png"
-        if not force and meta_path.exists() and (cover_path.exists() or not covers):
+        if not force and f"{rom.stem}.txt" in have_meta[sys_id] and (f"{rom.stem}.png" in have_cover[sys_id] or not covers):
             stats["übersprungen"] += 1
         else:
             todo.append((sys_id, rom))
     stats["roms"] = len(jobs)
-    emit({"type": "start", "total": len(todo), "games": len(jobs), "stats": dict(stats),
+    total = len(todo)
+    emit({"type": "start", "total": total, "games": len(jobs), "stats": dict(stats),
           "covers": covers, "texts": texts})
 
-    current_sys = None
-    for index, (sys_id, rom) in enumerate(todo):
-        if stop is not None and stop.is_set():
-            emit({"type": "cancelled", "stats": dict(stats)})
-            log("Abgebrochen.")
-            return 1
+    # Datenbanken (und Cover-Listen) der benötigten Systeme vorab laden
+    def lr_of(sys_id: str, rom: pathlib.Path) -> str:
         mapping = SYSTEMS[sys_id]
-        if sys_id != current_sys:
-            current_sys = sys_id
-            log(f"\n{sys_id}: {sum(1 for j in todo if j[0] == sys_id)} Spiele")
-        emit({"type": "rom", "index": index, "total": len(todo), "system": sys_id, "file": rom.name})
-        stem = rom.stem
-        meta_path = lumora / "META" / sys_id / f"{stem}.txt"
-        cover_path = lumora / "COVERS" / sys_id / f"{stem}.png"
+        return mapping.get(rom.suffix[1:].lower(), mapping["*"])
 
-        lr_system = mapping.get(rom.suffix[1:].lower(), mapping["*"])
-        if lr_system not in dbs:
-            log(f"  Lade Datenbank „{lr_system}“ …")
-            dbs[lr_system] = SystemDB(lr_system, lambda i, n, lr=lr_system:
-                                      emit({"type": "step", "step": "db", "name": lr, "i": i, "n": n}))
-        db = dbs[lr_system]
-        emit({"type": "step", "step": "lookup"})
-        crc = rom_crc(rom, sys_id)
-        name, how, meta = db.lookup(crc, stem)
-        if name:
-            stats["erkannt"] += 1
+    needed = list(dict.fromkeys(lr_of(s, r) for s, r in todo))
+    dbs: dict[str, SystemDB] = {}
+    for lr in needed:
+        if stop is not None and stop.is_set():
+            break
+        log(f"  Lade Datenbank „{lr}“ …")
+        dbs[lr] = load_db(lr, lambda i, n, lr=lr: emit({"type": "step", "step": "db", "name": lr, "i": i, "n": n}))
+        if covers:
+            cover_index(lr)
+
+    completed = 0
+
+    # Spiele erkennen (liest nur ROMs, deren Prüfsumme noch nicht im Cache steht – nacheinander, USB)
+    found: dict[pathlib.Path, tuple[str, str | None, str, dict]] = {}
+    for sys_id, rom in todo:
+        if stop is not None and stop.is_set():
+            break
+        emit({"type": "step", "step": "lookup", "system": sys_id, "file": rom.name})
+        crc = cache.get(rom, sys_id)[1]
+        found[rom] = (crc, *dbs[lr_of(sys_id, rom)].lookup(crc, rom.stem))
+        emit({"type": "step", "step": "lookup", "system": sys_id, "file": rom.name, "clear": True})
+    cache.save()
+
+    stopped = lambda: stop is not None and stop.is_set()  # noqa: E731
+    results: dict[pathlib.Path, dict] = {}
+
+    def finish(sys_id: str, rom: pathlib.Path, fields: dict, cover_ok: bool) -> None:
+        nonlocal completed
+        with stats_lock:
+            stats["texte"] += bool(fields.get("description"))
+            completed += 1
+            done_now, snap = completed, dict(stats)
+        how = fields["source"]
+        mark = ("✓" if "Prüfsumme" in how else "≈") if fields["name"] else "?"
+        log(f"  {mark} {rom.stem}  →  {fields['title']}"
+            f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}"
+            f"{'  · Text (' + fields['description_source'] + ')' if fields.get('description') else ''}")
+        emit({"type": "done", "index": done_now - 1, "completed": done_now, "system": sys_id, "file": rom.name,
+              "title": fields["title"], "recognized": bool(fields["name"]), "cover": cover_ok,
+              "text": bool(fields.get("description")), "stats": snap})
+
+    # Durchgang 1 (parallel): Infos schreiben und Cover laden – geht schnell, auch bei großen Sammlungen.
+    def work(sys_id: str, rom: pathlib.Path) -> None:
+        if stopped() or rom not in found:
+            return
+        emit({"type": "rom", "index": completed, "total": total, "system": sys_id, "file": rom.name})
+        stem = rom.stem
+        lr_system = lr_of(sys_id, rom)
+        crc, name, how, meta = found[rom]
         fields = {
             "title": clean_title(name or stem),
             "name": name or "",
@@ -405,12 +758,59 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
             "system": lr_system,
             "source": f"libretro-database ({how})" if name else "Dateiname",
         }
+        cover_ok = False
+        if covers:
+            emit({"type": "step", "step": "cover", "system": sys_id, "file": rom.name})
+            cover_path = lumora / "COVERS" / sys_id / f"{stem}.png"
+            repo = lr_system.replace(" ", "_")
+            for candidate in cover_candidates(lr_system, name, stem):
+                png = fetch(THUMB_RAW.format(repo=urllib.parse.quote(repo), name=urllib.parse.quote(candidate)))
+                if png and png[:8] == b"\x89PNG\r\n\x1a\n":
+                    with tempfile.TemporaryDirectory() as tmp:
+                        src, dst = pathlib.Path(tmp) / "src.png", pathlib.Path(tmp) / "out.png"
+                        src.write_bytes(png)
+                        if resize(src, dst):
+                            with DISK:
+                                cover_path.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copyfile(dst, cover_path)
+                            cover_ok = True
+                    break
+        with DISK:
+            write_meta(lumora / "META" / sys_id / f"{stem}.txt", fields)
+        with stats_lock:
+            stats["erkannt"] += bool(name)
+            stats["meta"] += 1
+            stats["cover"] += cover_ok
+        emit({"type": "stats", "stats": dict(stats)})
         if texts:
-            emit({"type": "step", "step": "text"})
-            desc = screenscraper_description(crc, rom, sys_id, langs)
+            results[rom] = {"fields": fields, "cover": cover_ok}
+        else:
+            finish(sys_id, rom, fields, cover_ok)
+
+    if total and not stopped():
+        log(f"\n{total} Spiele, {workers} gleichzeitig")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            futures = [pool.submit(work, s, r) for s, r in todo]
+            for f in concurrent.futures.as_completed(futures):
+                f.result()   # Fehler sichtbar machen
+
+    # Durchgang 2: Beschreibungen. Wikipedia erwartet Anfragen nacheinander und bremst sonst –
+    # deshalb erst gebündelt holen, dann nur Fehlendes einzeln suchen.
+    if texts and results and not stopped():
+        order = [(s, r) for s, r in todo if r in results]
+        wiki_titles = [wiki_title(results[r]["fields"]["title"]) for _, r in order]
+        years = {wiki_title(results[r]["fields"]["title"]): results[r]["fields"]["year"] for _, r in order}
+        pre = wiki_prefetch(wiki_titles, langs, lambda lang, i, n: emit({"type": "step", "step": "wiki", "i": i, "n": n}),
+                            years=years)
+        for sys_id, rom in order:
+            if stopped():
+                break
+            fields = results[rom]["fields"]
+            emit({"type": "step", "step": "text", "system": sys_id, "file": rom.name})
+            desc = screenscraper_description(fields["crc"], rom, sys_id, langs)
             source = "ScreenScraper"
             if not desc:
-                desc = wiki_description(fields["title"], sys_id, langs)
+                desc = wiki_description(fields["title"], sys_id, langs, pre)
                 source = "Wikipedia"
             if desc:
                 text, lang, url = desc
@@ -418,33 +818,14 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
                 fields["description_source"] = f"{source} ({lang})"
                 fields["description_url"] = url
                 fields["description_license"] = "CC BY-SA 4.0" if source == "Wikipedia" else ""
-                stats["texte"] += 1
-        write_meta(meta_path, fields)
-        stats["meta"] += 1
-
-        cover_ok = False
-        if covers:
-            emit({"type": "step", "step": "cover"})
-            repo = lr_system.replace(" ", "_")
-            for candidate in ([name] if name else []) + [stem]:
-                png = fetch(THUMB_RAW.format(repo=urllib.parse.quote(repo),
-                                             name=urllib.parse.quote(thumb_name(candidate))))
-                if png and png[:8] == b"\x89PNG\r\n\x1a\n":
-                    with tempfile.TemporaryDirectory() as tmp:
-                        src = pathlib.Path(tmp) / "src.png"
-                        src.write_bytes(png)
-                        cover_path.parent.mkdir(parents=True, exist_ok=True)
-                        cover_ok = resize(src, cover_path)
-                    break
-            if cover_ok:
-                stats["cover"] += 1
-        mark = ("✓" if how == "Prüfsumme" else "≈") if name else "?"
-        log(f"  {mark} {stem}  →  {fields['title']}"
-            f"{'  · ' + fields['year'] if fields['year'] else ''}{'  · Cover' if cover_ok else ''}"
-            f"{'  · Text (' + fields['description_source'] + ')' if fields.get('description') else ''}")
-        emit({"type": "done", "index": index, "system": sys_id, "file": rom.name, "title": fields["title"],
-              "recognized": bool(name), "cover": cover_ok, "text": bool(fields.get("description")),
-              "stats": dict(stats)})
+                with DISK:
+                    write_meta(lumora / "META" / sys_id / f"{rom.stem}.txt", fields)
+            finish(sys_id, rom, fields, results[rom]["cover"])
+    cache.save()
+    if stop is not None and stop.is_set():
+        emit({"type": "cancelled", "stats": dict(stats)})
+        log("Abgebrochen.")
+        return 1
 
     log(f"\nFertig: {stats['roms']} Spiele, {stats['erkannt']} erkannt, {stats['meta']} Infos, "
         f"{stats['cover']} Cover, {stats['texte']} Beschreibungen, {stats['übersprungen']} unverändert.")
@@ -459,9 +840,10 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="vorhandene Daten neu laden")
     ap.add_argument("--no-covers", action="store_true", help="nur Spielinformationen, keine Cover")
     ap.add_argument("--no-texts", action="store_true", help="keine Beschreibungstexte laden")
+    ap.add_argument("--workers", type=int, default=WORKERS, help=f"Spiele gleichzeitig (Standard {WORKERS})")
     a = ap.parse_args()
     only = {s.strip().upper() for s in a.systems.split(",")} if a.systems else None
-    return sync(a.memory_stick.expanduser(), only, a.force, not a.no_covers, not a.no_texts)
+    return sync(a.memory_stick.expanduser(), only, a.force, not a.no_covers, not a.no_texts, workers=a.workers)
 
 
 if __name__ == "__main__":

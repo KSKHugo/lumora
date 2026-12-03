@@ -59,7 +59,15 @@ Pantalla de inicio:
   ↓              "Recientes" (jugados recientemente)
   L/R            pasar página; en juegos de PSP: categoría PSP / PS1 / Homebrew
   START          ajustes de Lumora (ver abajo)
+  △ o SELECT     buscar en todos los sistemas (SELECT también en las listas)
   ◯              atrás / salir
+
+Búsqueda:
+  ✕ escribe la letra elegida, □ borra, △ añade un espacio, SELECT vacía
+  el campo. Los resultados aparecen mientras escribes; START (o "Ver
+  resultados") abre la lista con carátulas, ✕ inicia, △ detalles, ◯ atrás.
+  Se buscan nombres de archivo y títulos de PSP, sin distinguir mayúsculas
+  ni acentos; deben aparecer todas las palabras escritas.
 
 Ajustes (START en la pantalla de inicio):
   Idioma         Sistema / Deutsch / English / Español / Français / 日本語.
