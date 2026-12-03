@@ -67,13 +67,33 @@ Im Terminal, im Ordner `tools/report-inbox`:
 python3 tools/report-inbox/abholen.py https://lumora-berichte.<dein-name>.workers.dev
 ```
 
-Das Skript fragt nach dem `ADMIN_KEY` (oder liest ihn aus `LUMORA_ADMIN_KEY`), lädt alle neuen
-Berichte herunter und zeigt jeweils die Beschreibung des Nutzers. Schon abgeholte Berichte werden
+Das Skript nimmt den `ADMIN_KEY` aus dem Schlüsselbund (Eintrag `lumora-berichte`), aus
+`LUMORA_ADMIN_KEY` oder fragt danach. Es lädt alle neuen Berichte herunter und zeigt jeweils die
+Beschreibung des Nutzers. Schon abgeholte Berichte werden
 übersprungen. Jeder Bericht trägt die Nummer, die der Nutzer in Lumora Sync gesehen hat, so findest
 du ihn wieder, wenn sich jemand auf GitHub darauf bezieht.
 
 Jede ZIP enthält `LUMORA/lumora.log`, `LUMORA/boot.log` und `LUMORA/settings.txt` (soweit
 vorhanden), `info.json` (Betriebssystem, freier Speicher, Spiele je System) und bei Bedarf `note.txt`.
+
+### Automatisch abholen und Bescheid bekommen
+
+```bash
+python3 tools/report-inbox/abholen.py https://lumora-berichte.<dein-name>.workers.dev --einrichten
+```
+
+Fragt einmal nach dem `ADMIN_KEY` und legt ihn im Schlüsselbund ab. Danach holt ein
+Hintergrunddienst (launchd) alle 30 Minuten und nach jeder Anmeldung neue Berichte ab und zeigt eine
+Mitteilung, sobald welche da sind. Ohne Internet passiert einfach nichts; passt der Schlüssel
+nicht, kommt ebenfalls eine Mitteilung. Protokoll: `~/Library/Logs/lumora-berichte.log`.
+
+Beenden:
+
+```bash
+python3 tools/report-inbox/abholen.py --entfernen
+```
+
+Den Schlüssel entfernt das nicht; dafür `security delete-generic-password -s lumora-berichte`.
 
 ## Grenzen des kostenlosen Tarifs
 
