@@ -42,7 +42,9 @@ import time
 import urllib.parse
 import zlib
 
-UA = os.environ.get("LUMORA_SYNC_UA", "retro-metadata-sync/0.2 (personal game library tool)")
+# Kennung nach den Regeln von Wikimedia (Name/Version und Kontaktadresse). Mit einer allgemeinen Kennung
+# drosselt Wikipedia schon nach wenigen Anfragen (HTTP 429).
+UA = os.environ.get("LUMORA_SYNC_UA", "LumoraSync/0.1 (https://github.com/KSKHugo/lumora) python-http.client")
 DB_RAW = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat"
 THUMB_RAW = "https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/Named_Boxarts/{name}.png"
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "lumora-sync"
@@ -652,6 +654,7 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
         with emit_lock:
             emit_raw(e)
 
+    root = pathlib.Path(root).resolve()   # der CRC-Zwischenspeicher rechnet mit absoluten Pfaden
     lumora = root / "LUMORA"
     roms_root = lumora / "ROMS"
     if not roms_root.is_dir():
