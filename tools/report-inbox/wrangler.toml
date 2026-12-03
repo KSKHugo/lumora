@@ -3,12 +3,16 @@ name = "lumora-berichte"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 
+# Erreichbar unter https://lumora-berichte.<konto>.workers.dev, keine zusätzlichen Vorschau-Adressen
+workers_dev = true
+preview_urls = false
+
 # Ablage der Berichte. Namensraum anlegen mit
 #   npx wrangler kv namespace create berichte
 # und die ausgegebene id hier eintragen.
 [[kv_namespaces]]
 binding = "REPORTS"
-id = "HIER_DIE_KV_ID_EINTRAGEN"
+id = "c8edceb226b240f8a5e54fe6685569df"
 
 # Höchstens 5 Berichte pro Minute je Absender
 [[ratelimits]]

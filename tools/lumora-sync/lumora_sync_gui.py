@@ -49,7 +49,7 @@ REPORT_DIR = pathlib.Path.home() / "Documents" / "Lumora-Berichte"
 # (Einrichtung siehe tools/report-inbox/LIESMICH.md). Leer = nur als ZIP speichern. Ein Discord-Webhook
 # (https://discord.com/api/webhooks/…) wird erkannt; jede andere Adresse bekommt ein multipart/form-data-POST
 # mit den Feldern id, note und file (ZIP). Zum Ausprobieren: Umgebungsvariable LUMORA_REPORT_URL.
-REPORT_URL = os.environ.get("LUMORA_REPORT_URL", "")
+REPORT_URL = os.environ.get("LUMORA_REPORT_URL", "https://lumora-berichte.kskhugo.workers.dev")
 REPORT_FILES = ("lumora.log", "boot.log", "settings.txt")
 REPORT_TAIL = 512 * 1024   # je Protokoll höchstens das letzte halbe MB
 # Im Release-Paket liegen Grafiken neben dem Skript und das fertige Lumora eine Ebene höher;
