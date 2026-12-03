@@ -8,7 +8,7 @@ ohne eigenen Server und ohne Kreditkarte.
 |---|---|
 | `worker.js` | nimmt Berichte entgegen, prüft sie (nur erlaubte Textdateien, höchstens 2 MB, 5 pro Minute je Absender) und legt sie ab |
 | `wrangler.toml` | Einstellungen für Cloudflare (Name, Ablage, Begrenzung, keine Anfrage-Protokolle) |
-| `abholen.py` | holt neue Berichte auf deinen Mac nach `Dokumente › Lumora-Berichte › Eingang` |
+| `abholen.py` | holt neue Berichte auf deinen Mac nach `Dokumente › Lumora-Berichte › Eingang`, prüft sie dort ein zweites Mal und speichert nur Text |
 
 **Datenschutz:** Gespeichert werden nur die ZIP-Datei und die Beschreibung des Nutzers, keine
 IP-Adresse und keine Kopfzeilen. Die IP dient nur kurz als Schlüssel für die Begrenzung. Berichte
@@ -73,8 +73,9 @@ Beschreibung des Nutzers. Schon abgeholte Berichte werden
 übersprungen. Jeder Bericht trägt die Nummer, die der Nutzer in Lumora Sync gesehen hat, so findest
 du ihn wieder, wenn sich jemand auf GitHub darauf bezieht.
 
-Jede ZIP enthält `LUMORA/lumora.log`, `LUMORA/boot.log` und `LUMORA/settings.txt` (soweit
-vorhanden), `info.json` (Betriebssystem, freier Speicher, Spiele je System) und bei Bedarf `note.txt`.
+Jeder Bericht landet als eigener Ordner `Eingang/<Datum>/<Uhrzeit>_<Nummer>/` mit `lumora.log`,
+`boot.log` und `settings.txt` (soweit vorhanden), `info.json` (Betriebssystem, freier Speicher, Spiele
+je System) und bei Bedarf `note.txt`.
 
 **Nur diese Dateien kommen durch.** Der Worker entpackt jede ZIP vollständig und weist sie ab, wenn
 sie eine andere Datei enthält, eine Datei kein reiner UTF-8-Text ist (Steuerzeichen außer Tab und
@@ -83,6 +84,14 @@ oder wenn sich irgendwo in der ZIP etwas verstecken könnte: Daten davor, dazwis
 Kommentare, Zusatzfelder, Verschlüsselung, gefälschte Größen. `info.json` muss gültiges JSON sein.
 Die Liste steht in `ALLOWED` in `worker.js`; Lumora Sync bereitet die Dateien passend auf
 (`REPORT_LIMITS` in `lumora_sync_gui.py`), auch beschädigte Protokolle mit Null-Bytes.
+
+**Zweite Prüfung auf dem Mac.** `abholen.py` verlässt sich nicht auf den Server: Es prüft jeden
+Bericht mit denselben Regeln noch einmal (`check_zip`), auch für den Fall, dass der Worker einen
+Fehler hätte oder jemand an das Cloudflare-Konto käme. Auf dem Mac landet nie die ZIP, sondern nur
+die erlaubten Dateien als reiner Text mit festen Namen und ohne Ausführungsrecht. Ordnernamen bildet
+das Skript selbst nach einem festen Muster; Namen vom Server, die nicht passen (etwa mit `../`),
+werden übersprungen. Verworfene Berichte stehen im Protokoll und in `Eingang/.abgewiesen.txt` und
+werden nicht erneut geladen.
 
 ### Automatisch abholen und Bescheid bekommen
 

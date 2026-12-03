@@ -7,15 +7,23 @@
   python3 abholen.py --entfernen                                                Hintergrund-Abholung beenden
 
 Den Zugangsschlüssel (ADMIN_KEY) liest das Skript aus der Umgebungsvariable LUMORA_ADMIN_KEY, aus dem
-Schlüsselbund (Eintrag „lumora-berichte“) oder fragt danach. Berichte landen in
-~/Documents/Lumora-Berichte/Eingang/<Datum>/; schon abgeholte werden übersprungen. Auf dem Server
-löschen sie sich nach 90 Tagen von selbst.
+Schlüsselbund (Eintrag „lumora-berichte“) oder fragt danach. Berichte landen als einzelne Textdateien
+in ~/Documents/Lumora-Berichte/Eingang/<Datum>/<Uhrzeit>_<Nummer>/; schon abgeholte werden übersprungen.
+Auf dem Server löschen sie sich nach 90 Tagen von selbst.
+
+Sicherheit: Jeder Bericht wird hier noch einmal unabhängig vom Server geprüft (check_zip). Auf dem Mac
+landen nur die erlaubten Dateien als reiner Text mit festen Namen – nie die ZIP selbst, nie ausführbar.
+Was die Prüfung nicht besteht, wird verworfen und nur im Protokoll vermerkt.
 """
 from __future__ import annotations
 
 import argparse
 import getpass
 import json
+import re
+import shutil
+import struct
+import zlib
 import os
 import pathlib
 import plistlib
@@ -32,12 +40,114 @@ LABEL = "io.github.kskhugo.lumora-berichte"
 PLIST = pathlib.Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOG = pathlib.Path.home() / "Library" / "Logs" / "lumora-berichte.log"
 EVERY = 30 * 60                                      # Sekunden zwischen zwei Abholungen
+REJECTED = ".abgewiesen.txt"                         # im Eingang: verworfene Berichte, nicht erneut laden
+MAX_DOWNLOAD = 3 * 1024 * 1024
+
+# Wie ALLOWED in worker.js: erlaubte Dateien in der ZIP → Name auf dem Mac, Höchstgröße in Bytes
+ALLOWED = {
+    "LUMORA/lumora.log": ("lumora.log", 512 * 1024),
+    "LUMORA/boot.log": ("boot.log", 512 * 1024),
+    "LUMORA/settings.txt": ("settings.txt", 64 * 1024),
+    "info.json": ("info.json", 64 * 1024),
+    "note.txt": ("note.txt", 16 * 1024),
+}
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+KEY_RE = re.compile(r"berichte/(\d{4}-\d{2}-\d{2})/(\d{2}-\d{2}-\d{2}_[0-9A-F]{6})\.zip")
+
+
+class Rejected(Exception):
+    pass
+
+
+def check_zip(buf: bytes) -> dict[str, str]:
+    """Prüft eine Bericht-ZIP so streng wie der Worker und gibt {Name auf dem Mac: Text} zurück.
+    Wirft Rejected, wenn irgendetwas anderes als die erlaubten Textdateien darin steckt: weitere
+    Dateien, Binärdaten (Programme, Bilder), Daten vor/zwischen/hinter den Einträgen, Kommentare,
+    Zusatzfelder, Verschlüsselung oder gefälschte Größen."""
+    n = len(buf)
+    if n < 22 or n > MAX_DOWNLOAD:
+        raise Rejected("Größe")
+    eocd = n - 22
+    sig, d1, d2, cnt_disk, count, cd_size, cd_off, clen = struct.unpack_from("<IHHHHIIH", buf, eocd)
+    if sig != 0x06054B50 or d1 or d2 or clen or cnt_disk != count or cd_off + cd_size != eocd:
+        raise Rejected("kein sauberes ZIP")
+    if not 1 <= count <= len(ALLOWED):
+        raise Rejected("Anzahl Dateien")
+    entries, seen, p = [], set(), cd_off
+    for _ in range(count):
+        if p + 46 > eocd or buf[p:p + 4] != b"PK\x01\x02":
+            raise Rejected("Verzeichnis")
+        flags, method = struct.unpack_from("<HH", buf, p + 8)
+        csize, usize, nlen, elen, xlen, disk = struct.unpack_from("<IIHHHH", buf, p + 20)
+        off = struct.unpack_from("<I", buf, p + 42)[0]
+        name = buf[p + 46:p + 46 + nlen].decode("utf-8", "replace")
+        if elen or xlen or disk or p + 46 + nlen > eocd:
+            raise Rejected("Zusatzfelder")
+        if name not in ALLOWED:
+            raise Rejected(f"nicht erlaubte Datei {name!r}")
+        if name in seen:
+            raise Rejected(f"Datei {name!r} doppelt")
+        if flags & 0x0049 or method not in (0, 8) or (method == 0 and csize != usize):
+            raise Rejected("Verschlüsselung/Packverfahren")
+        if usize > ALLOWED[name][1]:
+            raise Rejected(f"{name} zu groß")
+        seen.add(name)
+        entries.append((off, name, flags, method, csize, usize))
+        p += 46 + nlen
+    if p != eocd:
+        raise Rejected("Verzeichnis")
+    out, expect = {}, 0
+    for off, name, flags, method, csize, usize in sorted(entries):
+        if off != expect or off + 30 > cd_off or buf[off:off + 4] != b"PK\x03\x04":
+            raise Rejected("Lücke oder Daten vor einem Eintrag")
+        lflags, lmethod = struct.unpack_from("<HH", buf, off + 6)
+        lcsize, lusize, lnlen, lelen = struct.unpack_from("<IIHH", buf, off + 18)
+        start = off + 30 + lnlen
+        if (lflags, lmethod, lcsize, lusize, lelen) != (flags, method, csize, usize, 0) or \
+                buf[off + 30:start] != name.encode() or start + csize > cd_off:
+            raise Rejected("Kopf passt nicht zum Verzeichnis")
+        raw = buf[start:start + csize]
+        if method == 8:
+            d = zlib.decompressobj(-15)
+            try:
+                raw = d.decompress(raw, usize + 1)
+            except zlib.error:
+                raise Rejected("beschädigt") from None
+            if not d.eof or d.unconsumed_tail or d.unused_data:
+                raise Rejected("gefälschte Größe")
+        if len(raw) != usize:
+            raise Rejected("gefälschte Größe")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Rejected(f"{name} ist kein Text") from None
+        if CONTROL_RE.search(text):
+            raise Rejected(f"{name} enthält Binärdaten")
+        if name == "info.json":
+            try:
+                if not isinstance(json.loads(text), dict):
+                    raise ValueError
+            except ValueError:
+                raise Rejected("info.json ist kein JSON-Objekt") from None
+        out[ALLOWED[name][0]] = text
+        expect = start + csize
+    if expect != cd_off:
+        raise Rejected("Daten zwischen Inhalt und Verzeichnis")
+    return out
+
+
+def clean(text: str) -> str:
+    """Für Terminal und Mitteilungen: keine Steuerzeichen."""
+    return CONTROL_RE.sub("", text).replace("\n", " ").replace("\r", " ")
 
 
 def get(url: str, key: str) -> bytes:
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}", "User-Agent": "LumoraAbholen"})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+        data = r.read(MAX_DOWNLOAD + 1)
+    if len(data) > MAX_DOWNLOAD:
+        raise Rejected("Antwort zu groß")
+    return data
 
 
 def keychain_key() -> str | None:
@@ -58,20 +168,39 @@ def notify(title: str, subtitle: str, text: str) -> None:
 
 
 def fetch_new(base: str, key: str, target: pathlib.Path, say=print) -> tuple[int, list[dict]]:
-    """Lädt neue Berichte; gibt (Anzahl auf dem Server, neu abgeholte) zurück."""
+    """Lädt neue Berichte, prüft sie und legt sie als Textdateien ab.
+    Gibt (Anzahl auf dem Server, neu abgeholte) zurück."""
     reports = json.loads(get(f"{base}/berichte", key))["reports"]
+    target.mkdir(parents=True, exist_ok=True)
+    rej_file = target / REJECTED
+    rejected = set(rej_file.read_text().split()) if rej_file.exists() else set()
     new = []
-    for r in sorted(reports, key=lambda x: x["key"]):
-        out = target / r["key"].removeprefix("berichte/")
-        if out.exists():
+    for r in sorted(reports, key=lambda x: str(x.get("key"))):
+        k = str(r.get("key", ""))
+        m = KEY_RE.fullmatch(k)
+        if not m:                                    # Namen bestimmt nur dieses Muster, nie der Server
+            say(f"übersprungen: ungültiger Name {clean(k)[:80]!r}")
             continue
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(".part")
-        tmp.write_bytes(get(f"{base}/{urllib.parse.quote(r['key'])}", key))
-        tmp.replace(out)                             # erst fertig geladene Berichte gelten als abgeholt
-        note = r.get("note", "")
-        say(f"neu: {out.relative_to(target)}" + (f"  – {note[:80]}" if note else ""))
-        new.append(r)
+        folder = target / m.group(1) / m.group(2)
+        if folder.exists() or k in rejected:
+            continue
+        try:
+            files = check_zip(get(f"{base}/{urllib.parse.quote(k)}", key))
+        except Rejected as e:
+            say(f"verworfen: {k} – {e}")
+            with rej_file.open("a") as f:
+                f.write(k + "\n")
+            continue
+        tmp = folder.with_name(folder.name + ".part")
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        for name, text in files.items():             # feste Namen, reiner Text, nicht ausführbar
+            (tmp / name).write_text(text, encoding="utf-8")
+            os.chmod(tmp / name, 0o644)
+        tmp.rename(folder)                           # erst vollständig abgelegte Berichte gelten als abgeholt
+        note = clean(files.get("note.txt", ""))
+        say(f"neu: {folder.relative_to(target)}" + (f"  – {note[:80]}" if note else ""))
+        new.append({**r, "note": files.get("note.txt", "")})
     return len(reports), new
 
 
@@ -91,12 +220,12 @@ def automatic(base: str, target: pathlib.Path) -> int:
         if e.code == 401:
             notify("Lumora-Berichte", "Abholen fehlgeschlagen", "Der Schlüssel im Schlüsselbund passt nicht zum Worker.")
         return 1
-    except (OSError, ValueError, KeyError) as e:      # offline o. Ä.: beim nächsten Mal wieder versuchen
+    except (OSError, ValueError, KeyError, Rejected) as e:   # offline o. Ä.: beim nächsten Mal wieder versuchen
         say(f"nicht erreichbar: {e}")
         return 0
     if new:
         n = len(new)
-        notes = [r.get("note", "").strip() for r in new if r.get("note", "").strip()]
+        notes = [clean(r["note"]).strip() for r in new if clean(r["note"]).strip()]
         text = notes[0][:120] if notes else "ohne Beschreibung"
         if len(notes) > 1:
             text += f" (und {len(notes) - 1} weitere)"
@@ -171,6 +300,9 @@ def main() -> int:
         total, new = fetch_new(base, key, target)
     except urllib.error.HTTPError as e:
         print("Fehler:", e.code, "– Schlüssel falsch?" if e.code == 401 else "")
+        return 1
+    except Rejected as e:
+        print("Fehler:", e)
         return 1
     print(f"{total} Berichte auf dem Server, {len(new)} neu abgeholt → {target}")
     return 0
