@@ -6,7 +6,7 @@ ohne eigenen Server und ohne Kreditkarte.
 
 | Datei | Zweck |
 |---|---|
-| `worker.js` | nimmt Berichte entgegen, prüft sie (ZIP, höchstens 2 MB, 5 pro Minute je Absender) und legt sie ab |
+| `worker.js` | nimmt Berichte entgegen, prüft sie (nur erlaubte Textdateien, höchstens 2 MB, 5 pro Minute je Absender) und legt sie ab |
 | `wrangler.toml` | Einstellungen für Cloudflare (Name, Ablage, Begrenzung, keine Anfrage-Protokolle) |
 | `abholen.py` | holt neue Berichte auf deinen Mac nach `Dokumente › Lumora-Berichte › Eingang` |
 
@@ -75,6 +75,14 @@ du ihn wieder, wenn sich jemand auf GitHub darauf bezieht.
 
 Jede ZIP enthält `LUMORA/lumora.log`, `LUMORA/boot.log` und `LUMORA/settings.txt` (soweit
 vorhanden), `info.json` (Betriebssystem, freier Speicher, Spiele je System) und bei Bedarf `note.txt`.
+
+**Nur diese Dateien kommen durch.** Der Worker entpackt jede ZIP vollständig und weist sie ab, wenn
+sie eine andere Datei enthält, eine Datei kein reiner UTF-8-Text ist (Steuerzeichen außer Tab und
+Zeilenumbruch gelten als Binärdaten), zu groß ist (Protokolle 512 KB, übrige Dateien 64 bzw. 16 KB)
+oder wenn sich irgendwo in der ZIP etwas verstecken könnte: Daten davor, dazwischen oder dahinter,
+Kommentare, Zusatzfelder, Verschlüsselung, gefälschte Größen. `info.json` muss gültiges JSON sein.
+Die Liste steht in `ALLOWED` in `worker.js`; Lumora Sync bereitet die Dateien passend auf
+(`REPORT_LIMITS` in `lumora_sync_gui.py`), auch beschädigte Protokolle mit Null-Bytes.
 
 ### Automatisch abholen und Bescheid bekommen
 

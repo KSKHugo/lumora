@@ -22,6 +22,7 @@ import json
 import os
 import pathlib
 import platform
+import re
 import secrets
 import shutil
 import string
@@ -52,6 +53,10 @@ REPORT_DIR = pathlib.Path.home() / "Documents" / "Lumora-Berichte"
 REPORT_URL = os.environ.get("LUMORA_REPORT_URL", "https://lumora-berichte.kskhugo.workers.dev")
 REPORT_FILES = ("lumora.log", "boot.log", "settings.txt")
 REPORT_TAIL = 512 * 1024   # je Protokoll höchstens das letzte halbe MB
+# Höchstgrößen je Datei in Bytes – müssen zu ALLOWED in tools/report-inbox/worker.js passen, der Server
+# weist jede andere Datei und jeden Nicht-Text ab
+REPORT_LIMITS = {"LUMORA/lumora.log": REPORT_TAIL, "LUMORA/boot.log": REPORT_TAIL,
+                 "LUMORA/settings.txt": 64 * 1024, "info.json": 64 * 1024, "note.txt": 16 * 1024}
 # Im Release-Paket liegen Grafiken neben dem Skript und das fertige Lumora eine Ebene höher;
 # im Quellcode-Repository unter assets/ bzw. build/dist/.
 ASSETS = HERE / "assets" if (HERE / "assets").is_dir() else ROOT / "assets"
@@ -446,6 +451,19 @@ def anonymize(text: str, root: pathlib.Path) -> str:
     return text
 
 
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def plain_text(text: str, limit: int) -> str:
+    """Nur druckbarer Text (Tab und Zeilenumbruch bleiben), höchstens limit Bytes UTF-8 – bei Bedarf
+    zählt das Ende, denn dort stehen bei Protokollen die neuesten Einträge."""
+    text = _CONTROL.sub("", text.replace("\r\n", "\n"))
+    data = text.encode("utf-8")
+    if len(data) > limit:
+        text = data[-limit:].decode("utf-8", errors="ignore")
+    return text
+
+
 def read_tail(path: pathlib.Path, limit: int = REPORT_TAIL) -> str:
     with open(path, "rb") as f:
         f.seek(0, os.SEEK_END)
@@ -467,7 +485,8 @@ def collect_report(root: pathlib.Path, note: str = "", ui_lang: str = "") -> tup
         p = root / "LUMORA" / name
         if p.is_file():
             try:
-                files[f"LUMORA/{name}"] = anonymize(read_tail(p), root)
+                key = f"LUMORA/{name}"
+                files[key] = plain_text(anonymize(read_tail(p), root), REPORT_LIMITS[key])
             except OSError:
                 pass
     try:
@@ -488,7 +507,7 @@ def collect_report(root: pathlib.Path, note: str = "", ui_lang: str = "") -> tup
     }
     files["info.json"] = json.dumps(info, ensure_ascii=False, indent=2)
     if note.strip():
-        files["note.txt"] = anonymize(note.strip()[:4000], root)
+        files["note.txt"] = plain_text(anonymize(note.strip()[:4000], root), REPORT_LIMITS["note.txt"])
     return rid, files
 
 
@@ -508,7 +527,7 @@ def send_report(rid: str, note: str, data: bytes) -> None:
         fields = {"payload_json": json.dumps({"content": content, "allowed_mentions": {"parse": []}})}
         file_field = "files[0]"
     else:
-        fields = {"id": rid, "note": note.strip()[:4000]}
+        fields = {"id": rid, "note": plain_text(note.strip()[:4000], REPORT_LIMITS["note.txt"])}
         file_field = "file"
     parts = []
     for k, v in fields.items():
