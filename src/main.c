@@ -66,6 +66,25 @@ static void setup_callbacks(void)
 
 /* ---------------------------------------------------------------- Spielschleife */
 
+#define DISPLAY_HZ     59.94f   /* Bildwechsel pro Sekunde des PSP-Bildschirms */
+#define PACE_BELOW_FPS 59.0f    /* langsamere Spiele werden getaktet, schnellere folgen dem Bildschirm */
+
+/* Wie viele Bildwechsel das nächste Bild stehen bleibt (1 oder 2), Rest wird mitgeführt. */
+static unsigned frame_vblanks(float *acc)
+{
+    float fps = lm_core_fps();     /* jedes Mal abfragen: Kerne können die Rate ändern */
+    if (fps <= 1.0f || fps >= PACE_BELOW_FPS)
+        return 1;
+    *acc += DISPLAY_HZ / fps;
+    unsigned n = (unsigned)*acc;
+    if (n < 1)
+        n = 1;
+    *acc -= (float)n;
+    if (*acc < 0.0f || *acc > 1.0f)
+        *acc = 0.0f;
+    return n;
+}
+
 /* Pause-Menü: SELECT + START gleichzeitig (HOME gehört dem Betriebssystem). */
 #define MENU_COMBO (PSP_CTRL_SELECT | PSP_CTRL_START)
 
@@ -102,6 +121,14 @@ static void run_game(const char *path)
     uint32_t under0 = lm_audio_underruns(), under_start = under0;
     uint32_t t_start = sceKernelGetSystemTimeLow();
     lm_fs_log("[Lumora] CPU %d MHz, Bus %d MHz\n", scePowerGetCpuClockFrequencyInt(), scePowerGetBusClockFrequencyInt());
+
+    /* Taktung: Der PSP-Bildschirm wechselt 59,94-mal pro Sekunde das Bild. Spiele mit deutlich
+     * weniger Bildern pro Sekunde (PAL, 50 Hz) zeigen manche Bilder zwei Bildwechsel lang – bei
+     * 50 Hz jedes fünfte –, sonst liefen sie 20 % zu schnell und der Ton geriete aus dem Takt.
+     * Spiele mit etwa 60 Hz folgen wie bisher direkt dem Bildschirm. */
+    float vblank_acc = 0.0f;
+    if (lm_core_fps() > 1.0f && lm_core_fps() < PACE_BELOW_FPS)
+        lm_fs_log("[Lumora] Taktung: %.2f Bilder/s auf %.2f Hz Bildschirm\n", lm_core_fps(), DISPLAY_HZ);
 
     while (!g_quit_requested) {
         if (quit_after > 0 && ++frames >= quit_after) {
@@ -149,7 +176,7 @@ static void run_game(const char *path)
         draw_game_frame(0xFFFFFFFF);
         if (lm_core_osd_text())
             lm_theme_toast(lm_core_osd_text());
-        lm_gfx_end(GFX_VSYNC_ADAPTIVE);
+        lm_gfx_end_vblanks(frame_vblanks(&vblank_acc));
     }
 
     float secs = (sceKernelGetSystemTimeLow() - t_start) / 1e6f;

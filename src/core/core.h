@@ -33,6 +33,7 @@ const char *lm_core_rom_dir_label(int i);  /* z. B. "SMS" */
 int lm_core_load(const char *path);
 void lm_core_unload(void);
 void lm_core_run_frame(void);
+float lm_core_fps(void);                   /* Bildrate des Spiels laut Kern, z. B. 50.0 für PAL */
 void lm_core_reset(void);
 
 const CoreFrame *lm_core_frame(void);

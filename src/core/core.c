@@ -526,3 +526,8 @@ void lm_core_osd_tick(void)
     if (s_osd_frames > 0)
         s_osd_frames--;
 }
+
+float lm_core_fps(void)
+{
+    return (float)s_av.timing.fps;
+}

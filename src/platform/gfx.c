@@ -80,24 +80,42 @@ void lm_gfx_snapshot(void *dst)
 static unsigned s_last_vcount;
 static unsigned s_late_frames;
 
-void lm_gfx_end(int vsync)
+static void swap(void)
 {
-    sceGuFinish();
-    sceGuSync(0, 0);
-    if (vsync == GFX_VSYNC_ADAPTIVE) {
-        /* Ist seit dem letzten Bildwechsel schon ein V-Blank vergangen, kommt der
-         * Frame zu spät. Dann nicht auf den nächsten warten – sonst fällt das Spiel
-         * schon bei knapp 17 ms Rechenzeit auf 30 Bilder/s, also halbe Geschwindigkeit. */
-        if (sceDisplayGetVcount() == s_last_vcount)
-            sceDisplayWaitVblankStartCB();
-        else
-            s_late_frames++;
-    } else if (vsync) {
-        sceDisplayWaitVblankStartCB();
-    }
     sceGuSwapBuffers();
     s_last_vcount = sceDisplayGetVcount();
     s_front = s_front ? 0 : BUF_W * SCR_H * 4;
+}
+
+void lm_gfx_end_vblanks(unsigned vblanks)
+{
+    sceGuFinish();
+    sceGuSync(0, 0);
+    /* Sind seit dem letzten Bildwechsel schon alle vorgesehenen V-Blanks vergangen, kommt der
+     * Frame zu spät. Dann nicht auf den nächsten warten – sonst fällt das Spiel schon bei knapp
+     * 17 ms Rechenzeit auf 30 Bilder/s, also halbe Geschwindigkeit. Verspätung wird nicht
+     * nachgeholt (gezählt wird ab dem letzten Bildwechsel), das Spiel läuft dann nur langsamer. */
+    unsigned target = s_last_vcount + (vblanks ? vblanks : 1);
+    if ((int)(sceDisplayGetVcount() - target) >= 0) {
+        s_late_frames++;
+    } else {
+        while ((int)(sceDisplayGetVcount() - target) < 0)
+            sceDisplayWaitVblankStartCB();
+    }
+    swap();
+}
+
+void lm_gfx_end(int vsync)
+{
+    if (vsync == GFX_VSYNC_ADAPTIVE) {
+        lm_gfx_end_vblanks(1);
+        return;
+    }
+    sceGuFinish();
+    sceGuSync(0, 0);
+    if (vsync)
+        sceDisplayWaitVblankStartCB();
+    swap();
 }
 
 unsigned lm_gfx_late_frames(void)
