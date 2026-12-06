@@ -69,12 +69,13 @@ static void setup_callbacks(void)
 #define DISPLAY_HZ     59.94f   /* Bildwechsel pro Sekunde des PSP-Bildschirms */
 #define PACE_BELOW_FPS 59.0f    /* langsamere Spiele werden getaktet, schnellere folgen dem Bildschirm */
 
-/* Wie viele Bildwechsel das nächste Bild stehen bleibt (1 oder 2), Rest wird mitgeführt. */
+/* Wie viele Bildwechsel das nächste Bild stehen bleibt (1 oder 2), Rest wird mitgeführt.
+ * 0 = Spiel mit etwa 60 Hz, folgt direkt dem Bildschirm. */
 static unsigned frame_vblanks(float *acc)
 {
     float fps = lm_core_fps();     /* jedes Mal abfragen: Kerne können die Rate ändern */
     if (fps <= 1.0f || fps >= PACE_BELOW_FPS)
-        return 1;
+        return 0;
     *acc += DISPLAY_HZ / fps;
     unsigned n = (unsigned)*acc;
     if (n < 1)
@@ -176,7 +177,11 @@ static void run_game(const char *path)
         draw_game_frame(0xFFFFFFFF);
         if (lm_core_osd_text())
             lm_theme_toast(lm_core_osd_text());
-        lm_gfx_end_vblanks(frame_vblanks(&vblank_acc));
+        unsigned vblanks = frame_vblanks(&vblank_acc);
+        if (vblanks)
+            lm_gfx_end_vblanks(vblanks);
+        else
+            lm_gfx_end(GFX_VSYNC_ADAPTIVE);
     }
 
     float secs = (sceKernelGetSystemTimeLow() - t_start) / 1e6f;
