@@ -49,11 +49,6 @@ static const struct { const char *key, *value; } s_options[] = {
     { "gpsp_frameskip",        "auto" },
     { "snes9x_2005_frameskip", "auto" },
     { "picodrive_frameskip",   "auto" },
-    /* Die FM-Klangerzeugung des Mega Drive kostet je Abtastwert Rechenzeit. 22 kHz statt 44,1 kHz
-     * bringt Spiele wie Aladdin (Europa) auf der PSP von knapp unter auf volle 50 Bilder/s;
-     * gemessen in PPSSPP mit gedrosselter CPU: Tonaussetzer 494 → 183, 46,3 → 49,1 Bilder/s.
-     * Der schnellere Grafikmodus brachte dort kaum etwas und bleibt deshalb genau. */
-    { "picodrive_sound_rate",  "22050" },
     { "race_frameskip",        "auto" },
     { "pce_fast_frameskip",    "auto" },
     { "wswan_frameskip",       "auto" },
@@ -90,10 +85,16 @@ static int next_pow2(int v)
     return p;
 }
 
+static unsigned s_skipped;   /* Bilder, deren Zeichnen der Kern ausgelassen hat (Frameskip) */
+
+unsigned lm_core_skipped_frames(void) { return s_skipped; }
+
 static void RETRO_CALLCONV video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
 {
-    if (!data || width == 0 || height == 0)
+    if (!data || width == 0 || height == 0) {
+        s_skipped++;
         return;   /* Frame doppelt anzeigen */
+    }
     if (width > 512) width = 512;
     if (height > 256) height = 256;
 

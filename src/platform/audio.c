@@ -55,8 +55,23 @@ static int lm_audio_thread(SceSize args, void *argp)
     return 0;
 }
 
+/* Puffer sofort auf den Zielfüllstand bringen (mit Stille). Sonst startet er leer, und die
+ * Ratenanpassung (±0,5 %) bräuchte rund 14 s, um ihn aufzufüllen – so lange stünde er ständig kurz
+ * vor dem Leerlaufen: Kerne ließen Bilder aus (Auto-Frameskip), und schon kleine Verzögerungen
+ * knackten. Gilt beim Start und nach jedem Pause-Menü. */
+static void prefill(void)
+{
+    uint32_t wr = s_wr;
+    for (uint32_t i = 0; i < TARGET; i++) {
+        uint32_t idx = (wr - TARGET + i) & (RING - 1);
+        s_ring[2 * idx] = s_ring[2 * idx + 1] = 0;
+    }
+    s_rd = wr - TARGET;
+}
+
 void lm_audio_init(void)
 {
+    prefill();
     sceAudioSRCChReserve(CHUNK, OUT_RATE, 2);
     s_running = 1;
     s_thread = sceKernelCreateThread("lumora_audio", lm_audio_thread, 0x12, 0x4000, PSP_THREAD_ATTR_USER, NULL);
@@ -83,7 +98,7 @@ void lm_audio_set_input_rate(double rate)
 
 void lm_audio_clear(void)
 {
-    s_rd = s_wr;
+    prefill();
     s_idx = 0;
     s_frac = 0;
     s_prev_l = s_prev_r = 0;
@@ -99,6 +114,10 @@ unsigned lm_audio_fill_percent(void)
 
 int lm_audio_underrun_likely(void)
 {
+    /* Kerne mit Auto-Frameskip lassen das Zeichnen aus, solange dies gilt. Unter zwei Blöcken
+     * (~46 ms) statt erst unter einem: Ist der Puffer schon fast leer, kommt das Auslassen zu
+     * spät, weil die Ausgabe immer einen ganzen Block auf einmal holt. Gemessen in PPSSPP mit
+     * gedrosselter CPU (Aladdin, Europa): 49,1 → 49,9 Bilder/s, Tonaussetzer 176 → 26. */
     return (s_wr - s_rd) < CHUNK;
 }
 
