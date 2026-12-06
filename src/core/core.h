@@ -34,7 +34,9 @@ int lm_core_load(const char *path);
 void lm_core_unload(void);
 void lm_core_run_frame(void);
 float lm_core_fps(void);
-unsigned lm_core_skipped_frames(void);     /* vom Kern ausgelassene Bilder (Frameskip), fortlaufend */                   /* Bildrate des Spiels laut Kern, z. B. 50.0 für PAL */
+unsigned lm_core_skipped_frames(void);
+/* Fortlaufende Mikrosekunden in Bildübergabe (Umwandlung für die GPU) und Ton (Umrechnung) */
+void lm_core_timing(uint32_t *video_us, uint32_t *audio_us);     /* vom Kern ausgelassene Bilder (Frameskip), fortlaufend */                   /* Bildrate des Spiels laut Kern, z. B. 50.0 für PAL */
 void lm_core_reset(void);
 
 const CoreFrame *lm_core_frame(void);

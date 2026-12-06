@@ -22,6 +22,8 @@ void lm_gfx_end(int vsync);
  * einem festen Zeitplan – Verspätung wird aufgeholt statt verschenkt. So laufen 50-Hz-Spiele auf
  * dem 60-Hz-Bildschirm im richtigen Tempo. */
 void lm_gfx_end_vblanks(unsigned vblanks);
+/* Fortlaufende Mikrosekunden: Warten auf den Grafikchip (sceGuSync) bzw. auf den Bildwechsel */
+void lm_gfx_timing(uint32_t *gpu_us, uint32_t *wait_us);
 /* Frames, die bei GFX_VSYNC_ADAPTIVE zu spät fertig waren (für das Protokoll). */
 unsigned lm_gfx_late_frames(void);
 /* Kopiert das gerade angezeigte Bild (512 × 272 Pixel, 8888) nach dst (≥ 557 056 Bytes, 64-Byte-ausgerichtet). */

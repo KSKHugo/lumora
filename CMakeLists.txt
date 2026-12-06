@@ -79,13 +79,13 @@ set(LIBRETRO_COMMON_FILES
 #             [NOSPACE_MAKEFILE <makefile>] [MAKE_ARGS …])
 # NOSPACE_MAKEFILE: erzeugt Makefile.lumora ohne realpath-Include (Projektpfad enthält Leerzeichen).
 function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
-  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE" "MAKE_ARGS" ${ARGN})
+  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE;PSP_CFLAGS" "MAKE_ARGS" ${ARGN})
   if(NOT LC_DIRS)
     set(LC_DIRS ${SYS_ID})
   endif()
   set(pre_cmd "")
   if(LC_NOSPACE_MAKEFILE)
-    set(pre_cmd COMMAND sh ${CMAKE_SOURCE_DIR}/tools/nospace_makefile.sh ${LC_NOSPACE_MAKEFILE} Makefile.lumora)
+    set(pre_cmd COMMAND sh ${CMAKE_SOURCE_DIR}/tools/nospace_makefile.sh ${LC_NOSPACE_MAKEFILE} Makefile.lumora "${LC_PSP_CFLAGS}")
     list(APPEND LC_MAKE_ARGS -f Makefile.lumora)
   endif()
   set(core_src ${CMAKE_SOURCE_DIR}/third_party/cores/${CORE_DIR})
@@ -144,8 +144,11 @@ lumora_core(gambatte GB  "Game Boy / Color" gambatte
 lumora_core(fceumm NES "NES / Famicom" fceumm
   COMMON src/drivers/libretro/libretro-common MAKE_ARGS -f Makefile.libretro)
 lumora_core(snes9x2005 SNES "Super Nintendo" snes9x2005 COMMON libretro-common)
+# USE_BGR565: PicoDrive zeichnet direkt im Farbformat der PSP-GPU (wie die native PSP-Fassung);
+# Lumora spart sich dann den Rot-Blau-Tausch für jedes Pixel (siehe s_core_bgr565 in core.c).
 lumora_core(picodrive SEGA "Sega MD · SMS · GG" picodrive
-  DIRS "MD,SMS,GG" NOSPACE_MAKEFILE Makefile.libretro COMMON platform/libretro/libretro-common)
+  DIRS "MD,SMS,GG" NOSPACE_MAKEFILE Makefile.libretro COMMON platform/libretro/libretro-common
+  PSP_CFLAGS -DUSE_BGR565)
 lumora_core(race NGP "Neo Geo Pocket" race COMMON libretro-common)
 lumora_core(mednafen_pce_fast PCE "PC Engine" beetle-pce-fast COMMON libretro-common)
 lumora_core(mednafen_wswan WS "WonderSwan" beetle-wswan COMMON libretro-common)

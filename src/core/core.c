@@ -89,7 +89,30 @@ static unsigned s_skipped;   /* Bilder, deren Zeichnen der Kern ausgelassen hat 
 
 unsigned lm_core_skipped_frames(void) { return s_skipped; }
 
+/* PicoDrive wird mit USE_BGR565 gebaut (CMakeLists.txt) und liefert sein Bild dann schon im
+ * Farbformat der PSP-GPU (BGR 565), obwohl es RGB565 meldet. Dann entfällt der Rot-Blau-Tausch
+ * für jedes Pixel – auf der PSP rund 2 ms pro Bild, beim Mega Drive die Lücke zu 50 Bildern/s. */
+static int s_core_bgr565;
+
+/* Zeitmessung für das Protokoll: Mikrosekunden in Bildübergabe und Ton, fortlaufend */
+static uint32_t s_video_us, s_audio_us;
+
+void lm_core_timing(uint32_t *video_us, uint32_t *audio_us)
+{
+    *video_us = s_video_us;
+    *audio_us = s_audio_us;
+}
+
+static void video_refresh_impl(const void *data, unsigned width, unsigned height, size_t pitch);
+
 static void RETRO_CALLCONV video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
+{
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    video_refresh_impl(data, width, height, pitch);
+    s_video_us += sceKernelGetSystemTimeLow() - t0;
+}
+
+static void video_refresh_impl(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     if (!data || width == 0 || height == 0) {
         s_skipped++;
@@ -131,6 +154,31 @@ static void RETRO_CALLCONV video_refresh(const void *data, unsigned width, unsig
 
     int tw = next_pow2(width), th = next_pow2(height);
     int stride = tw;
+
+    if (s_core_bgr565 && s_fmt == RETRO_PIXEL_FORMAT_RGB565) {
+        /* Liegt das Bild passend im Speicher (16-Byte-Grenze, Zeilenbreite ein Vielfaches von
+         * 64 Pixeln wie beim Mega Drive mit 320), nimmt die GPU es direkt. Sonst zeilenweise
+         * kopieren, ohne Umrechnung: Beim Master System (248 Pixel Zeilenbreite) bliebe das Bild
+         * mit direkter Übergabe schwarz. */
+        if (((uintptr_t)data & 15) == 0 && (pitch & 127) == 0 && pitch / 2 <= 512) {
+            sceKernelDcacheWritebackRange(data, pitch * height);
+            s_frame.pixels = data;
+            s_frame.stride = (int)(pitch / 2);
+        } else {
+            for (unsigned y = 0; y < height; y++)
+                memcpy((uint8_t *)s_tex + y * stride * 2, (const uint8_t *)data + y * pitch, width * 2);
+            sceKernelDcacheWritebackRange(s_tex, stride * height * 2);
+            s_frame.pixels = s_tex;
+            s_frame.stride = stride;
+        }
+        s_frame.psm = GU_PSM_5650;
+        s_frame.tex_w = tw;
+        s_frame.tex_h = th;
+        s_frame.width = (int)width;
+        s_frame.height = (int)height;
+        s_frame.valid = 1;
+        return;
+    }
 
     switch (s_fmt) {
     case RETRO_PIXEL_FORMAT_RGB565: {
@@ -198,7 +246,10 @@ static void RETRO_CALLCONV lm_audio_sample(int16_t left, int16_t right)
 
 static size_t RETRO_CALLCONV lm_audio_sample_batch(const int16_t *data, size_t frames)
 {
-    return lm_audio_push(data, frames);
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    size_t n = lm_audio_push(data, frames);
+    s_audio_us += sceKernelGetSystemTimeLow() - t0;
+    return n;
 }
 
 /* ---------------------------------------------------------------- Eingabe */
@@ -373,6 +424,7 @@ void lm_core_init(const LumoraSystem *sys)
     retro_init();
     retro_get_system_info(&s_info);
     lm_fs_log("[Lumora] Kern %s %s, System %s\n", s_info.library_name, s_info.library_version, sys->name);
+    s_core_bgr565 = s_info.library_name && strcmp(s_info.library_name, "PicoDrive") == 0;
 }
 
 void lm_core_deinit(void)

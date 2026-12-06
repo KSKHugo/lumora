@@ -89,6 +89,32 @@ static unsigned frame_vblanks(float *acc)
 /* Pause-Menü: SELECT + START gleichzeitig (HOME gehört dem Betriebssystem). */
 #define MENU_COMBO (PSP_CTRL_SELECT | PSP_CTRL_START)
 
+/* Zeitaufteilung je Bild fürs Protokoll: wohin die Zeit zwischen zwei Bildern geht */
+typedef struct {
+    uint32_t wall, core, draw, video, audio, gpu, wait;
+    unsigned frames;
+} FrameTimes;
+
+static void times_now(FrameTimes *t)
+{
+    t->wall = sceKernelGetSystemTimeLow();
+    lm_core_timing(&t->video, &t->audio);
+    lm_gfx_timing(&t->gpu, &t->wait);
+}
+
+static void times_log(const char *label, const FrameTimes *a, const FrameTimes *b, uint32_t core, uint32_t draw,
+                      unsigned frames, uint32_t paused)
+{
+    if (!frames)
+        return;
+    float n = (float)frames * 1000.0f;
+    float total = (b->wall - a->wall - paused) / n, k = core / n, d = draw / n;
+    float g = (b->gpu - a->gpu) / n, w = (b->wait - a->wait) / n;
+    lm_fs_log("[Zeit] %s je Bild %.2f ms: Kern %.2f (davon Bildübergabe %.2f, Ton %.2f), Zeichnen %.2f, "
+              "Grafikchip %.2f, Warten %.2f, Sonstiges %.2f\n", label, total, k, (b->video - a->video) / n,
+              (b->audio - a->audio) / n, d, g, w, total - k - d - g - w);
+}
+
 static void run_game(const char *path)
 {
     char title[256];
@@ -122,6 +148,10 @@ static void run_game(const char *path)
     unsigned skip0 = lm_core_skipped_frames(), skip_start = skip0;
     uint32_t under0 = lm_audio_underruns(), under_start = under0;
     uint32_t t_start = sceKernelGetSystemTimeLow();
+    FrameTimes tw0, ts0, tnow;                 /* Fensteranfang, Spielanfang */
+    uint32_t win_core = 0, win_draw = 0, win_paused = 0, all_core = 0, all_draw = 0, all_paused = 0;
+    times_now(&tw0);
+    ts0 = tw0;
     lm_fs_log("[Lumora] CPU %d MHz, Bus %d MHz\n", scePowerGetCpuClockFrequencyInt(), scePowerGetBusClockFrequencyInt());
 
     /* Taktung: Der PSP-Bildschirm wechselt 59,94-mal pro Sekunde das Bild. Spiele mit deutlich
@@ -139,6 +169,7 @@ static void run_game(const char *path)
         }
         lm_input_update();
         if ((lm_input_held() & MENU_COMBO) == MENU_COMBO && (lm_input_pressed() & MENU_COMBO)) {
+            uint32_t p0 = sceKernelGetSystemTimeLow();
             uint32_t u = lm_audio_underruns();
             unsigned l = lm_gfx_late_frames();
             if (lm_screen_pause(title) == PAUSE_QUIT_GAME)
@@ -149,6 +180,9 @@ static void run_game(const char *path)
             l = lm_gfx_late_frames() - l;
             under0 += u; under_start += u;
             late0 += l; late_start += l;
+            uint32_t pd = sceKernelGetSystemTimeLow() - p0;
+            win_paused += pd;
+            all_paused += pd;
             continue;
         }
 
@@ -156,6 +190,8 @@ static void run_game(const char *path)
         lm_core_run_frame();
         uint32_t dt = sceKernelGetSystemTimeLow() - t0;
         perf_sum += dt;
+        win_core += dt;
+        all_core += dt;
         if (dt > perf_max)
             perf_max = dt;
         perf_total++;
@@ -166,6 +202,10 @@ static void run_game(const char *path)
             lm_fs_log("[Perf] Kern Ø %.1f ms, max %.1f ms, zu spät %u/%u Frames, ausgelassen %u, Tonaussetzer %u\n",
                       perf_sum / 1000.0f / PERF_WINDOW, perf_max / 1000.0f, late - late0, PERF_WINDOW,
                       skip - skip0, (unsigned)(under - under0));
+            times_now(&tnow);
+            times_log("Fenster", &tw0, &tnow, win_core, win_draw, PERF_WINDOW, win_paused);
+            tw0 = tnow;
+            win_core = win_draw = win_paused = 0;
             skip0 = skip;
             late0 = late;
             under0 = under;
@@ -176,10 +216,14 @@ static void run_game(const char *path)
         lm_core_osd_tick();
         lm_theme_tick();
 
+        uint32_t td = sceKernelGetSystemTimeLow();
         lm_gfx_begin(RGB(0, 0, 0));
         draw_game_frame(0xFFFFFFFF);
         if (lm_core_osd_text())
             lm_theme_toast(lm_core_osd_text());
+        td = sceKernelGetSystemTimeLow() - td;
+        win_draw += td;
+        all_draw += td;
         unsigned vblanks = frame_vblanks(&vblank_acc);
         if (vblanks)
             lm_gfx_end_vblanks(vblanks);
@@ -192,6 +236,8 @@ static void run_game(const char *path)
         lm_fs_log("[Perf] Gesamt: %u Frames in %.0f s (%.1f Bilder/s), zu spät %u, ausgelassen %u, Tonaussetzer %u\n",
                   perf_total, secs, perf_total / secs, lm_gfx_late_frames() - late_start,
                   lm_core_skipped_frames() - skip_start, (unsigned)(lm_audio_underruns() - under_start));
+    times_now(&tnow);
+    times_log("Gesamt", &ts0, &tnow, all_core, all_draw, perf_total, all_paused);
 }
 
 /* ---------------------------------------------------------------- main */
