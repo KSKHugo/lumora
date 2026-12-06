@@ -49,6 +49,11 @@ static const struct { const char *key, *value; } s_options[] = {
     { "gpsp_frameskip",        "auto" },
     { "snes9x_2005_frameskip", "auto" },
     { "picodrive_frameskip",   "auto" },
+    /* Die FM-Klangerzeugung des Mega Drive kostet je Abtastwert Rechenzeit. 22 kHz statt 44,1 kHz
+     * bringt Spiele wie Aladdin (Europa) auf der PSP von knapp unter auf volle 50 Bilder/s;
+     * gemessen in PPSSPP mit gedrosselter CPU: Tonaussetzer 494 → 183, 46,3 → 49,1 Bilder/s.
+     * Der schnellere Grafikmodus brachte dort kaum etwas und bleibt deshalb genau. */
+    { "picodrive_sound_rate",  "22050" },
     { "race_frameskip",        "auto" },
     { "pce_fast_frameskip",    "auto" },
     { "wswan_frameskip",       "auto" },
