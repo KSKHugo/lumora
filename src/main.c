@@ -142,7 +142,15 @@ static void run_game(const char *path)
     /* Leistungsprotokoll: alle 10 s (die ersten 60 s) und am Ende eine Zeile in
      * lumora.log mit Rechenzeit des Kerns, verspäteten Frames und Tonaussetzern. */
     enum { PERF_WINDOW = 600, PERF_LINES = 6 };
-    unsigned perf_n = 0, perf_lines = 0, perf_total = 0;
+    unsigned perf_n = 0, perf_lines = 0, perf_total = 0, perf_lines_max = PERF_LINES;
+    /* Vorübergehender Grafikchip-Test beim Mega Drive: Zeichenweise je Fenster (600 Bilder)
+     * reihum wechseln (siehe lm_gfx_set_test_variant), zwölf Fenster lang protokollieren. */
+    int gfx_test = lm_core_name() && strcmp(lm_core_name(), "PicoDrive") == 0;
+    if (gfx_test) {
+        perf_lines_max = 12;
+        lm_fs_log("[Test] Grafikchip: V0 wie bisher, V1 ohne Überblenden, V2 dazu Bild im Grafikspeicher\n");
+    }
+    lm_gfx_set_test_variant(0);
     uint32_t perf_sum = 0, perf_max = 0;
     unsigned late0 = lm_gfx_late_frames(), late_start = late0;
     unsigned skip0 = lm_core_skipped_frames(), skip_start = skip0;
@@ -170,6 +178,8 @@ static void run_game(const char *path)
         lm_input_update();
         if ((lm_input_held() & MENU_COMBO) == MENU_COMBO && (lm_input_pressed() & MENU_COMBO)) {
             uint32_t p0 = sceKernelGetSystemTimeLow();
+            FrameTimes pb, pa;
+            times_now(&pb);
             uint32_t u = lm_audio_underruns();
             unsigned l = lm_gfx_late_frames();
             if (lm_screen_pause(title) == PAUSE_QUIT_GAME)
@@ -183,6 +193,15 @@ static void run_game(const char *path)
             uint32_t pd = sceKernelGetSystemTimeLow() - p0;
             win_paused += pd;
             all_paused += pd;
+            /* Grafikchip, Warten usw. im Pause-Menü ebenfalls nicht mitzählen */
+            times_now(&pa);
+            FrameTimes *starts[2] = { &tw0, &ts0 };
+            for (int i = 0; i < 2; i++) {
+                starts[i]->gpu += pa.gpu - pb.gpu;
+                starts[i]->wait += pa.wait - pb.wait;
+                starts[i]->video += pa.video - pb.video;
+                starts[i]->audio += pa.audio - pb.audio;
+            }
             continue;
         }
 
@@ -195,7 +214,7 @@ static void run_game(const char *path)
         if (dt > perf_max)
             perf_max = dt;
         perf_total++;
-        if (++perf_n == PERF_WINDOW && perf_lines < PERF_LINES) {
+        if (++perf_n == PERF_WINDOW && perf_lines < perf_lines_max) {
             unsigned late = lm_gfx_late_frames();
             uint32_t under = lm_audio_underruns();
             unsigned skip = lm_core_skipped_frames();
@@ -203,7 +222,9 @@ static void run_game(const char *path)
                       perf_sum / 1000.0f / PERF_WINDOW, perf_max / 1000.0f, late - late0, PERF_WINDOW,
                       skip - skip0, (unsigned)(under - under0));
             times_now(&tnow);
-            times_log("Fenster", &tw0, &tnow, win_core, win_draw, PERF_WINDOW, win_paused);
+            char label[16];
+            snprintf(label, sizeof(label), gfx_test ? "Fenster V%u" : "Fenster", perf_lines % 3);
+            times_log(label, &tw0, &tnow, win_core, win_draw, PERF_WINDOW, win_paused);
             tw0 = tnow;
             win_core = win_draw = win_paused = 0;
             skip0 = skip;
@@ -212,6 +233,8 @@ static void run_game(const char *path)
             perf_n = 0;
             perf_sum = perf_max = 0;
             perf_lines++;
+            if (gfx_test)
+                lm_gfx_set_test_variant(perf_lines < perf_lines_max ? (int)(perf_lines % 3) : 0);
         }
         lm_core_osd_tick();
         lm_theme_tick();
@@ -231,7 +254,8 @@ static void run_game(const char *path)
             lm_gfx_end(GFX_VSYNC_ADAPTIVE);
     }
 
-    float secs = (sceKernelGetSystemTimeLow() - t_start) / 1e6f;
+    lm_gfx_set_test_variant(0);
+    float secs = (sceKernelGetSystemTimeLow() - t_start - all_paused) / 1e6f;   /* ohne Pause-Menü */
     if (perf_total > 0 && secs > 0.0f)
         lm_fs_log("[Perf] Gesamt: %u Frames in %.0f s (%.1f Bilder/s), zu spät %u, ausgelassen %u, Tonaussetzer %u\n",
                   perf_total, secs, perf_total / secs, lm_gfx_late_frames() - late_start,
