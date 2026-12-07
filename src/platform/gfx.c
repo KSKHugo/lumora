@@ -231,14 +231,14 @@ void lm_gfx_blit_alpha(const void *tex, int psm, int tw, int th, int tbw,
     blit_impl(tex, psm, tw, th, tbw, src_w, src_h, dx, dy, dw, dh, linear, modulate, 1);
 }
 
-static int s_test_variant;
+static int s_vram_texture;
 
-void lm_gfx_set_test_variant(int variant)
+void lm_gfx_set_vram_texture(int on)
 {
-    s_test_variant = variant;
+    s_vram_texture = on;
 }
 
-/* Freier Grafikspeicher für das Spielbild im Test: hinter dem Tiefenpuffer (endet bei 0x154000),
+/* Freier Grafikspeicher für das Spielbild: hinter dem Tiefenpuffer (endet bei 0x154000),
  * 512 × 256 × 2 Byte = 256 KB, also bis 0x1A0000 (VRAM: 2 MB). */
 #define TEX_VRAM_OFF 0x160000u
 
@@ -248,12 +248,12 @@ static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
 {
     enum { SLICE = 64 };
     int slices = (src_w + SLICE - 1) / SLICE;
-    int opaque = !use_alpha && (modulate >> 24) == 0xFF;
 
-    if (s_test_variant >= 2 && opaque && (psm == GU_PSM_5650 || psm == GU_PSM_5551 || psm == GU_PSM_4444) &&
+    if (s_vram_texture && !use_alpha && (psm == GU_PSM_5650 || psm == GU_PSM_5551 || psm == GU_PSM_4444) &&
         tbw <= 512 && src_w <= 512 && src_h <= 256) {
         uintptr_t phys = (uintptr_t)tex & 0x1FFFFFFFu;
         if (phys < 0x04000000u || phys >= 0x04200000u) {      /* liegt im RAM, nicht schon im VRAM */
+            /* Der Grafikchip kopiert selbst, der Reihe nach vor dem Zeichnen */
             void *vtex = (void *)(0x04000000u + TEX_VRAM_OFF);
             sceGuCopyImage(psm, 0, 0, src_w, src_h, tbw, (void *)tex, 0, 0, 512, vtex);
             sceGuTexSync();
@@ -261,8 +261,6 @@ static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
             tbw = 512;
         }
     }
-    if (s_test_variant >= 1 && opaque)
-        sceGuDisable(GU_BLEND);
 
     sceGuEnable(GU_TEXTURE_2D);
     sceGuTexMode(psm, 0, 0, GU_FALSE);
@@ -283,6 +281,4 @@ static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
     }
     sceGuDrawArray(GU_SPRITES, FMT_TC, slices * 2, 0, v);
     sceGuDisable(GU_TEXTURE_2D);
-    if (s_test_variant >= 1 && opaque)
-        sceGuEnable(GU_BLEND);
 }

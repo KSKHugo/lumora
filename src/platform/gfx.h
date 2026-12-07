@@ -24,9 +24,10 @@ void lm_gfx_end(int vsync);
 void lm_gfx_end_vblanks(unsigned vblanks);
 /* Fortlaufende Mikrosekunden: Warten auf den Grafikchip (sceGuSync) bzw. auf den Bildwechsel */
 void lm_gfx_timing(uint32_t *gpu_us, uint32_t *wait_us);
-/* Vorübergehender Grafikchip-Test (nur Mega Drive): 0 = wie bisher, 1 = undurchsichtige Bilder ohne
- * Überblenden, 2 = zusätzlich das Spielbild vorher in den Grafikspeicher kopieren. */
-void lm_gfx_set_test_variant(int variant);
+/* Spielbild vor dem Zeichnen in den Grafikspeicher (VRAM) kopieren lassen: Der Grafikchip liest
+ * Texturen aus dem normalen RAM langsam. Auf der PSP beim Mega Drive 1,64 statt 2,33 ms pro Bild.
+ * Nur für Kerne, die selbst keinen Grafikspeicher belegen. */
+void lm_gfx_set_vram_texture(int on);
 /* Frames, die bei GFX_VSYNC_ADAPTIVE zu spät fertig waren (für das Protokoll). */
 unsigned lm_gfx_late_frames(void);
 /* Kopiert das gerade angezeigte Bild (512 × 272 Pixel, 8888) nach dst (≥ 557 056 Bytes, 64-Byte-ausgerichtet). */
