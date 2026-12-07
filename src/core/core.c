@@ -89,10 +89,17 @@ static unsigned s_skipped;   /* Bilder, deren Zeichnen der Kern ausgelassen hat 
 
 unsigned lm_core_skipped_frames(void) { return s_skipped; }
 
-/* PicoDrive wird mit USE_BGR565 gebaut (CMakeLists.txt) und liefert sein Bild dann schon im
- * Farbformat der PSP-GPU (BGR 565), obwohl es RGB565 meldet. Dann entfällt der Rot-Blau-Tausch
- * für jedes Pixel – auf der PSP rund 2 ms pro Bild, beim Mega Drive die Lücke zu 50 Bildern/s. */
-static int s_core_bgr565;
+/* Einige Kerne werden so gebaut (CMakeLists.txt), dass sie ihr Bild schon im Farbformat der
+ * PSP-GPU liefern, obwohl sie RGB565 melden. Dann entfällt der Rot-Blau-Tausch für jedes Pixel –
+ * auf der PSP rund 1 bis 2 ms pro Bild. -1 = normaler Weg mit Umrechnung (GU_PSM_5650 ist 0). */
+static int s_native_psm = -1;
+
+static const struct { const char *name; int psm; } NATIVE_PSM[] = {
+    { "PicoDrive", GU_PSM_5650 },   /* USE_BGR565 */
+    { "gpSP",      GU_PSM_5551 },   /* USE_XBGR1555_FORMAT */
+    { "Gambatte",  GU_PSM_5551 },   /* VIDEO_ABGR1555 */
+    { "RACE",      GU_PSM_5551 },   /* ABGR1555 */
+};
 
 /* Zeitmessung für das Protokoll: Mikrosekunden in Bildübergabe und Ton, fortlaufend */
 static uint32_t s_video_us, s_audio_us;
@@ -155,7 +162,7 @@ static void video_refresh_impl(const void *data, unsigned width, unsigned height
     int tw = next_pow2(width), th = next_pow2(height);
     int stride = tw;
 
-    if (s_core_bgr565 && s_fmt == RETRO_PIXEL_FORMAT_RGB565) {
+    if (s_native_psm >= 0 && s_fmt == RETRO_PIXEL_FORMAT_RGB565) {
         /* Liegt das Bild passend im Speicher (16-Byte-Grenze, Zeilenbreite ein Vielfaches von
          * 64 Pixeln wie beim Mega Drive mit 320), nimmt die GPU es direkt. Sonst zeilenweise
          * kopieren, ohne Umrechnung: Beim Master System (248 Pixel Zeilenbreite) bliebe das Bild
@@ -171,7 +178,7 @@ static void video_refresh_impl(const void *data, unsigned width, unsigned height
             s_frame.pixels = s_tex;
             s_frame.stride = stride;
         }
-        s_frame.psm = GU_PSM_5650;
+        s_frame.psm = s_native_psm;
         s_frame.tex_w = tw;
         s_frame.tex_h = th;
         s_frame.width = (int)width;
@@ -424,7 +431,10 @@ void lm_core_init(const LumoraSystem *sys)
     retro_init();
     retro_get_system_info(&s_info);
     lm_fs_log("[Lumora] Kern %s %s, System %s\n", s_info.library_name, s_info.library_version, sys->name);
-    s_core_bgr565 = s_info.library_name && strcmp(s_info.library_name, "PicoDrive") == 0;
+    s_native_psm = -1;
+    for (unsigned i = 0; s_info.library_name && i < sizeof(NATIVE_PSM) / sizeof(NATIVE_PSM[0]); i++)
+        if (strcmp(s_info.library_name, NATIVE_PSM[i].name) == 0)
+            s_native_psm = NATIVE_PSM[i].psm;
 }
 
 void lm_core_deinit(void)

@@ -2,11 +2,25 @@
 # Kopiert ein Kern-Makefile ohne die Zeile, die das Makefile-Verzeichnis per
 # realpath als Include-Pfad einträgt. Der Pfad enthält Leerzeichen
 # ("All-in-One Emulator for PSP") und würde den Compileraufruf zerreißen.
-# Optional hängt es zusätzliche Compiler-Flags an die PSP-Zeile „CFLAGS += -DPSP …“ an
-# (z. B. -DUSE_BGR565, damit PicoDrive direkt im Farbformat der PSP-GPU zeichnet).
-# Aufruf: nospace_makefile.sh <eingabe> <ausgabe> [zusatz-flags]
-if [ -n "$3" ]; then
-  grep -v 'realpath $(firstword' "$1" | sed "s|^\([[:space:]]*CFLAGS += -DPSP .*\)\$|\1 $3|" > "$2"
+# Optional:
+#   --cflags=<flags>  an die PSP-Zeile „CFLAGS += -DPSP …“ anhängen
+#                     (z. B. -DUSE_BGR565, damit PicoDrive direkt im Farbformat der PSP-GPU zeichnet)
+#   --append=<zeile>  ans Ende des Makefiles anhängen (z. B. „CFLAGS += -DABGR1555“)
+# Benannte Optionen, weil CMake leere Argumente weglässt.
+# Aufruf: nospace_makefile.sh <eingabe> <ausgabe> [--cflags=…] [--append=…]
+in=$1; out=$2; shift 2
+cflags=""; append=""
+for a in "$@"; do
+  case "$a" in
+    --cflags=*) cflags=${a#--cflags=} ;;
+    --append=*) append=${a#--append=} ;;
+  esac
+done
+if [ -n "$cflags" ]; then
+  grep -v 'realpath $(firstword' "$in" | sed "s|^\([[:space:]]*CFLAGS += -DPSP .*\)\$|\1 $cflags|" > "$out"
 else
-  grep -v 'realpath $(firstword' "$1" > "$2"
+  grep -v 'realpath $(firstword' "$in" > "$out"
+fi
+if [ -n "$append" ]; then
+  printf '\n# Lumora\n%s\n' "$append" >> "$out"
 fi

@@ -79,16 +79,17 @@ set(LIBRETRO_COMMON_FILES
 
 # lumora_core(<name> <system-id> <anzeigename> <kern-verzeichnis>
 #             [DIRS <ROM-Ordner, kommagetrennt>] [COMMON <libretro-common-pfad im kern>]
-#             [NOSPACE_MAKEFILE <makefile>] [MAKE_ARGS …])
+#             [NOSPACE_MAKEFILE <makefile>] [PSP_CFLAGS <flags>] [MAKE_APPEND <zeile>] [MAKE_ARGS …])
 # NOSPACE_MAKEFILE: erzeugt Makefile.lumora ohne realpath-Include (Projektpfad enthält Leerzeichen).
+# PSP_CFLAGS: an die Zeile „CFLAGS += -DPSP …“ angehängt; MAKE_APPEND: Zeile am Ende von Makefile.lumora.
 function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
-  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE;PSP_CFLAGS" "MAKE_ARGS" ${ARGN})
+  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE;PSP_CFLAGS;MAKE_APPEND" "MAKE_ARGS" ${ARGN})
   if(NOT LC_DIRS)
     set(LC_DIRS ${SYS_ID})
   endif()
   set(pre_cmd "")
   if(LC_NOSPACE_MAKEFILE)
-    set(pre_cmd COMMAND sh ${CMAKE_SOURCE_DIR}/tools/nospace_makefile.sh ${LC_NOSPACE_MAKEFILE} Makefile.lumora "${LC_PSP_CFLAGS}")
+    set(pre_cmd COMMAND sh ${CMAKE_SOURCE_DIR}/tools/nospace_makefile.sh ${LC_NOSPACE_MAKEFILE} Makefile.lumora "--cflags=${LC_PSP_CFLAGS}" "--append=${LC_MAKE_APPEND}")
     list(APPEND LC_MAKE_ARGS -f Makefile.lumora)
   endif()
   set(core_src ${CMAKE_SOURCE_DIR}/third_party/cores/${CORE_DIR})
@@ -141,9 +142,13 @@ function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
     VERSION ${LUMORA_APP_VER})
 endfunction()
 
-lumora_core(gpsp     GBA "Game Boy Advance" gpsp)
+# gpsp, Gambatte und RACE: Farben gleich im PSP-Format BGR 5551 ausgeben (eigene Schalter der Kerne,
+# eigentlich für die PS2), Lumora spart sich den Rot-Blau-Tausch (siehe s_native_psm in core.c).
+lumora_core(gpsp     GBA "Game Boy Advance" gpsp
+  NOSPACE_MAKEFILE Makefile MAKE_APPEND "CFLAGS += -DUSE_XBGR1555_FORMAT")
 lumora_core(gambatte GB  "Game Boy / Color" gambatte
-  COMMON libgambatte/libretro-common MAKE_ARGS -f Makefile.libretro)
+  COMMON libgambatte/libretro-common
+  MAKE_ARGS -f Makefile.libretro VIDEO_RGB565=0 "PLATFORM_DEFINES=-DPSP -DVIDEO_ABGR1555")
 lumora_core(fceumm NES "NES / Famicom" fceumm
   COMMON src/drivers/libretro/libretro-common MAKE_ARGS -f Makefile.libretro)
 lumora_core(snes9x2005 SNES "Super Nintendo" snes9x2005 COMMON libretro-common)
@@ -152,7 +157,8 @@ lumora_core(snes9x2005 SNES "Super Nintendo" snes9x2005 COMMON libretro-common)
 lumora_core(picodrive SEGA "Sega MD · SMS · GG" picodrive
   DIRS "MD,SMS,GG" NOSPACE_MAKEFILE Makefile.libretro COMMON platform/libretro/libretro-common
   PSP_CFLAGS -DUSE_BGR565)
-lumora_core(race NGP "Neo Geo Pocket" race COMMON libretro-common)
+lumora_core(race NGP "Neo Geo Pocket" race COMMON libretro-common
+  NOSPACE_MAKEFILE Makefile MAKE_APPEND "CFLAGS += -DABGR1555")
 lumora_core(mednafen_pce_fast PCE "PC Engine" beetle-pce-fast COMMON libretro-common)
 lumora_core(mednafen_wswan WS "WonderSwan" beetle-wswan COMMON libretro-common)
 lumora_core(handy LYNX "Atari Lynx" handy COMMON libretro-common)
