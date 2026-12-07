@@ -143,9 +143,9 @@ static void run_game(const char *path)
      * lumora.log mit Rechenzeit des Kerns, verspäteten Frames und Tonaussetzern. */
     enum { PERF_WINDOW = 600, PERF_LINES = 6 };
     unsigned perf_n = 0, perf_lines = 0, perf_total = 0;
-    /* PicoDrive fasst den Grafikchip nicht an: Spielbild in den Grafikspeicher kopieren und
-     * zeichnen lassen, während das nächste Bild entsteht (siehe lm_gfx_set_game_mode) */
-    lm_gfx_set_game_mode(lm_core_name() && strcmp(lm_core_name(), "PicoDrive") == 0);
+    /* Spielbild in den Grafikspeicher kopieren und zeichnen lassen, während das nächste Bild
+     * entsteht (siehe lm_gfx_set_game_mode) */
+    lm_gfx_set_game_mode(1);
     uint32_t perf_sum = 0, perf_max = 0;
     unsigned late0 = lm_gfx_late_frames(), late_start = late0;
     unsigned skip0 = lm_core_skipped_frames(), skip_start = skip0;

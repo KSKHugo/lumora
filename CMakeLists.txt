@@ -28,6 +28,9 @@ add_library(lumora_shell STATIC
   src/platform/exec.c
 )
 target_include_directories(lumora_shell PUBLIC src)
+# Jeder sceGuStart – auch aus Kernen wie Snes9x oder FCEUmm – geht über __wrap_sceGuStart in gfx.c:
+# Er wartet, bis Lumoras parallel laufendes Zeichnen fertig ist (siehe lm_gfx_set_game_mode).
+target_link_options(lumora_shell INTERFACE "-Wl,--wrap=sceGuStart")
 target_compile_definitions(lumora_shell PUBLIC LUMORA_VERSION="${PROJECT_VERSION}")
 
 set(LUMORA_PSP_LIBS

@@ -24,13 +24,15 @@ void lm_gfx_end(int vsync);
 void lm_gfx_end_vblanks(unsigned vblanks);
 /* Fortlaufende Mikrosekunden: Warten auf den Grafikchip (sceGuSync) bzw. auf den Bildwechsel */
 void lm_gfx_timing(uint32_t *gpu_us, uint32_t *wait_us);
-/* Spielmodus für Kerne, die den Grafikchip selbst nicht anfassen (PicoDrive):
+/* Spielmodus (während ein Spiel läuft):
  * - Das Spielbild wird mit lm_gfx_upload in den Grafikspeicher (VRAM) kopiert, denn aus dem
  *   normalen RAM liest der Grafikchip langsam (Mega Drive: 1,64 statt 2,33 ms pro Bild).
  * - Ist ein Bild zu spät dran, zeichnet der Grafikchip es, während der Prozessor schon das
- *   nächste rechnet; ein eigener Thread wechselt das Bild, sobald der Grafikchip fertig ist. */
+ *   nächste rechnet; ein eigener Thread wechselt das Bild, sobald der Grafikchip fertig ist.
+ *   Kerne, die den Grafikchip selbst nutzen (Snes9x, FCEUmm), warten dafür in sceGuStart. */
 void lm_gfx_set_game_mode(int on);
-/* Spielbild für das nächste lm_gfx_blit in den Grafikspeicher kopieren (nur im Spielmodus, 16 Bit).
+/* Vor dem Zeichnen jedes Spielbilds aufrufen (nur im Spielmodus wirksam). Kopiert ein 16-Bit-Bild
+ * aus dem RAM in den Grafikspeicher bzw. wartet, bis der Kern sein Bild selbst dorthin kopiert hat.
  * Danach darf der Kern seinen Bildpuffer wieder beschreiben. Gilt bis zum nächsten lm_gfx_end*. */
 void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height);
 /* Frames, die bei GFX_VSYNC_ADAPTIVE zu spät fertig waren (für das Protokoll). */

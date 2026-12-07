@@ -101,6 +101,7 @@ void lm_gfx_timing(uint32_t *gpu_us, uint32_t *wait_us)
 static int s_game_mode;                 /* Bild in den Grafikspeicher kopieren */
 static int s_async;                     /* zu späte Bilder ohne Warten auf den Grafikchip */
 static const void *s_up_src;            /* zuletzt kopiertes Bild (gilt bis lm_gfx_end*) */
+static int s_frame_safe;                /* Spielbild liegt sicher im VRAM: parallel zeichnen erlaubt */
 static int s_up_psm, s_up_tbw;
 static SceUID s_kick_sema = -1, s_done_sema = -1, s_swap_thread = -1;
 static volatile int s_pending;          /* Grafikchip zeichnet noch, Thread wechselt danach das Bild */
@@ -136,6 +137,7 @@ void lm_gfx_set_game_mode(int on)
 {
     wait_pending();
     s_up_src = NULL;
+    s_frame_safe = 0;
     s_game_mode = on;
     s_async = 0;
     if (!on)
@@ -160,13 +162,24 @@ void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
         return;
     wait_pending();
     s_up_src = NULL;
-    uintptr_t phys = (uintptr_t)tex & 0x1FFFFFFFu;
-    if (!tex || (psm != GU_PSM_5650 && psm != GU_PSM_5551 && psm != GU_PSM_4444) ||
-        tbw > 512 || width > 512 || height > 256 || (phys >= 0x04000000u && phys < 0x04200000u))
+    s_frame_safe = 0;
+    if (!tex)
         return;
+    uintptr_t phys = (uintptr_t)tex & 0x1FFFFFFFu;
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    if (phys >= 0x04000000u && phys < 0x04200000u) {
+        /* Der Kern hat sein Bild selbst per Grafikchip in den VRAM kopiert (Snes9x, FCEUmm), ohne
+         * darauf zu warten. Hier warten: Danach darf er seinen Puffer wieder beschreiben. */
+        sceGuSync(0, 0);
+        s_gpu_us += sceKernelGetSystemTimeLow() - t0;
+        s_frame_safe = 1;
+        return;
+    }
+    if ((psm != GU_PSM_5650 && psm != GU_PSM_5551 && psm != GU_PSM_4444) ||
+        tbw > 512 || width > 512 || height > 256)
+        return;                 /* z. B. 32-Bit-Bilder: aus dem RAM zeichnen, nicht parallel */
     /* Eigene kurze Befehlsliste, auf die gewartet wird: Danach liest der Grafikchip nur noch
      * aus dem Grafikspeicher, und der Kern darf schon das nächste Bild in seinen Puffer schreiben. */
-    uint32_t t0 = sceKernelGetSystemTimeLow();
     sceGuStart(GU_DIRECT, s_list);
     sceGuCopyImage(psm, 0, 0, width, height, tbw, (void *)tex, 0, 0, 512, VRAM_TEX);
     sceGuTexSync();
@@ -176,6 +189,16 @@ void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
     s_up_src = tex;
     s_up_psm = psm;
     s_up_tbw = tbw;
+    s_frame_safe = 1;
+}
+
+/* Alle sceGuStart-Aufrufe (Lumora und Kerne) laufen hierüber (Linker: --wrap=sceGuStart):
+ * Solange der Grafikchip parallel zeichnet, darf keine neue Befehlsliste beginnen. */
+int __real_sceGuStart(int ctype, void *list);
+int __wrap_sceGuStart(int ctype, void *list)
+{
+    wait_pending();
+    return __real_sceGuStart(ctype, list);
 }
 
 /* Zu spätes Bild: nicht auf den Grafikchip warten, der Thread wechselt es, sobald er fertig ist */
@@ -208,8 +231,10 @@ static int s_sched_valid;
 
 void lm_gfx_end_vblanks(unsigned vblanks)
 {
+    int async = s_async && s_frame_safe;
     s_up_src = NULL;
-    if (s_async)
+    s_frame_safe = 0;
+    if (async)
         sceGuFinish();          /* Grafikchip zeichnet, während hier gerechnet oder gewartet wird */
     else
         finish_sync();
@@ -224,7 +249,7 @@ void lm_gfx_end_vblanks(unsigned vblanks)
     s_sched += vblanks ? vblanks : 1;
     s_sched_valid = 1;
     if ((int)(now - s_sched) >= 0) {
-        if (s_async) {
+        if (async) {
             swap_async();
             return;
         }
@@ -235,15 +260,17 @@ void lm_gfx_end_vblanks(unsigned vblanks)
             sceDisplayWaitVblankStartCB();
         s_wait_us += sceKernelGetSystemTimeLow() - t0;
     }
-    if (s_async)
+    if (async)
         finish_sync();          /* meist längst fertig: der Grafikchip hat während des Wartens gezeichnet */
     swap();
 }
 
 void lm_gfx_end(int vsync)
 {
+    int async = s_async && s_frame_safe && vsync == GFX_VSYNC_ADAPTIVE;
     s_up_src = NULL;
-    if (s_async && vsync == GFX_VSYNC_ADAPTIVE) {
+    s_frame_safe = 0;
+    if (async) {
         sceGuFinish();
         if (sceDisplayGetVcount() != s_last_vcount) {
             swap_async();
