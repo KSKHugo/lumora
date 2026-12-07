@@ -20,6 +20,8 @@ static uint32_t s_front = BUF_W * SCR_H * 4;   /* VRAM-Offset des angezeigten Pu
 
 #define VRAM_UNCACHED 0x44000000u
 
+static void wait_pending(void);
+
 void lm_gfx_init(void)
 {
     /* VRAM-Aufteilung: 2 × Farbpuffer 8888 + Tiefenpuffer (ungenutzt, aber gesetzt). */
@@ -51,11 +53,13 @@ void lm_gfx_init(void)
 
 void lm_gfx_shutdown(void)
 {
+    wait_pending();
     sceGuTerm();
 }
 
 void lm_gfx_begin(uint32_t clear_color)
 {
+    wait_pending();
     sceGuStart(GU_DIRECT, s_list);
     /* Zustand jedes Mal neu setzen: manche Kerne (z. B. FCEUmm) verändern ihn. */
     sceGuEnable(GU_BLEND);
@@ -71,6 +75,7 @@ void lm_gfx_begin(uint32_t clear_color)
 
 void lm_gfx_snapshot(void *dst)
 {
+    wait_pending();
     /* Angezeigten Puffer (512 × 272, 8888) in den RAM kopieren. */
     const void *src = (const void *)(VRAM_UNCACHED + s_front);
     memcpy(dst, src, BUF_W * SCR_H * 4);
@@ -78,12 +83,107 @@ void lm_gfx_snapshot(void *dst)
 }
 
 static unsigned s_last_vcount;
+static unsigned s_late_frames;
 static uint32_t s_gpu_us, s_wait_us;   /* fortlaufend: Warten auf den Grafikchip bzw. Bildwechsel */
 
 void lm_gfx_timing(uint32_t *gpu_us, uint32_t *wait_us)
 {
     *gpu_us = s_gpu_us;
     *wait_us = s_wait_us;
+}
+
+/* ---------------------------------------------------------------- Spielmodus */
+
+/* Freier Grafikspeicher für das Spielbild: hinter dem Tiefenpuffer (endet bei 0x154000),
+ * 512 × 256 × 2 Byte = 256 KB, also bis 0x1A0000 (VRAM: 2 MB). */
+#define VRAM_TEX ((void *)(0x04000000u + 0x160000u))
+
+static int s_game_mode;                 /* Bild in den Grafikspeicher kopieren */
+static int s_async;                     /* zu späte Bilder ohne Warten auf den Grafikchip */
+static const void *s_up_src;            /* zuletzt kopiertes Bild (gilt bis lm_gfx_end*) */
+static int s_up_psm, s_up_tbw;
+static SceUID s_kick_sema = -1, s_done_sema = -1, s_swap_thread = -1;
+static volatile int s_pending;          /* Grafikchip zeichnet noch, Thread wechselt danach das Bild */
+
+static void swap(void);
+
+/* Wartet, bis der Grafikchip fertig ist und der Thread das Bild gewechselt hat. Vorher darf
+ * nichts den Grafikchip, die Befehlsliste oder die Bildpuffer anfassen. */
+static void wait_pending(void)
+{
+    if (!s_pending)
+        return;
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    sceKernelWaitSema(s_done_sema, 1, NULL);
+    s_pending = 0;
+    s_gpu_us += sceKernelGetSystemTimeLow() - t0;
+}
+
+static int swap_thread(SceSize args, void *argp)
+{
+    (void)args; (void)argp;
+    for (;;) {
+        if (sceKernelWaitSema(s_kick_sema, 1, NULL) < 0)
+            break;
+        sceGuSync(0, 0);
+        swap();
+        sceKernelSignalSema(s_done_sema, 1);
+    }
+    return 0;
+}
+
+void lm_gfx_set_game_mode(int on)
+{
+    wait_pending();
+    s_up_src = NULL;
+    s_game_mode = on;
+    s_async = 0;
+    if (!on)
+        return;
+    if (s_swap_thread < 0) {
+        s_kick_sema = sceKernelCreateSema("lumora_gpu_kick", 0, 0, 1, NULL);
+        s_done_sema = sceKernelCreateSema("lumora_gpu_done", 0, 0, 1, NULL);
+        /* Höhere Priorität als der Hauptthread (0x20): wechselt das Bild, sobald der Grafikchip fertig ist */
+        if (s_kick_sema >= 0 && s_done_sema >= 0)
+            s_swap_thread = sceKernelCreateThread("lumora_swap", swap_thread, 0x11, 0x1000, PSP_THREAD_ATTR_USER, NULL);
+        if (s_swap_thread >= 0 && sceKernelStartThread(s_swap_thread, 0, NULL) < 0) {
+            sceKernelDeleteThread(s_swap_thread);
+            s_swap_thread = -1;
+        }
+    }
+    s_async = s_swap_thread >= 0;
+}
+
+void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
+{
+    if (!s_game_mode)
+        return;
+    wait_pending();
+    s_up_src = NULL;
+    uintptr_t phys = (uintptr_t)tex & 0x1FFFFFFFu;
+    if (!tex || (psm != GU_PSM_5650 && psm != GU_PSM_5551 && psm != GU_PSM_4444) ||
+        tbw > 512 || width > 512 || height > 256 || (phys >= 0x04000000u && phys < 0x04200000u))
+        return;
+    /* Eigene kurze Befehlsliste, auf die gewartet wird: Danach liest der Grafikchip nur noch
+     * aus dem Grafikspeicher, und der Kern darf schon das nächste Bild in seinen Puffer schreiben. */
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    sceGuStart(GU_DIRECT, s_list);
+    sceGuCopyImage(psm, 0, 0, width, height, tbw, (void *)tex, 0, 0, 512, VRAM_TEX);
+    sceGuTexSync();
+    sceGuFinish();
+    sceGuSync(0, 0);
+    s_gpu_us += sceKernelGetSystemTimeLow() - t0;
+    s_up_src = tex;
+    s_up_psm = psm;
+    s_up_tbw = tbw;
+}
+
+/* Zu spätes Bild: nicht auf den Grafikchip warten, der Thread wechselt es, sobald er fertig ist */
+static void swap_async(void)
+{
+    s_late_frames++;
+    s_pending = 1;
+    sceKernelSignalSema(s_kick_sema, 1);
 }
 
 static void finish_sync(void)
@@ -93,7 +193,6 @@ static void finish_sync(void)
     sceGuSync(0, 0);
     s_gpu_us += sceKernelGetSystemTimeLow() - t0;
 }
-static unsigned s_late_frames;
 
 static void swap(void)
 {
@@ -109,7 +208,11 @@ static int s_sched_valid;
 
 void lm_gfx_end_vblanks(unsigned vblanks)
 {
-    finish_sync();
+    s_up_src = NULL;
+    if (s_async)
+        sceGuFinish();          /* Grafikchip zeichnet, während hier gerechnet oder gewartet wird */
+    else
+        finish_sync();
     /* Fester Zeitplan statt „ab dem letzten Bildwechsel“: Ein Bild, das zwei Bildwechsel stehen
      * soll, wartet nur, soweit die Bilder davor nicht schon Zeit verbraucht haben. Liegt das
      * Spiel hinter dem Plan, wird nicht gewartet – es holt auf. Liegt es weit zurück (Pause-Menü,
@@ -121,6 +224,10 @@ void lm_gfx_end_vblanks(unsigned vblanks)
     s_sched += vblanks ? vblanks : 1;
     s_sched_valid = 1;
     if ((int)(now - s_sched) >= 0) {
+        if (s_async) {
+            swap_async();
+            return;
+        }
         s_late_frames++;
     } else {
         uint32_t t0 = sceKernelGetSystemTimeLow();
@@ -128,11 +235,29 @@ void lm_gfx_end_vblanks(unsigned vblanks)
             sceDisplayWaitVblankStartCB();
         s_wait_us += sceKernelGetSystemTimeLow() - t0;
     }
+    if (s_async)
+        finish_sync();          /* meist längst fertig: der Grafikchip hat während des Wartens gezeichnet */
     swap();
 }
 
 void lm_gfx_end(int vsync)
 {
+    s_up_src = NULL;
+    if (s_async && vsync == GFX_VSYNC_ADAPTIVE) {
+        sceGuFinish();
+        if (sceDisplayGetVcount() != s_last_vcount) {
+            swap_async();
+            s_sched_valid = 0;
+            return;
+        }
+        uint32_t t0 = sceKernelGetSystemTimeLow();
+        sceDisplayWaitVblankStartCB();
+        s_wait_us += sceKernelGetSystemTimeLow() - t0;
+        finish_sync();
+        swap();
+        s_sched_valid = 0;
+        return;
+    }
     finish_sync();
     if (vsync == GFX_VSYNC_ADAPTIVE) {
         /* Ist seit dem letzten Bildwechsel schon ein V-Blank vergangen, kommt der
@@ -231,17 +356,6 @@ void lm_gfx_blit_alpha(const void *tex, int psm, int tw, int th, int tbw,
     blit_impl(tex, psm, tw, th, tbw, src_w, src_h, dx, dy, dw, dh, linear, modulate, 1);
 }
 
-static int s_vram_texture;
-
-void lm_gfx_set_vram_texture(int on)
-{
-    s_vram_texture = on;
-}
-
-/* Freier Grafikspeicher für das Spielbild: hinter dem Tiefenpuffer (endet bei 0x154000),
- * 512 × 256 × 2 Byte = 256 KB, also bis 0x1A0000 (VRAM: 2 MB). */
-#define TEX_VRAM_OFF 0x160000u
-
 static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
                       int src_w, int src_h, float dx, float dy, float dw, float dh,
                       int linear, uint32_t modulate, int use_alpha)
@@ -249,17 +363,9 @@ static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
     enum { SLICE = 64 };
     int slices = (src_w + SLICE - 1) / SLICE;
 
-    if (s_vram_texture && !use_alpha && (psm == GU_PSM_5650 || psm == GU_PSM_5551 || psm == GU_PSM_4444) &&
-        tbw <= 512 && src_w <= 512 && src_h <= 256) {
-        uintptr_t phys = (uintptr_t)tex & 0x1FFFFFFFu;
-        if (phys < 0x04000000u || phys >= 0x04200000u) {      /* liegt im RAM, nicht schon im VRAM */
-            /* Der Grafikchip kopiert selbst, der Reihe nach vor dem Zeichnen */
-            void *vtex = (void *)(0x04000000u + TEX_VRAM_OFF);
-            sceGuCopyImage(psm, 0, 0, src_w, src_h, tbw, (void *)tex, 0, 0, 512, vtex);
-            sceGuTexSync();
-            tex = vtex;
-            tbw = 512;
-        }
+    if (s_up_src && tex == s_up_src && psm == s_up_psm && tbw == s_up_tbw) {
+        tex = VRAM_TEX;          /* mit lm_gfx_upload in den Grafikspeicher kopiert */
+        tbw = 512;
     }
 
     sceGuEnable(GU_TEXTURE_2D);

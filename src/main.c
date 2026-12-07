@@ -143,8 +143,9 @@ static void run_game(const char *path)
      * lumora.log mit Rechenzeit des Kerns, verspäteten Frames und Tonaussetzern. */
     enum { PERF_WINDOW = 600, PERF_LINES = 6 };
     unsigned perf_n = 0, perf_lines = 0, perf_total = 0;
-    /* PicoDrive belegt keinen Grafikspeicher: Spielbild dorthin kopieren (siehe lm_gfx_set_vram_texture) */
-    lm_gfx_set_vram_texture(lm_core_name() && strcmp(lm_core_name(), "PicoDrive") == 0);
+    /* PicoDrive fasst den Grafikchip nicht an: Spielbild in den Grafikspeicher kopieren und
+     * zeichnen lassen, während das nächste Bild entsteht (siehe lm_gfx_set_game_mode) */
+    lm_gfx_set_game_mode(lm_core_name() && strcmp(lm_core_name(), "PicoDrive") == 0);
     uint32_t perf_sum = 0, perf_max = 0;
     unsigned late0 = lm_gfx_late_frames(), late_start = late0;
     unsigned skip0 = lm_core_skipped_frames(), skip_start = skip0;
@@ -229,6 +230,10 @@ static void run_game(const char *path)
         lm_core_osd_tick();
         lm_theme_tick();
 
+        const CoreFrame *cf = lm_core_frame();
+        if (cf->valid)
+            lm_gfx_upload(cf->pixels, cf->psm, cf->stride, cf->width, cf->height);
+
         uint32_t td = sceKernelGetSystemTimeLow();
         lm_gfx_begin(RGB(0, 0, 0));
         draw_game_frame(0xFFFFFFFF);
@@ -244,7 +249,7 @@ static void run_game(const char *path)
             lm_gfx_end(GFX_VSYNC_ADAPTIVE);
     }
 
-    lm_gfx_set_vram_texture(0);
+    lm_gfx_set_game_mode(0);
     float secs = (sceKernelGetSystemTimeLow() - t_start - all_paused) / 1e6f;   /* ohne Pause-Menü */
     if (perf_total > 0 && secs > 0.0f)
         lm_fs_log("[Perf] Gesamt: %u Frames in %.0f s (%.1f Bilder/s), zu spät %u, ausgelassen %u, Tonaussetzer %u\n",
