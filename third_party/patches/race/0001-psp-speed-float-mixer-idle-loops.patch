@@ -1,0 +1,287 @@
+diff --git a/neopopsound.c b/neopopsound.c
+index 5c67f47..d3837a7 100644
+--- a/neopopsound.c
++++ b/neopopsound.c
+@@ -174,12 +174,14 @@ static uint16_t sample_chip_noise(void)
+  * centered (matching the Mednafen/beetle-ngp reference) instead of unipolar.
+  * y[n] = x[n] - x[n-1] + R*y[n-1]. R is set from the sample rate in sound_init
+  * to hold a ~10 Hz corner (below all musical content, so bass is preserved)
+- * regardless of the selected output rate: R = exp(-2*pi*fc/fs). A double
+- * accumulator avoids the fixed-point truncation bias that would otherwise
+- * reintroduce a DC offset. */
+-static double dcblock_xprev = 0.0;
+-static double dcblock_yprev = 0.0;
+-static double dcblock_r = 0.99858; /* 44100 default; recomputed in sound_init */
++ * regardless of the selected output rate: R = exp(-2*pi*fc/fs). A floating
++ * point accumulator avoids the fixed-point truncation bias that would otherwise
++ * reintroduce a DC offset. Single precision is plenty for 16-bit audio, and on
++ * CPUs without a double-precision FPU (PSP) double math is emulated in software
++ * and cost several milliseconds per frame. */
++static float dcblock_xprev = 0.0f;
++static float dcblock_yprev = 0.0f;
++static float dcblock_r = 0.99858f; /* 44100 default; recomputed in sound_init */
+ 
+ void sound_update(uint16_t* chip_buffer, int length_bytes)
+ {
+@@ -187,12 +189,12 @@ void sound_update(uint16_t* chip_buffer, int length_bytes)
+    while (length_bytes)
+    {
+       /* Mix a mono track out of: (Tone + Noise) >> 1, then remove DC. */
+-      double x = (double)((sample_chip_tone() + sample_chip_noise()) >> 1);
+-      double y = x - dcblock_xprev + dcblock_r * dcblock_yprev;
++      float x = (float)((sample_chip_tone() + sample_chip_noise()) >> 1);
++      float y = x - dcblock_xprev + dcblock_r * dcblock_yprev;
+       int s;
+       dcblock_xprev = x;
+       dcblock_yprev = y;
+-      s = (int)(y >= 0.0 ? y + 0.5 : y - 0.5);
++      s = (int)(y >= 0.0f ? y + 0.5f : y - 0.5f);
+       if (s >  32767) s =  32767;
+       if (s < -32768) s = -32768;
+       *(chip_buffer++) = (uint16_t)(int16_t)s;
+@@ -373,11 +375,11 @@ void sound_init(int SampleRate)
+ 	 * (the band-limited path was deliberately kept libm-free). Falls back to the
+ 	 * 44100 value for any unexpected rate. */
+ 	if (SampleRate == 48000)
+-		dcblock_r = 0.9986918594;
++		dcblock_r = 0.9986918594f;
+ 	else if (SampleRate == 32000)
+-		dcblock_r = 0.9980384310;
++		dcblock_r = 0.9980384310f;
+ 	else
+-		dcblock_r = 0.99858; /* 44100: exact original constant (no audio change) */
++		dcblock_r = 0.99858f; /* 44100: original constant */
+ 
+ 	/* Initialise Left Chip */
+ 	memset(&toneChip, 0, sizeof(SoundChip));
+diff --git a/race-memory.h b/race-memory.h
+index c98cb8d..4e62fee 100644
+--- a/race-memory.h
++++ b/race-memory.h
+@@ -202,9 +202,12 @@ static INLINE unsigned int tlcsMemReadL(unsigned int addr)
+    return i;
+ }
+ 
++extern unsigned int tlcs_side_effects;
++
+ /* write a byte (data) to a memory address (addr) */
+ static INLINE void tlcsMemWriteB(unsigned int addr, unsigned char data)
+ {
++   tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+    addr&= 0x00FFFFFF;
+    if (addr<0x000008a0)
+    {
+diff --git a/sound.c b/sound.c
+index d215bdd..b95712a 100644
+--- a/sound.c
++++ b/sound.c
+@@ -81,8 +81,11 @@ void ngpSoundStart(void)
+ }
+ 
+ /* Execute all gained cycles (divided by 2) */
++extern unsigned int tlcs_side_effects;
++
+ void ngpSoundExecute(void)
+ {
++   tlcs_side_effects++;   /* the Z80 may change shared RAM; see tlcs_execute */
+ #if defined(DRZ80) || defined(CZ80)
+    int toRun = sndCycles/2;
+    if(ngpRunning)
+diff --git a/tlcs900h.c b/tlcs900h.c
+index 07453cd..0394cc1 100644
+--- a/tlcs900h.c
++++ b/tlcs900h.c
+@@ -116,6 +116,11 @@ unsigned char F2;
+ 
+ unsigned char *my_pc = NULL;
+ 
++/* Incremented by every CPU memory write and every other side effect inside an
++ * instruction (BIOS calls, Z80 catch-up on reads of 0xBC). tlcs_execute uses
++ * it to recognise idle loops; see there. */
++unsigned int tlcs_side_effects;
++
+ /* pointers to all register(parts) that could be accessed in byte mode */
+ unsigned char *allregsB[256];
+ unsigned char *cregsB[8];
+@@ -191,12 +196,14 @@ static INLINE void mem_writeB(unsigned int addr, unsigned char data)
+ 
+ static INLINE void tlcsFastMemWriteB(unsigned int addr,unsigned char data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+     //Flavor:  I think we're getting carried away with this addr&0xFFFFFF junk.  It's all over, now.  :(
+ 	mainram[((addr&0xFFFFFF)-0x00004000)] = data;
+ }
+ 
+ static INLINE void tlcsFastMemWriteW(unsigned int addr, unsigned short data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+     //Flavor:  I think we're getting carried away with this addr&0xFFFFFF junk.  It's all over, now.  :(
+     unsigned char*ram = mainram+((addr&0xFFFFFF)-0x00004000);
+     if (((uintptr_t)ram)&0x1)
+@@ -210,6 +217,7 @@ static INLINE void tlcsFastMemWriteW(unsigned int addr, unsigned short data)
+ 
+ static INLINE void tlcsFastMemWriteL(unsigned int addr, unsigned int data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+     //Flavor:  I think we're getting carried away with this addr&0xFFFFFF junk.  It's all over, now.  :(
+     unsigned char*ram = mainram+((addr&0xFFFFFF)-0x00004000);
+     if (((uintptr_t)ram)&0x3)
+@@ -226,6 +234,7 @@ static INLINE void tlcsFastMemWriteL(unsigned int addr, unsigned int data)
+ 
+ static INLINE void tlcsMemWriteBaddrB(unsigned char addr, unsigned char data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+    //NOTA Super Real Mahjong sound fix
+    if (gfx_hacks==1)
+    {
+@@ -283,6 +292,7 @@ static INLINE void tlcsMemWriteBaddrB(unsigned char addr, unsigned char data)
+ // write a word (data) to a memory address (addr)
+ static INLINE void tlcsMemWriteW(unsigned int addr, unsigned short data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+     //Flavor:  I think we're getting carried away with this addr&0xFFFFFF junk.  It's all over, now.  :(
+     if ((addr&0xFFFFFF)>0x00003fff && (addr&0xFFFFFF)<0x00018000)
+     {
+@@ -298,6 +308,7 @@ static INLINE void tlcsMemWriteW(unsigned int addr, unsigned short data)
+ // write a word (data) to a memory address (addr)
+ static INLINE void tlcsMemWriteWaddrB(unsigned int addr, unsigned short data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+     tlcsMemWriteBaddrB(addr, data & 0xFF);
+     tlcsMemWriteBaddrB(addr+1, data >> 8);
+ }
+@@ -308,6 +319,7 @@ static INLINE void tlcsMemWriteWaddrB(unsigned int addr, unsigned short data)
+ // write a long word (data) to a memory address (addr)
+ static INLINE void tlcsMemWriteL(unsigned int addr, unsigned int data)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+    //Flavor:  I think we're getting carried away with this addr&0xFFFFFF junk.  It's all over, now.  :(
+    addr&=0xFFFFFF;
+    if (addr>0x00003fff && addr<0x00018000)
+@@ -5837,6 +5849,7 @@ static INLINE int VECT_GEMODESET(unsigned char mode)
+ // execute a bios function
+ static INLINE int doBios(unsigned char biosNr)
+ {
++    tlcs_side_effects++;   /* see tlcs_execute: idle-loop detection */
+     switch (biosNr)
+     {
+         case 0x00:
+@@ -7638,6 +7651,97 @@ static int tlcs_step(void)
+ extern unsigned char *ngpScY;
+ int ngOverflow = 0;
+ 
++/* ---- Idle-loop skipping ---------------------------------------------------
++ * Many games wait for the next frame or scanline in a tight polling loop, e.g.
++ *     loop: CP (flag),0 ; JR NZ,loop      (flag is cleared by the VBlank IRQ)
++ *     loop: CP (RAS.V),n ; JR NZ,loop     (wait for a raster line)
++ * or in HALT. Interpreting these costs as much host time as real game code.
++ *
++ * Within one slice nothing outside the CPU changes: timers, interrupts, the
++ * raster position and DMA are only updated between slices (tlcsTimers,
++ * myGraphicsBlitLine), and the Z80 only runs at side-effect points. So if one
++ * iteration of a short backward loop ends in exactly the state it started in
++ * (all registers, flags and PC equal) and did not write memory or cause any
++ * other side effect, every further iteration in this slice is identical too.
++ * Those iterations are then accounted for in one step: the clock advances by a
++ * whole number of iterations, stopping before the slice limit so the last
++ * (partial) iteration is still interpreted. The emulated result - cycle counts,
++ * registers, memory - is exactly the same as interpreting every iteration. */
++#define IDLE_LOOP_MAX_BYTES 32
++
++typedef struct
++{
++    unsigned int r[23], pc, sr;
++    unsigned char f2;
++} tlcs_regsnap;
++
++static INLINE void tlcs_snap(tlcs_regsnap *s)
++{
++    s->r[0] = gen_regsXWA0;  s->r[1] = gen_regsXBC0;  s->r[2] = gen_regsXDE0;  s->r[3] = gen_regsXHL0;
++    s->r[4] = gen_regsXWA1;  s->r[5] = gen_regsXBC1;  s->r[6] = gen_regsXDE1;  s->r[7] = gen_regsXHL1;
++    s->r[8] = gen_regsXWA2;  s->r[9] = gen_regsXBC2;  s->r[10] = gen_regsXDE2; s->r[11] = gen_regsXHL2;
++    s->r[12] = gen_regsXWA3; s->r[13] = gen_regsXBC3; s->r[14] = gen_regsXDE3; s->r[15] = gen_regsXHL3;
++    s->r[16] = gen_regsXIX;  s->r[17] = gen_regsXIY;  s->r[18] = gen_regsXIZ;  s->r[19] = gen_regsXSP;
++    s->r[20] = gen_regsSP;   s->r[21] = gen_regsXSSP; s->r[22] = gen_regsXNSP;
++    s->pc = gen_regsPC;
++    s->sr = gen_regsSR;
++    s->f2 = F2;
++}
++
++static INLINE int tlcs_snap_equal(const tlcs_regsnap *a, const tlcs_regsnap *b)
++{
++    int i;
++    if (a->pc != b->pc || a->sr != b->sr || a->f2 != b->f2)
++        return 0;
++    for (i = 0; i < 23; i++)
++        if (a->r[i] != b->r[i])
++            return 0;
++    return 1;
++}
++
++/* cycles skipped so far (for profiling) */
++unsigned int tlcs_idle_skipped;
++
++static int tlcs_run_slice(int limit)
++{
++    tlcs_regsnap prev, cur;
++    int have_prev = 0, prev_elapsed = 0;
++    unsigned int prev_fx = 0;
++    int elapsed = 0;
++
++    do
++    {
++        unsigned int pc0 = gen_regsPC;
++        elapsed += tlcs_step();
++
++        /* short backward jump (or HALT, which stays on its own address) */
++        if (gen_regsPC <= pc0 && pc0 - gen_regsPC < IDLE_LOOP_MAX_BYTES)
++        {
++            tlcs_snap(&cur);
++            if (have_prev && tlcs_side_effects == prev_fx && tlcs_snap_equal(&cur, &prev)
++                && !(interruptPendingLevel > (unsigned char)((gen_regsSR & 0x7000)>>12)))
++            {
++                int per_iter = elapsed - prev_elapsed;
++                if (per_iter > 0 && elapsed < limit)
++                {
++                    int n = (limit - 1 - elapsed) / per_iter;
++                    if (n > 0)
++                    {
++                        elapsed += n * per_iter;
++                        tlcs_idle_skipped += n * per_iter;
++                    }
++                }
++            }
++            prev = cur;
++            prev_elapsed = elapsed;
++            prev_fx = tlcs_side_effects;
++            have_prev = 1;
++        }
++    } while (elapsed < limit);
++
++    return elapsed;
++}
++
+ /* skipRender != 0 means: run the emulation for this frame but do not render
+  * any video (used for libretro frameskip and for run-ahead / fast-forward
+  * frames whose output the frontend discards). The renderer is a pure function
+@@ -7649,18 +7753,8 @@ void tlcs_execute(int cycles, int skipRender)
+ 
+     while(cycles > 0)
+     {
+-        /* AKTODO */
+-        /* TODO/FIXME - perhaps this is too fast as a default? */
+-        if (1)
+-        {
+-            //call a bunch of steps
+-            for (elapsed = tlcs_step();elapsed<(515>>(tlcsClockMulti-1)); elapsed += tlcs_step());
+-        }
+-        else
+-        {
+-            //call enough steps that would fit in the smallest timer increment
+-            for (elapsed = tlcs_step();elapsed<56; elapsed += tlcs_step());
+-        }
++        /* call a bunch of steps (one scanline's worth) */
++        elapsed = tlcs_run_slice(515>>(tlcsClockMulti-1));
+         tlcsTimers(elapsed);
+         elapsed*=tlcsClockMulti;
+         soundStep(elapsed);

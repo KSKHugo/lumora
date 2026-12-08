@@ -81,6 +81,9 @@ set(LIBRETRO_COMMON_FILES
 # lumora_core(<name> <system-id> <anzeigename> <kern-verzeichnis>
 #             [DIRS <ROM-Ordner, kommagetrennt>] [COMMON <libretro-common-pfad im kern>]
 #             [NOSPACE_MAKEFILE <makefile>] [PSP_CFLAGS <flags>] [MAKE_APPEND <zeile>] [MAKE_ARGS …])
+#             [EXTRA_SRC <dateien>] [WRAP <funktionen, per -Wl,--wrap umgeleitet>]
+# Eigene Änderungen am Kern liegen als third_party/patches/<kern-verzeichnis>/*.patch und werden
+# vor dem Bauen angewendet (tools/apply_patches.sh); die Submodule bleiben auf dem libretro-Stand.
 # NOSPACE_MAKEFILE: erzeugt Makefile.lumora ohne realpath-Include (Projektpfad enthält Leerzeichen).
 # PSP_CFLAGS: an die Zeile „CFLAGS += -DPSP …“ angehängt; MAKE_APPEND: Zeile am Ende von Makefile.lumora.
 function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
@@ -95,13 +98,18 @@ function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
   endif()
   set(core_src ${CMAKE_SOURCE_DIR}/third_party/cores/${CORE_DIR})
   set(core_lib ${core_src}/${NAME}_libretro_psp1.a)
+  # Lumora-eigene Änderungen am Kern (third_party/patches/<kern>/*.patch), vor dem Bauen angewendet
+  set(patch_dir ${CMAKE_SOURCE_DIR}/third_party/patches/${CORE_DIR})
+  file(GLOB core_patches ${patch_dir}/*.patch)
 
   add_custom_command(
     OUTPUT ${core_lib}
+    COMMAND sh ${CMAKE_SOURCE_DIR}/tools/apply_patches.sh ${core_src} ${patch_dir}
     ${pre_cmd}
     COMMAND ${CMAKE_COMMAND} -E env PSPDEV=$ENV{PSPDEV} PATH=$ENV{PSPDEV}/bin:$ENV{PATH}
             make ${LC_MAKE_ARGS} platform=psp1 -j8
     WORKING_DIRECTORY ${core_src}
+    DEPENDS ${core_patches}
     COMMENT "Baue libretro-Kern ${NAME} für die PSP"
     VERBATIM)
   add_custom_target(core_${NAME} DEPENDS ${core_lib})

@@ -11,6 +11,7 @@
  *   - Mischen: sound_update + dac_update (Ton für das Bild erzeugen)
  *   - Prozessor: der Rest der Kernzeit (TLCS-900H samt Zeitgebern und Speicherzugriffen)
  *   - HALT:    Anteil der Prozessortakte, die das Spiel im HALT-Befehl wartet
+ *   - Warteschleifen: Anteil der Takte, die der Lumora-Patch in Warteschleifen überspringt
  *   - Stellen: Stichprobe des Programmzählers je Bildzeile, je Fenster ausgegeben; eine
  *              Warteschleife ohne HALT zeigt sich als wenige Adressen mit großem Anteil
  */
@@ -19,12 +20,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "platform/audio.h"
 #include "platform/fs.h"
 
 /* aus RACE */
 extern int (*instr_table[256])();
 extern int halt(void);
 extern unsigned int gen_regsPC;
+extern unsigned char mainram[];
+/* Lumora-Patch: übersprungene Takte in Warteschleifen (schwach: fehlt ohne den Patch) */
+extern unsigned int tlcs_idle_skipped __attribute__((weak));
 void __real_myGraphicsBlitLine(unsigned char render);
 void __real_ngpSoundExecute(void);
 void __real_sound_update(uint16_t *chip_buffer, int length_bytes);
@@ -37,7 +42,7 @@ void __real_dac_update(uint16_t *dac_buffer, int length_bytes);
 
 typedef struct {
     uint64_t core, lines, z80, mix;   /* µs */
-    uint32_t frames, line_calls, rendered, z80_calls, halts, timer_calls;
+    uint32_t frames, line_calls, rendered, z80_calls, halts, timer_calls, idle, low, fill_min, fill_sum;
 } Acc;
 
 static Acc s_win, s_all;
@@ -125,10 +130,10 @@ static void report(const char *label, const Acc *a)
     float cpu = core - lines - z80 - mix;
     lm_fs_log("[Prof] %s je Bild %.2f ms: Prozessor %.2f, Z80 %.2f (%.0f Aufrufe), Zeilen %.2f "
               "(%.0f Aufrufe, %.0f %% der Bilder gezeichnet), Mischen %.2f; Messaufwand ca. %.2f; "
-              "HALT %.1f %% der Takte\n",
+              "HALT %.1f %%, übersprungene Warteschleifen %.1f %% der Takte\n",
               label, core, cpu, z80, a->z80_calls / f, lines, a->line_calls / f,
               a->line_calls ? a->rendered * 100.0f / a->line_calls : 0.0f, mix, meas,
-              a->halts * 8 * 100.0f / (CPU_CYCLES_PER_FRAME * f));
+              a->halts * 8 * 100.0f / (CPU_CYCLES_PER_FRAME * f), a->idle * 100.0f / (CPU_CYCLES_PER_FRAME * f));
 }
 
 /* häufigste Stellen des Programmzählers seit dem letzten Bericht, danach Tabelle leeren */
@@ -161,6 +166,7 @@ static void add(Acc *dst, const Acc *src)
     dst->core += src->core; dst->lines += src->lines; dst->z80 += src->z80; dst->mix += src->mix;
     dst->frames += src->frames; dst->line_calls += src->line_calls; dst->rendered += src->rendered;
     dst->z80_calls += src->z80_calls; dst->halts += src->halts; dst->timer_calls += src->timer_calls;
+    dst->idle += src->idle;
 }
 
 /* aus main.c nach jedem Bild des Kerns aufgerufen */
@@ -170,10 +176,27 @@ void lm_prof_frame(uint32_t core_us)
         setup();
         return;                       /* erstes Bild (vor dem Umstellen der Tabelle) nicht zählen */
     }
+    static unsigned int idle0;
+    /* Füllstand des Tonpuffers nach dem Bild (vorläufig, zur Klärung des Auslassens) */
+    unsigned fp = lm_audio_fill_percent();
+    if (s_win.frames == 0 || fp < s_win.fill_min) s_win.fill_min = fp;
+    s_win.fill_sum += fp;
+    s_win.low += lm_audio_underrun_likely() ? 1 : 0;
     s_win.core += core_us;
     s_win.frames++;
+    unsigned int idle = &tlcs_idle_skipped ? tlcs_idle_skipped : 0;
+    s_win.idle += idle - idle0;
+    idle0 = idle;
     if (s_win.frames == PROF_WINDOW) {
         report("Fenster", &s_win);
+        lm_fs_log("[Prof] Tonpuffer nach dem Bild: Ø %u %%, min %u %%, %u Bilder fast leer\n",
+                  (unsigned)(s_win.fill_sum / s_win.frames), (unsigned)s_win.fill_min, (unsigned)s_win.low);
+        /* Prüfsumme des Arbeitsspeichers: gleiche Eingaben müssen mit und ohne Beschleunigung
+         * denselben Wert ergeben (Nachweis, dass sich die Emulation nicht verändert) */
+        uint32_t h = 2166136261u;
+        for (unsigned i = 0; i < (64 + 32 + 128) * 1024; i++)
+            h = (h ^ mainram[i]) * 16777619u;
+        lm_fs_log("[Prof] Prüfsumme Arbeitsspeicher nach %u Bildern: %08X\n", (unsigned)(s_all.frames + s_win.frames), (unsigned)h);
         hot_report();
         add(&s_all, &s_win);
         memset(&s_win, 0, sizeof(s_win));
