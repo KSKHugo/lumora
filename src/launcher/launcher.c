@@ -1287,6 +1287,12 @@ static void draw_blades(void)
     }
 
     draw_recent(207, 211);
+    if (s_recent_count > 0 && !st.focus_recent) {   /* wie man in die Zeile kommt */
+        char ring[96];
+        snprintf(ring, sizeof(ring), "%s", T(T_RECENT_RING));
+        lm_text_fit(FONT_REGULAR, 0.45f, ring, sizeof(ring), 300);
+        lm_text_draw(FONT_REGULAR, SCR_W - 14, 207, 0.45f, C_DIM, ALIGN_RIGHT, ring);
+    }
 
     static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_SQUARE, BTN_CIRCLE };
     const char *const l[] = { T(T_PLAY), T(T_DETAILS), T(T_FAVORITE), T(T_QUIT) };

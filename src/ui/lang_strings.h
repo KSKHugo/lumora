@@ -65,6 +65,7 @@ X(T_NO_FAVS,         "Noch keine Favoriten – drücke □ in einer Spieleliste"
                      "お気に入りはまだありません。ゲーム一覧で□を押してください")
 X(T_HINT_SETTINGS,   "START: Einstellungen", "START: Settings", "START: Ajustes", "START : Réglages", "START：設定")
 X(T_HINT_RECENT,     "↓ Zuletzt gespielt", "↓ Recently played", "↓ Recientes", "↓ Récents", "↓ 最近のゲーム")
+X(T_RECENT_RING,     "↑ am Listenanfang · ↓ am Listenende", "↑ at top of list · ↓ at end of list", "↑ al inicio de la lista · ↓ al final", "↑ en début de liste · ↓ en fin de liste", "リストの先頭で↑・最後で↓")
 
 /* ---------------------------------------------------------------- Suche */
 X(T_SEARCH,          "Suche", "Search", "Búsqueda", "Recherche", "検索")

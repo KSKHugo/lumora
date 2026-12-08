@@ -10,9 +10,9 @@ import base64, html, json, pathlib, re, subprocess, sys, urllib.parse
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
 
-# Alle Zeichen aus den String-Literalen der Übersetzungen und Sprachnamen (plus Sternchen für Favoriten).
+# Alle Zeichen aus den String-Literalen der Übersetzungen und Sprachnamen (plus Sterne und Pfeile).
 src = "".join((ROOT / f).read_text(encoding="utf-8") for f in ("src/ui/lang_strings.h", "src/ui/lang.c"))
-extra = set("★☆")
+extra = set("★☆↑↓←→")  # Sterne für Favoriten, Pfeile für Hinweise
 for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', src):
     extra.update(c for c in lit if ord(c) > 0xFF)
 extra = "".join(sorted(extra))
