@@ -189,6 +189,53 @@ float lm_text_draw(FontKind f, float x, float y, float size, uint32_t color, Tex
     return x + w;
 }
 
+/* Hochkant: Text läuft von unten nach oben (um 90° gegen den Uhrzeigersinn gedreht).
+ * Ein Punkt (tx, ty) der waagerechten Zeile landet bei (x + ty, y − tx). */
+static void draw_run_up(const FontFace *ff, float scale, float x, float y, uint32_t color, const char *s)
+{
+    int n = 0;
+    for (const char *p = s; *p; n++)
+        utf8_next(&p);
+    if (!n)
+        return;
+    GlyphVert *v = sceGuGetMemory(n * 6 * sizeof(GlyphVert));
+    float pen = 0.0f, top = -(ff->asc + 1) * scale, bot = top + ff->cell_h * scale;
+    int k = 0;
+    while (*s) {
+        const uint16_t *g = ff->glyphs[glyph_index(utf8_next(&s))];
+        float l = pen - 1.0f * scale, r = l + g[2] * scale;
+        float u0 = g[0], u1 = (float)(g[0] + g[2]), v0 = g[1], v1 = (float)(g[1] + ff->cell_h);
+        GlyphVert tl = { u0, v0, color, x + top, y - l, 0 }, tr = { u1, v0, color, x + top, y - r, 0 };
+        GlyphVert bl = { u0, v1, color, x + bot, y - l, 0 }, br = { u1, v1, color, x + bot, y - r, 0 };
+        v[k++] = tl; v[k++] = tr; v[k++] = bl;
+        v[k++] = tr; v[k++] = br; v[k++] = bl;
+        pen += g[3] / 16.0f * scale;
+    }
+    sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, k, 0, v);
+}
+
+void lm_text_draw_up(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s)
+{
+    if (!s || !*s)
+        return;
+    float scale;
+    const FontFace *ff = pick_face(f, size, &scale);
+    float w = lm_text_width(f, size, s);
+    if (a == ALIGN_CENTER) y += w / 2.0f;
+    if (a == ALIGN_RIGHT) y += w;
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuClutMode(GU_PSM_8888, 0, 0x0F, 0);
+    sceGuClutLoad(16 / 8, s_clut);
+    sceGuTexMode(GU_PSM_T4, 0, 0, GU_FALSE);
+    sceGuTexImage(0, ff->w, ff->h, ff->w, ff->atlas);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+    sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+    sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    sceGuTexFlush();
+    draw_run_up(ff, scale, x, y, color, s);
+    sceGuDisable(GU_TEXTURE_2D);
+}
+
 /* ---------------------------------------------------------------- Hintergrund mit XMB-Wellen */
 
 static void wave(float base, float amp, float freq, float speed, float phase, uint32_t color)

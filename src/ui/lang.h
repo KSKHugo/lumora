@@ -2,7 +2,8 @@
  *
  * Die Sprache folgt der Systemsprache der PSP (Deutsch, Englisch, Spanisch, Französisch,
  * Japanisch; alle anderen → Englisch). In ms0:/LUMORA/settings.txt kann mit
- * "language=de|en|es|fr|ja" eine feste Sprache gewählt werden ("auto" = Systemsprache). */
+ * "language=de|en|es|fr|ja" eine feste Sprache gewählt werden ("auto" = Systemsprache).
+ * "ui=blades|classic" wählt die Oberfläche des Startbildschirms. */
 #ifndef LUMORA_LANG_H
 #define LUMORA_LANG_H
 
@@ -25,5 +26,10 @@ void lm_lang_set(int setting);     /* ändern und in settings.txt speichern */
 Lang lm_lang_system(void);         /* Systemsprache der PSP, abgebildet */
 const char *lm_lang_name(Lang l);  /* "Deutsch", "English", … (immer in der eigenen Sprache) */
 const char *lm_lang_code(Lang l);  /* "de", "en", … */
+
+/* Weitere Einstellungen in settings.txt ("schlüssel=wert"); get gibt 1 zurück, wenn vorhanden. */
+#include <stddef.h>
+int lm_setting_get(const char *key, char *out, size_t cap);
+void lm_setting_put(const char *key, const char *value);
 
 #endif

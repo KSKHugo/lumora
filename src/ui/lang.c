@@ -41,22 +41,64 @@ static void apply(void)
     s_lang = s_setting == LANG_AUTO ? lm_lang_system() : (Lang)s_setting;
 }
 
+/* ---------------------------------------------------------------- settings.txt
+ * Zeilen "schlüssel=wert". Beim Ändern bleiben die übrigen Zeilen erhalten. */
+
+int lm_setting_get(const char *key, char *out, size_t cap)
+{
+    size_t n = 0, kl = strlen(key);
+    char *buf = lm_fs_read_all(SETTINGS_FILE, &n);
+    int found = 0;
+    if (!buf)
+        return 0;
+    for (size_t i = 0; i + kl < n && !found; i++) {
+        if ((i == 0 || buf[i - 1] == '\n') && memcmp(buf + i, key, kl) == 0 && buf[i + kl] == '=') {
+            size_t v = i + kl + 1, e = v;
+            while (e < n && buf[e] != '\n' && buf[e] != '\r')
+                e++;
+            size_t len = e - v < cap - 1 ? e - v : cap - 1;
+            memcpy(out, buf + v, len);
+            out[len] = 0;
+            found = 1;
+        }
+    }
+    free(buf);
+    return found;
+}
+
+void lm_setting_put(const char *key, const char *value)
+{
+    size_t n = 0, kl = strlen(key);
+    char *buf = lm_fs_read_all(SETTINGS_FILE, &n);
+    char out[1024];
+    size_t o = 0;
+    /* übrige Zeilen übernehmen */
+    for (size_t i = 0; buf && i < n;) {
+        size_t e = i;
+        while (e < n && buf[e] != '\n')
+            e++;
+        size_t len = e - i;
+        int same = len > kl && memcmp(buf + i, key, kl) == 0 && buf[i + kl] == '=';
+        if (!same && len > 0 && o + len + 1 < sizeof(out) - 64) {
+            memcpy(out + o, buf + i, len);
+            o += len;
+            out[o++] = '\n';
+        }
+        i = e + 1;
+    }
+    free(buf);
+    o += (size_t)snprintf(out + o, sizeof(out) - o, "%s=%s\n", key, value);
+    lm_fs_write_all(SETTINGS_FILE, out, o);
+}
+
 void lm_lang_init(void)
 {
     s_setting = LANG_AUTO;
-    size_t n = 0;
-    char *buf = lm_fs_read_all(SETTINGS_FILE, &n);
-    if (buf) {
-        for (size_t i = 0; i + 9 <= n; i++) {
-            if ((i == 0 || buf[i - 1] == '\n') && memcmp(buf + i, "language=", 9) == 0) {
-                for (int l = 0; l < LANG_COUNT; l++)
-                    if (i + 11 <= n && memcmp(buf + i + 9, k_code[l], 2) == 0)
-                        s_setting = l;
-                break;
-            }
-        }
-        free(buf);
-    }
+    char v[8];
+    if (lm_setting_get("language", v, sizeof(v)))
+        for (int l = 0; l < LANG_COUNT; l++)
+            if (strncmp(v, k_code[l], 2) == 0)
+                s_setting = l;
     apply();
 }
 
@@ -77,7 +119,5 @@ void lm_lang_set(int setting)
 {
     s_setting = setting >= 0 && setting < LANG_COUNT ? setting : LANG_AUTO;
     apply();
-    char line[32];
-    int len = snprintf(line, sizeof(line), "language=%s\n", s_setting == LANG_AUTO ? "auto" : k_code[s_setting]);
-    lm_fs_write_all(SETTINGS_FILE, line, (size_t)len);
+    lm_setting_put("language", s_setting == LANG_AUTO ? "auto" : k_code[s_setting]);
 }

@@ -57,5 +57,12 @@ void lm_gfx_blit_alpha(const void *tex, int psm, int tw, int th, int tbw,
                        int src_w, int src_h,
                        float dx, float dy, float dw, float dh,
                        int linear, uint32_t modulate);
+/* Wie lm_gfx_blit_alpha, aber um 90° gegen den Uhrzeigersinn gedreht (hochkant, von unten
+ * nach oben zu lesen). dw/dh sind Breite und Höhe auf dem Bildschirm (dw ≙ Bildhöhe). */
+void lm_gfx_blit_alpha_up(const void *tex, int psm, int tw, int th, int tbw, int src_w, int src_h,
+                          float dx, float dy, float dw, float dh, uint32_t modulate);
+/* Zeichnen auf ein Rechteck beschränken bzw. wieder den ganzen Bildschirm freigeben. */
+void lm_gfx_clip(float x, float y, float w, float h);
+void lm_gfx_clip_reset(void);
 
 #endif

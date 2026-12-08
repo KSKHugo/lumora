@@ -383,6 +383,40 @@ void lm_gfx_blit_alpha(const void *tex, int psm, int tw, int th, int tbw,
     blit_impl(tex, psm, tw, th, tbw, src_w, src_h, dx, dy, dw, dh, linear, modulate, 1);
 }
 
+void lm_gfx_blit_alpha_up(const void *tex, int psm, int tw, int th, int tbw, int src_w, int src_h,
+                          float dx, float dy, float dw, float dh, uint32_t modulate)
+{
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuTexMode(psm, 0, 0, GU_FALSE);
+    sceGuTexImage(0, tw, th, tbw, tex);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+    sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+    sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    sceGuTexFlush();
+    /* Oberkante des Bilds → linker Rand, links → unten */
+    float w = (float)src_w, h = (float)src_h;
+    VertTC *v = sceGuGetMemory(6 * sizeof(VertTC));
+    VertTC tl = { 0, 0, modulate, dx, dy + dh, 0 }, tr = { w, 0, modulate, dx, dy, 0 };
+    VertTC bl = { 0, h, modulate, dx + dw, dy + dh, 0 }, br = { w, h, modulate, dx + dw, dy, 0 };
+    v[0] = tl; v[1] = tr; v[2] = bl;
+    v[3] = tr; v[4] = br; v[5] = bl;
+    sceGuDrawArray(GU_TRIANGLES, FMT_TC, 6, 0, v);
+    sceGuDisable(GU_TEXTURE_2D);
+}
+
+void lm_gfx_clip(float x, float y, float w, float h)
+{
+    int x0 = x < 0 ? 0 : (int)x, y0 = y < 0 ? 0 : (int)y;
+    int x1 = (int)(x + w + 0.5f), y1 = (int)(y + h + 0.5f);
+    if (x1 > SCR_W) x1 = SCR_W;
+    if (y1 > SCR_H) y1 = SCR_H;
+    if (x1 < x0) x1 = x0;
+    if (y1 < y0) y1 = y0;
+    sceGuScissor(x0, y0, x1, y1);
+}
+
+void lm_gfx_clip_reset(void) { sceGuScissor(0, 0, SCR_W, SCR_H); }
+
 static void blit_impl(const void *tex, int psm, int tw, int th, int tbw,
                       int src_w, int src_h, float dx, float dy, float dw, float dh,
                       int linear, uint32_t modulate, int use_alpha)

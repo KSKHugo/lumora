@@ -72,3 +72,10 @@ void lm_image_draw(const Image *img, float x, float y, float w, float h, uint32_
         return;
     lm_gfx_blit_alpha(img->pixels, GU_PSM_8888, img->tw, img->th, img->tbw, img->w, img->h, x, y, w, h, 1, modulate);
 }
+
+void lm_image_draw_up(const Image *img, float x, float y, float w, float h, uint32_t modulate)
+{
+    if (!img->pixels)
+        return;
+    lm_gfx_blit_alpha_up(img->pixels, GU_PSM_8888, img->tw, img->th, img->tbw, img->w, img->h, x, y, w, h, modulate);
+}

@@ -108,6 +108,12 @@ static int s_recent_count;
 static char s_query[QUERY_MAX + 1];
 static int s_search_mode;   /* Spieleliste und Details zeigen die Suchtreffer */
 
+/* Blade-Ansicht (Einstellung "ui=blades"): ersetzt Startbildschirm und Spielelisten */
+static int s_blades;
+static int s_blade_sys = -1;   /* System, dessen Liste gerade geladen ist */
+/* Wohin "Zurück" aus den Details führt */
+static Screen list_screen(void) { return s_blades && !s_search_mode ? SCR_HOME : SCR_LIST; }
+
 /* Zustand: Ansicht, System-Kennung, Zeile, PSP-Kategorie, Suche aktiv, Suchtext */
 static void save_state(void)
 {
@@ -436,11 +442,21 @@ static void count_all(void)
 static FavItem s_hits[MAX_HITS];
 static int s_hit_count, s_hit_total;
 
+/* Blade-Ansicht: PSP-/PS1-Inhalte als Liste (gleiche Form wie die Favoriten) */
+static FavItem s_psp_items[MAX_PSP];
+static int s_psp_item_count, s_psp_list;
+
 static int in_fav(void) { return !s_search_mode && st.sys == SYS_FAV; }
-/* Liste mit Einträgen aus mehreren Systemen (Favoriten oder Suchtreffer) */
-static int virt(void) { return s_search_mode || st.sys == SYS_FAV; }
-static const FavItem *vitem(int i) { return s_search_mode ? &s_hits[i] : &s_fav_items[i]; }
-static int item_count(void) { return s_search_mode ? s_hit_count : in_fav() ? s_fav_item_count : s_rom_count; }
+/* Liste aus FavItem-Einträgen (Favoriten, Suchtreffer oder PSP-Inhalte im Blade) */
+static int virt(void) { return s_search_mode || st.sys == SYS_FAV || s_psp_list; }
+static const FavItem *vitem(int i)
+{
+    return s_search_mode ? &s_hits[i] : in_fav() ? &s_fav_items[i] : &s_psp_items[i];
+}
+static int item_count(void)
+{
+    return s_search_mode ? s_hit_count : in_fav() ? s_fav_item_count : s_psp_list ? s_psp_item_count : s_rom_count;
+}
 static System *item_sys(int i) { return virt() ? &s_sys[vitem(i)->sys] : &s_sys[st.sys]; }
 static const PspGame *item_psp(int i) { return virt() && vitem(i)->psp >= 0 ? &s_psp[vitem(i)->psp] : NULL; }
 static unsigned long item_size(int i) { return virt() ? vitem(i)->size : s_roms[i].size; }
@@ -732,6 +748,8 @@ static void open_system(void)
     st.row = 0;
     s_detail_row = -1;
     s_search_mode = 0;
+    s_psp_list = 0;
+    s_blade_sys = -1;
     if (st.sys == SYS_FAV) {
         build_fav_items();
         st.screen = SCR_LIST;
@@ -943,6 +961,310 @@ static void list_input(uint32_t k)
         launch_item(st.row);
 }
 
+
+/* ---------------------------------------------------------------- Blade-Ansicht
+ * Angelehnt an die „Blades“ älterer Konsolen-Oberflächen: Jedes System ist ein farbiges Blatt.
+ * Die Blätter links vom gewählten liegen darunter, die rechts davon darüber; von beiden sieht
+ * man nur den Rand mit dem hochkant gestellten Logo. Das gewählte Blatt zeigt Logo und Spieleliste.
+ * L/R wechselt das Blatt, ↑/↓ wählt ein Spiel, ←/→ blättert seitenweise. */
+
+#define BL_TOP 26.0f
+#define BL_BOT 246.0f
+#define BL_SPINE 20.0f   /* Rand mit Logo */
+#define BL_THIN 6.0f     /* weiter entfernte Blätter: nur ein Farbstreifen */
+#define BL_NEAR 3        /* so viele Blätter je Seite zeigen ihr Logo */
+#define BL_ROWS 8
+#define BL_ROW_H 19
+
+static float s_blade_anim;
+static int s_blade_row[NSYS];
+
+/* Linke Kante jedes Blatts, wenn Blatt f gewählt ist */
+static void blade_edges(int f, float *x)
+{
+    float acc = 0;
+    for (int i = 0; i <= f; i++) {
+        x[i] = acc;
+        acc += f - i <= BL_NEAR ? BL_SPINE : BL_THIN;
+    }
+    acc = SCR_W;
+    for (int i = NSYS - 1; i > f; i--) {
+        acc -= i - f <= BL_NEAR ? BL_SPINE : BL_THIN;
+        x[i] = acc;
+    }
+}
+
+static void blade_load(void)
+{
+    System *s = &s_sys[st.sys];
+    s_psp_list = 0;
+    s_detail_row = -1;
+    if (st.sys == SYS_FAV) {
+        build_fav_items();
+    } else if (is_psp_sys(s)) {
+        /* PSP-Blatt: Spiele und Homebrew, PS1-Blatt: PS1-Spiele */
+        s_psp_item_count = 0;
+        for (int k = 0; k < s_psp_count; k++) {
+            int g = (int)s_psp[k].group;
+            if (g != s->psp_group && !(s->psp_group == PG_PSP && g == PG_HOMEBREW))
+                continue;
+            FavItem *it = &s_psp_items[s_psp_item_count++];
+            it->sys = st.sys;
+            it->psp = k;
+            it->size = s_psp[k].size;
+            snprintf(it->path, sizeof(it->path), "%s", s_psp[k].path);
+            snprintf(it->name, sizeof(it->name), "%s", s_psp[k].title);
+        }
+        qsort(s_psp_items, s_psp_item_count, sizeof(FavItem), cmp_fav_item);
+        s_psp_list = 1;
+    } else {
+        char dir[FS_PATH_MAX];
+        rom_dir(s, dir, sizeof(dir));
+        s_rom_count = lm_fs_list(dir, s->exts, s_roms, MAX_ROMS);
+    }
+    s_blade_sys = st.sys;
+    int n = item_count();
+    if (st.row >= n)
+        st.row = n ? n - 1 : 0;
+}
+
+static void blade_select(int sys)
+{
+    if (sys < 0 || sys >= NSYS || sys == st.sys)
+        return;
+    s_blade_row[st.sys] = st.row;
+    st.sys = sys;
+    st.row = s_blade_row[sys];
+    blade_load();
+}
+
+/* Logo eines Systems waagerecht in ein Feld einpassen; gibt die genutzte Breite zurück */
+static float blade_logo(const System *s, float x, float cy, float maxw, float maxh, uint32_t a)
+{
+    if (s == &s_sys[SYS_FAV]) {
+        draw_star(x + 11, cy, 10.0f, RGBA(0xFF, 0xE0, 0x8A, a));
+        return 26 + lm_text_draw(FONT_BOLD, x + 26, cy + 7, 0.85f, RGBA(0xFF, 0xFF, 0xFF, a), ALIGN_LEFT, s->name) - (x + 26);
+    }
+    if (s->has_logo) {
+        float lh = maxh, lw = lh * s->logo.w / (float)s->logo.h;
+        if (lw > maxw) { lw = maxw; lh = lw * s->logo.h / (float)s->logo.w; }
+        lm_image_draw(&s->logo, x, cy - lh / 2, lw, lh, RGBA(0xFF, 0xFF, 0xFF, a));
+        return lw;
+    }
+    char name[64];
+    snprintf(name, sizeof(name), "%s", s->name);
+    lm_text_fit(FONT_BOLD, 0.85f, name, sizeof(name), maxw);
+    return lm_text_draw(FONT_BOLD, x, cy + 7, 0.85f, RGBA(0xFF, 0xFF, 0xFF, a), ALIGN_LEFT, name) - x;
+}
+
+/* Rand eines Blatts: Logo bzw. Name hochkant, von unten nach oben zu lesen */
+static void blade_spine(const System *s, float x, uint32_t a)
+{
+    float cx = x + BL_SPINE / 2, top = BL_TOP + 10, len = 120;
+    if (s->has_logo) {
+        float lw = 14.0f, lh = lw * s->logo.w / (float)s->logo.h;   /* lh: Länge hochkant */
+        if (lh > len) { lh = len; lw = lh * s->logo.h / (float)s->logo.w; }
+        lm_image_draw_up(&s->logo, cx - lw / 2, top, lw, lh, RGBA(0xFF, 0xFF, 0xFF, a));
+    } else {
+        char name[64];
+        snprintf(name, sizeof(name), "%s", s->name);
+        lm_text_fit(FONT_BOLD, 0.55f, name, sizeof(name), len);
+        float w = lm_text_width(FONT_BOLD, 0.55f, name);
+        lm_text_draw_up(FONT_BOLD, cx + 4, top + w, 0.55f, RGBA(0xFF, 0xFF, 0xFF, a), ALIGN_LEFT, name);
+        if (s == &s_sys[SYS_FAV])
+            draw_star(cx, top + w + 12, 5.0f, RGBA(0xFF, 0xE0, 0x8A, a));
+    }
+}
+
+/* Inhalt des gewählten Blatts: Logo, Angaben, Spieleliste und Cover */
+static void blade_content(System *s, float x, float w)
+{
+    float l = x + BL_SPINE + 4, r = x + w - 10;
+    if (r - l < 80)
+        return;
+    lm_gfx_clip(x, BL_TOP, w, BL_BOT - BL_TOP);
+    int count = item_count();
+    float used = blade_logo(s, l, BL_TOP + 20, fminf(170, r - l), 26, 0xFF);
+
+    char sub[128], games[32];
+    games_label(count, games, sizeof(games));
+    if (st.sys == SYS_FAV)
+        snprintf(sub, sizeof(sub), "%s", games);
+    else
+        snprintf(sub, sizeof(sub), "%s · %s", games, s->core_name);
+    float sx = l + used + 12;
+    if (r - sx > 60) {
+        lm_text_fit(FONT_REGULAR, 0.5f, sub, sizeof(sub), r - sx);
+        lm_text_draw(FONT_REGULAR, sx, BL_TOP + 25, 0.5f, C_MUTED, ALIGN_LEFT, sub);
+    }
+    lm_gfx_rect_hgrad(l, BL_TOP + 40, r - l, 1, RGBA(0xFF, 0xFF, 0xFF, 0x60), RGBA(0xFF, 0xFF, 0xFF, 0));
+
+    float ly = BL_TOP + 48;
+    if (count == 0) {
+        char t1[160], t2[160];
+        if (st.sys == SYS_FAV) {
+            snprintf(t1, sizeof(t1), "%s", T(T_NO_FAVS));
+            t2[0] = 0;
+        } else if (s->core_id) {
+            snprintf(t1, sizeof(t1), "%s", T(T_COPY_HERE));
+            rom_dir(s, t2, sizeof(t2));
+        } else {
+            snprintf(t1, sizeof(t1), "%s", T(s->psp_group == PG_PS1 ? T_NO_GAMES_PS1 : T_NO_GAMES_ISO));
+            t2[0] = 0;
+        }
+        lm_text_draw(FONT_BOLD, l, ly + 22, 0.7f, C_TEXT, ALIGN_LEFT, T(T_NO_GAMES_FOUND));
+        lm_text_fit(FONT_REGULAR, 0.55f, t1, sizeof(t1), r - l);
+        lm_text_draw(FONT_REGULAR, l, ly + 44, 0.55f, C_MUTED, ALIGN_LEFT, t1);
+        lm_text_fit(FONT_BOLD, 0.55f, t2, sizeof(t2), r - l);
+        lm_text_draw(FONT_BOLD, l, ly + 62, 0.55f, C_CYAN, ALIGN_LEFT, t2);
+        lm_gfx_clip_reset();
+        return;
+    }
+
+    /* rechts Cover und Angaben, wenn genug Platz ist */
+    int side = r - l > 250;
+    float cw = 100, lr = side ? r - cw - 10 : r;
+    if (st.row >= count) st.row = count - 1;
+    int top = st.row - BL_ROWS / 2;
+    if (top > count - BL_ROWS) top = count - BL_ROWS;
+    if (top < 0) top = 0;
+    for (int i = 0; i < BL_ROWS && top + i < count; i++) {
+        int idx = top + i, on = idx == st.row;
+        float y = ly + i * BL_ROW_H;
+        lm_theme_row(l - 4, y, lr - l + 4, BL_ROW_H - 2, on);
+        char name[200], path[FS_PATH_MAX];
+        item_name(idx, name, sizeof(name));
+        float tx = l + 6, maxw = lr - tx - 4;
+        if (in_fav()) {
+            const char *sid = item_sys(idx)->id;
+            maxw -= lm_text_width(FONT_REGULAR, 0.45f, sid) + 8;
+            lm_text_draw(FONT_REGULAR, lr - 4, y + 13, 0.45f, on ? RGBA(0x0B, 0x0F, 0x26, 0x99) : C_DIM, ALIGN_RIGHT, sid);
+        } else {
+            item_path(idx, path, sizeof(path));
+            if (fav_find(path) >= 0) {
+                draw_star(tx + 5, y + 8.5f, 5.0f, on ? RGB(0xC0, 0x7A, 0x10) : RGB(0xFF, 0xD0, 0x60));
+                tx += 14;
+                maxw -= 14;
+            }
+        }
+        lm_text_fit(on ? FONT_BOLD : FONT_REGULAR, 0.58f, name, sizeof(name), maxw);
+        lm_text_draw(on ? FONT_BOLD : FONT_REGULAR, tx, y + 13, 0.58f, on ? C_INK : C_TEXT, ALIGN_LEFT, name);
+    }
+    if (count > BL_ROWS) {   /* Bildlaufleiste */
+        float th = BL_ROWS * BL_ROW_H - 2, bh = fmaxf(12, th * BL_ROWS / count);
+        float by = ly + (th - bh) * top / (float)(count - BL_ROWS);
+        lm_gfx_rect(lr + 3, ly, 2, th, RGBA(0xFF, 0xFF, 0xFF, 0x20));
+        lm_gfx_rect(lr + 3, by, 2, bh, RGBA(0xFF, 0xFF, 0xFF, 0xA0));
+    }
+
+    if (side) {
+        if (s_detail_row != st.row && ++s_detail_wait > 6) {   /* erst laden, wenn die Auswahl kurz stillsteht */
+            lm_image_free(&s_cover);
+            s_has_cover = load_item_art(st.row, &s_cover, &s_meta, &s_has_meta);
+            s_detail_row = st.row;
+            s_detail_wait = 0;
+        }
+        int fresh = s_detail_row == st.row;
+        float cx = r - cw, cy = ly;
+        lm_gfx_rect(cx, cy, cw, 84, RGBA(0, 0, 0, 0x40));
+        if (fresh && s_has_cover)
+            draw_fit(&s_cover, cx + 2, cy + 2, cw - 4, 80);
+        else
+            blade_logo(item_sys(st.row), cx + 10, cy + 42, cw - 20, 22, 0x60);
+        char line[160], size[24];
+        float y = cy + 98;
+        const PspGame *g = item_psp(st.row);
+        if (g) {
+            snprintf(line, sizeof(line), "%s", g->disc_id[0] ? g->disc_id : pc_format_name(g->format));
+        } else if (fresh && s_has_meta && (s_meta.year[0] || s_meta.genre[0])) {
+            snprintf(line, sizeof(line), "%s%s%s", s_meta.year, s_meta.year[0] && s_meta.genre[0] ? " · " : "", s_meta.genre);
+        } else {
+            line[0] = 0;
+        }
+        lm_text_fit(FONT_REGULAR, 0.48f, line, sizeof(line), cw);
+        lm_text_draw(FONT_REGULAR, cx, y, 0.48f, C_MUTED, ALIGN_LEFT, line);
+        format_size(item_size(st.row), size, sizeof(size));
+        if (g) {
+            snprintf(line, sizeof(line), "%s · %s", pc_format_name(g->format), size);
+        } else {
+            int ns = count_states(item_sys(st.row), item_file(st.row));
+            char states[48];
+            snprintf(states, sizeof(states), T(ns == 1 ? T_STATES_1 : T_STATES_N), ns);
+            snprintf(line, sizeof(line), "%s · %s", size, states);
+        }
+        lm_text_fit(FONT_REGULAR, 0.45f, line, sizeof(line), cw);
+        lm_text_draw(FONT_REGULAR, cx, y + 14, 0.45f, C_DIM, ALIGN_LEFT, line);
+    }
+    lm_gfx_clip_reset();
+}
+
+static void draw_blades(void)
+{
+    if (s_blade_sys != st.sys)
+        blade_load();
+    s_blade_anim += (st.sys - s_blade_anim) * 0.22f;
+    if (fabsf(st.sys - s_blade_anim) < 0.002f)
+        s_blade_anim = (float)st.sys;
+
+    System *cur = &s_sys[st.sys];
+    lm_theme_background(lerp_color(C_NAVY_TOP, cur->c1, 0.40f), C_NAVY_BOT);
+    lm_theme_header("Lumora", NULL);
+
+    /* Kanten zwischen den Zuständen der beiden benachbarten gewählten Blätter überblenden */
+    int f0 = (int)floorf(s_blade_anim), f1 = f0 + 1 < NSYS ? f0 + 1 : f0;
+    float t = s_blade_anim - f0, x0[NSYS], x1[NSYS], x[NSYS + 1];
+    blade_edges(f0, x0);
+    blade_edges(f1, x1);
+    for (int i = 0; i < NSYS; i++)
+        x[i] = x0[i] + (x1[i] - x0[i]) * t;
+    x[NSYS] = SCR_W;
+
+    for (int i = 0; i < NSYS; i++) {
+        System *s = &s_sys[i];
+        float bx = x[i], vis = x[i + 1] - bx;   /* sichtbare Breite */
+        float h = BL_BOT - BL_TOP;
+        /* Schatten auf das Blatt darunter, Fläche, Lichtkante */
+        if (i > 0)
+            lm_gfx_rect_hgrad(bx - 6, BL_TOP, 6, h, RGBA(0, 0, 0, 0), RGBA(0, 0, 0, 0x70));
+        lm_gfx_rect_vgrad(bx, BL_TOP, SCR_W - bx, h, s->c1, s->c2);
+        lm_gfx_rect_vgrad(bx, BL_TOP, SCR_W - bx, 40, RGBA(0xFF, 0xFF, 0xFF, 0x22), RGBA(0xFF, 0xFF, 0xFF, 0));
+        lm_gfx_rect(bx, BL_TOP, 1, h, RGBA(0xFF, 0xFF, 0xFF, i == st.sys ? 0xC0 : 0x50));
+        lm_gfx_rect(bx, BL_TOP, SCR_W - bx, 1, RGBA(0xFF, 0xFF, 0xFF, 0x50));
+        if (vis >= BL_SPINE - 2) {
+            /* Logo am Rand; beim gewählten Blatt blasst es aus, je weiter es sich öffnet */
+            float fade = i == st.sys ? fminf(1.0f, fmaxf(0.0f, (vis - 60) / 120)) : 0.0f;
+            uint32_t a = (uint32_t)(0xE0 * (1.0f - fade * 0.65f));
+            blade_spine(s, bx, a);
+        }
+        if (i == st.sys)
+            blade_content(s, bx, vis);
+    }
+
+    static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_SQUARE, BTN_CIRCLE };
+    const char *const l[] = { T(T_PLAY), T(T_DETAILS), T(T_FAVORITE), T(T_QUIT) };
+    if (item_count())
+        lm_theme_hints(4, g, l, T(T_LR_SYSTEM));
+    else
+        lm_theme_hints(1, g + 3, l + 3, T(T_LR_SYSTEM));
+}
+
+static void blade_input(uint32_t k)
+{
+    if (s_blade_sys != st.sys)
+        blade_load();
+    if (k & PSP_CTRL_START) { open_settings(); return; }
+    if (k & PSP_CTRL_SELECT) { open_search(); return; }
+    if (k & PSP_CTRL_CIRCLE) { g_quit = 1; return; }
+    if (k & PSP_CTRL_LTRIGGER) { blade_select(st.sys - 1); return; }
+    if (k & PSP_CTRL_RTRIGGER) { blade_select(st.sys + 1); return; }
+    /* Rest wie in der Spieleliste; ←/→ blättern seitenweise */
+    uint32_t m = k & (PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_SQUARE | PSP_CTRL_TRIANGLE | PSP_CTRL_CROSS);
+    if (k & PSP_CTRL_LEFT) m |= PSP_CTRL_LTRIGGER;
+    if (k & PSP_CTRL_RIGHT) m |= PSP_CTRL_RTRIGGER;
+    if (m)
+        list_input(m);
+}
+
 /* ---------------------------------------------------------------- Spieldetails mit Beschreibung */
 
 #define DESC_LINES 64
@@ -1068,7 +1390,7 @@ static void draw_detail(void)
 
 static void detail_input(uint32_t k)
 {
-    if (k & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { st.screen = SCR_LIST; return; }
+    if (k & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { st.screen = list_screen(); return; }
     int max_top = s_desc_count > DESC_VISIBLE ? s_desc_count - DESC_VISIBLE : 0;
     if (k & PSP_CTRL_UP) s_desc_top = s_desc_top > 0 ? s_desc_top - 1 : 0;
     if (k & PSP_CTRL_DOWN) s_desc_top = s_desc_top < max_top ? s_desc_top + 1 : max_top;
@@ -1080,14 +1402,14 @@ static void detail_input(uint32_t k)
             build_fav_items();
             if (st.row >= s_fav_item_count) st.row = s_fav_item_count ? s_fav_item_count - 1 : 0;
             s_detail_row = -1;
-            st.screen = SCR_LIST;
+            st.screen = list_screen();
         } else {
             build_fav_items();
         }
         return;
     }
     if (k & PSP_CTRL_CROSS) {
-        st.screen = SCR_LIST;   /* nach dem Spiel wieder in der Liste */
+        st.screen = list_screen();   /* nach dem Spiel wieder in der Liste */
         launch_item(st.row);
     }
 }
@@ -1641,7 +1963,7 @@ static void draw_search(void)
 
 /* ---------------------------------------------------------------- Einstellungen */
 
-enum { SET_LANG, SET_AUTOSTART, SET_COUNT };
+enum { SET_LANG, SET_VIEW, SET_AUTOSTART, SET_COUNT };
 static int s_set_sel;
 static int s_autostart_on, s_autostart_ok;
 
@@ -1662,6 +1984,13 @@ static void settings_change(int dir)
         lm_lang_set(v - 1);
         apply_lang();
         lm_fs_log("[Lumora] Sprache: %s\n", lm_lang_code(lm_lang_current()));
+    } else if (s_set_sel == SET_VIEW) {
+        s_blades = !s_blades;
+        lm_setting_put("ui", s_blades ? "blades" : "classic");
+        s_blade_sys = -1;
+        s_psp_list = 0;
+        s_blade_anim = (float)st.sys;
+        lm_fs_log("[Lumora] Ansicht: %s\n", s_blades ? "Blades" : "klassisch");
     } else if (s_set_sel == SET_AUTOSTART) {
         if (!s_autostart_ok) {
             toast(T(T_AUTOSTART_NOCFW));
@@ -1696,13 +2025,15 @@ static void draw_settings(void)
         float y = 40 + i * 28;
         int on = i == s_set_sel;
         lm_theme_row(12, y, 456, 24, on);
-        const char *label = i == SET_LANG ? T(T_LANGUAGE) : T(T_AUTOSTART);
+        const char *label = i == SET_LANG ? T(T_LANGUAGE) : i == SET_VIEW ? T(T_UI_VIEW) : T(T_AUTOSTART);
         lm_text_draw(on ? FONT_BOLD : FONT_REGULAR, 26, y + 17, 0.66f, on ? C_INK : C_TEXT, ALIGN_LEFT, label);
         if (i == SET_LANG) {
             if (lm_lang_setting() == LANG_AUTO)
                 snprintf(val, sizeof(val), "< %s (%s) >", T(T_LANG_SYSTEM), lm_lang_name(lm_lang_system()));
             else
                 snprintf(val, sizeof(val), "< %s >", lm_lang_name((Lang)lm_lang_setting()));
+        } else if (i == SET_VIEW) {
+            snprintf(val, sizeof(val), "< %s >", T(s_blades ? T_UI_BLADES : T_UI_CLASSIC));
         } else {
             snprintf(val, sizeof(val), "< %s >", T(s_autostart_on ? T_ON : T_OFF));
         }
@@ -1711,8 +2042,15 @@ static void draw_settings(void)
 
     /* Erklärung zur gewählten Zeile */
     char line[160];
-    float y = 122;
-    if (s_set_sel == SET_AUTOSTART) {
+    float y = 150;
+    if (s_set_sel == SET_VIEW) {
+        TextId ids[2] = { T_UI_VIEW_D1, T_UI_VIEW_D2 };
+        for (int i = 0; i < 2; i++) {
+            snprintf(line, sizeof(line), "%s", T(ids[i]));
+            lm_text_fit(FONT_REGULAR, 0.55f, line, sizeof(line), 448);
+            lm_text_draw(FONT_REGULAR, 24, y + i * 17, 0.55f, C_MUTED, ALIGN_LEFT, line);
+        }
+    } else if (s_set_sel == SET_AUTOSTART) {
         TextId ids[2] = { T_AUTOSTART_D1, T_AUTOSTART_D2 };
         for (int i = 0; i < 2; i++) {
             snprintf(line, sizeof(line), "%s", T(ids[i]));
@@ -1820,6 +2158,10 @@ int main(int argc, char *argv[])
     lm_theme_init();
     lm_lang_init();
     apply_lang();
+    {
+        char v[16];
+        s_blades = lm_setting_get("ui", v, sizeof(v)) && strcmp(v, "blades") == 0;
+    }
     lm_input_init();
     lm_fs_log("[Lumora] Startbildschirm " LUMORA_VERSION " gestartet: %s (CFW: %s, Sprache: %s)\n", s_self,
               lm_cfw_available() ? "ja" : "nein", lm_lang_code(lm_lang_current()));
@@ -1855,6 +2197,12 @@ int main(int argc, char *argv[])
             st.screen = SCR_LIST;
             st.row = row < s_hit_count ? row : 0;
         }
+    } else if (s_blades) {
+        /* Blades: zurück auf das Blatt des zuletzt gespielten Systems */
+        st.screen = SCR_HOME;
+        s_blade_row[st.sys] = st.row;
+        blade_load();
+        s_blade_anim = (float)st.sys;
     } else if (st.screen == SCR_LIST) {
         int row = st.row;
         open_system();
@@ -1904,6 +2252,24 @@ int main(int argc, char *argv[])
         int fav = txt && n >= 3 && memcmp(txt, "fav", 3) == 0;
         int search = txt && n >= 6 && memcmp(txt, "search", 6) == 0;
         static const InputStep cross_script[] = { { 60, 61, PSP_CTRL_CROSS } };
+        /* Variante "blades": Blade-Ansicht (nur für diesen Lauf), Blätter wechseln, Liste, Details */
+        int blades = txt && n >= 6 && memcmp(txt, "blades", 6) == 0;
+        static const InputStep blades_script[] = {
+            { 120, 121, PSP_CTRL_RTRIGGER },                           /* GBA → GB */
+            { 240, 241, PSP_CTRL_DOWN },
+            { 330, 331, PSP_CTRL_LTRIGGER }, { 345, 346, PSP_CTRL_LTRIGGER },
+            { 360, 361, PSP_CTRL_LTRIGGER },                           /* → PSP */
+            { 480, 481, PSP_CTRL_LTRIGGER },                           /* → Favoriten */
+            { 600, 601, PSP_CTRL_RTRIGGER }, { 610, 611, PSP_CTRL_RTRIGGER }, { 620, 621, PSP_CTRL_RTRIGGER },
+            { 630, 631, PSP_CTRL_RTRIGGER }, { 640, 641, PSP_CTRL_RTRIGGER }, { 650, 651, PSP_CTRL_RTRIGGER },
+            { 660, 661, PSP_CTRL_RTRIGGER }, { 670, 671, PSP_CTRL_RTRIGGER }, { 680, 681, PSP_CTRL_RTRIGGER },
+            { 690, 691, PSP_CTRL_RTRIGGER }, { 700, 701, PSP_CTRL_RTRIGGER }, { 710, 711, PSP_CTRL_RTRIGGER },
+            { 720, 721, PSP_CTRL_RTRIGGER },                           /* bis zum letzten Blatt */
+            { 840, 841, PSP_CTRL_START },                              /* Einstellungen */
+            { 900, 901, PSP_CTRL_DOWN },                               /* Ansicht */
+            { 1100, 1101, PSP_CTRL_RIGHT },                            /* → klassisch */
+            { 1500, 1501, PSP_CTRL_CIRCLE },
+        };
         /* Variante "search": Suche öffnen, „TEST“ tippen, □ löscht ein Zeichen, wieder ergänzen,
          * Ergebnisse, zweiter Treffer, Details, zurück bis zur Tastatur */
         static const InputStep search_script[] = {
@@ -1930,6 +2296,15 @@ int main(int argc, char *argv[])
         sceIoRemove(LUMORA_ROOT "/launcher-selftest");
         if (cross) {
             lm_input_set_script(cross_script, 1);
+        } else if (blades) {
+            lm_input_set_script(blades_script, sizeof(blades_script) / sizeof(blades_script[0]));
+            s_blades = 1;
+            s_search_mode = 0;
+            st.screen = SCR_HOME;
+            st.sys = SYS_DEFAULT;
+            st.row = 0;
+            blade_load();
+            s_blade_anim = (float)SYS_DEFAULT;
         } else if (search) {
             lm_input_set_script(search_script, sizeof(search_script) / sizeof(search_script[0]));
             st.screen = SCR_HOME;
@@ -1957,14 +2332,15 @@ int main(int argc, char *argv[])
     while (!g_quit) {
         if (st.screen != prev || (st.screen == SCR_PSP && s_psp_group != prev_group)) {
             static const char *names[] = { "Start", "ROM-Liste", "PSP-Spiele", "Details", "Einstellungen", "Suche" };
-            lm_fs_log("[Lumora] Ansicht: %s (System %s, Kategorie %d)\n", names[st.screen], s_sys[st.sys].id, s_psp_group);
+            lm_fs_log("[Lumora] Ansicht: %s (System %s, Kategorie %d)\n",
+                      st.screen == SCR_HOME && s_blades ? "Blades" : names[st.screen], s_sys[st.sys].id, s_psp_group);
             prev = st.screen;
             prev_group = s_psp_group;
         }
         lm_input_update();
         uint32_t k = lm_input_repeat();
         switch (st.screen) {
-        case SCR_HOME: home_input(k); break;
+        case SCR_HOME: if (s_blades) blade_input(k); else home_input(k); break;
         case SCR_LIST: list_input(k); break;
         case SCR_PSP:  psp_input(k); break;
         case SCR_DETAIL: detail_input(k); break;
@@ -1974,7 +2350,7 @@ int main(int argc, char *argv[])
         lm_theme_tick();
         lm_gfx_begin(C_NAVY_BOT);
         switch (st.screen) {
-        case SCR_HOME: draw_home(); break;
+        case SCR_HOME: if (s_blades) draw_blades(); else draw_home(); break;
         case SCR_LIST: draw_list(); break;
         case SCR_PSP:  draw_psp(); break;
         case SCR_DETAIL: draw_detail(); break;

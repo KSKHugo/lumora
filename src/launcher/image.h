@@ -17,5 +17,7 @@ int lm_image_from_png(Image *img, const void *png, size_t len, int max_w, int ma
 void lm_image_from_rgba(Image *img, const uint8_t *rgba, int w, int h);
 void lm_image_free(Image *img);
 void lm_image_draw(const Image *img, float x, float y, float w, float h, uint32_t modulate);
+/* Hochkant (90° gegen den Uhrzeigersinn); w/h sind die Maße auf dem Bildschirm. */
+void lm_image_draw_up(const Image *img, float x, float y, float w, float h, uint32_t modulate);
 
 #endif

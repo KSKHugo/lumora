@@ -29,6 +29,9 @@ void lm_theme_debug(const char *when);   /* Animationszeit weiterzählen */
 
 float lm_text_draw(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s);
 float lm_text_width(FontKind f, float size, const char *s);
+/* Hochkant von unten nach oben. x = Grundlinie (die Schrift liegt links davon),
+ * y = Anfang (ALIGN_LEFT), Mitte (ALIGN_CENTER) oder Ende (ALIGN_RIGHT) der Zeile. */
+void lm_text_draw_up(FontKind f, float x, float y, float size, uint32_t color, TextAlign a, const char *s);
 /* Kürzt s (UTF-8) so, dass es höchstens maxw breit ist; hängt dann "…" an. */
 void lm_text_fit(FontKind f, float size, char *s, size_t cap, float maxw);
 
