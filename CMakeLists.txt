@@ -83,7 +83,7 @@ set(LIBRETRO_COMMON_FILES
 # NOSPACE_MAKEFILE: erzeugt Makefile.lumora ohne realpath-Include (Projektpfad enthält Leerzeichen).
 # PSP_CFLAGS: an die Zeile „CFLAGS += -DPSP …“ angehängt; MAKE_APPEND: Zeile am Ende von Makefile.lumora.
 function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
-  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE;PSP_CFLAGS;MAKE_APPEND" "MAKE_ARGS" ${ARGN})
+  cmake_parse_arguments(LC "" "COMMON;DIRS;NOSPACE_MAKEFILE;PSP_CFLAGS;MAKE_APPEND" "MAKE_ARGS;EXTRA_SRC;WRAP" ${ARGN})
   if(NOT LC_DIRS)
     set(LC_DIRS ${SYS_ID})
   endif()
@@ -106,7 +106,10 @@ function(lumora_core NAME SYS_ID SYS_NAME CORE_DIR)
   add_custom_target(core_${NAME} DEPENDS ${core_lib})
 
   set(target lumora_${NAME})
-  add_executable(${target} src/main.c)
+  add_executable(${target} src/main.c ${LC_EXTRA_SRC})
+  foreach(sym ${LC_WRAP})
+    target_link_options(${target} PRIVATE "-Wl,--wrap=${sym}")
+  endforeach()
   add_dependencies(${target} core_${NAME})
   set_target_properties(${target} PROPERTIES LINKER_LANGUAGE CXX)
   target_compile_definitions(${target} PRIVATE
@@ -157,8 +160,11 @@ lumora_core(snes9x2005 SNES "Super Nintendo" snes9x2005 COMMON libretro-common)
 lumora_core(picodrive SEGA "Sega MD · SMS · GG" picodrive
   DIRS "MD,SMS,GG" NOSPACE_MAKEFILE Makefile.libretro COMMON platform/libretro/libretro-common
   PSP_CFLAGS -DUSE_BGR565)
+# EXTRA_SRC/WRAP: Messversion – zerlegt die Rechenzeit von RACE im Protokoll (siehe prof_race.c)
 lumora_core(race NGP "Neo Geo Pocket" race COMMON libretro-common
-  NOSPACE_MAKEFILE Makefile MAKE_APPEND "CFLAGS += -DABGR1555")
+  NOSPACE_MAKEFILE Makefile MAKE_APPEND "CFLAGS += -DABGR1555"
+  EXTRA_SRC src/core/prof_race.c
+  WRAP myGraphicsBlitLine ngpSoundExecute sound_update dac_update)
 lumora_core(mednafen_pce_fast PCE "PC Engine" beetle-pce-fast COMMON libretro-common)
 lumora_core(mednafen_wswan WS "WonderSwan" beetle-wswan COMMON libretro-common)
 lumora_core(handy LYNX "Atari Lynx" handy COMMON libretro-common)

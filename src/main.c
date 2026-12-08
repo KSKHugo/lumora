@@ -115,6 +115,10 @@ static void times_log(const char *label, const FrameTimes *a, const FrameTimes *
               (b->audio - a->audio) / n, d, g, w, total - k - d - g - w);
 }
 
+/* Messpunkte einzelner Kerne (z. B. src/core/prof_race.c); ohne Messversion leer */
+__attribute__((weak)) void lm_prof_frame(uint32_t core_us) { (void)core_us; }
+__attribute__((weak)) void lm_prof_end(void) {}
+
 static void run_game(const char *path)
 {
     char title[256];
@@ -203,6 +207,7 @@ static void run_game(const char *path)
         uint32_t t0 = sceKernelGetSystemTimeLow();
         lm_core_run_frame();
         uint32_t dt = sceKernelGetSystemTimeLow() - t0;
+        lm_prof_frame(dt);
         perf_sum += dt;
         win_core += dt;
         all_core += dt;
@@ -257,6 +262,7 @@ static void run_game(const char *path)
                   lm_core_skipped_frames() - skip_start, (unsigned)(lm_audio_underruns() - under_start));
     times_now(&tnow);
     times_log("Gesamt", &ts0, &tnow, all_core, all_draw, perf_total, all_paused);
+    lm_prof_end();
 }
 
 /* ---------------------------------------------------------------- main */
