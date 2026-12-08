@@ -231,8 +231,8 @@ static void run_game(const char *path)
         lm_theme_tick();
 
         const CoreFrame *cf = lm_core_frame();
-        if (cf->valid)
-            lm_gfx_upload(cf->pixels, cf->psm, cf->stride, cf->width, cf->height);
+        if (cf->valid && !lm_gfx_upload(cf->pixels, cf->psm, cf->stride, cf->width, cf->height) && cf->gpu_only)
+            lm_core_frame_flatten();   /* nicht im VRAM: zeichenbare Kopie */
 
         uint32_t td = sceKernelGetSystemTimeLow();
         lm_gfx_begin(RGB(0, 0, 0));

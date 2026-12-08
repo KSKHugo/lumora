@@ -33,8 +33,9 @@ void lm_gfx_timing(uint32_t *gpu_us, uint32_t *wait_us);
 void lm_gfx_set_game_mode(int on);
 /* Vor dem Zeichnen jedes Spielbilds aufrufen (nur im Spielmodus wirksam). Kopiert ein 16-Bit-Bild
  * aus dem RAM in den Grafikspeicher bzw. wartet, bis der Kern sein Bild selbst dorthin kopiert hat.
- * Danach darf der Kern seinen Bildpuffer wieder beschreiben. Gilt bis zum nächsten lm_gfx_end*. */
-void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height);
+ * Danach darf der Kern seinen Bildpuffer wieder beschreiben. Gilt bis zum nächsten lm_gfx_end*.
+ * Die Zeilenbreite tbw muss ein Vielfaches von 8 Pixeln sein, die Adresse nicht ausgerichtet. */
+int lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height);   /* 1 = im VRAM */
 /* Frames, die bei GFX_VSYNC_ADAPTIVE zu spät fertig waren (für das Protokoll). */
 unsigned lm_gfx_late_frames(void);
 /* Kopiert das gerade angezeigte Bild (512 × 272 Pixel, 8888) nach dst (≥ 557 056 Bytes, 64-Byte-ausgerichtet). */

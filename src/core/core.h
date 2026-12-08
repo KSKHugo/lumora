@@ -19,6 +19,7 @@ typedef struct {
     int psm, tex_w, tex_h, stride, width, height;
     float aspect;       /* gewünschtes Seitenverhältnis */
     int valid;
+    int gpu_only;       /* Zeilenbreite taugt nicht als Textur: nur über lm_gfx_upload zeichnen */
 } CoreFrame;
 
 void lm_core_init(const LumoraSystem *sys);
@@ -40,6 +41,8 @@ void lm_core_timing(uint32_t *video_us, uint32_t *audio_us);
 void lm_core_reset(void);
 
 const CoreFrame *lm_core_frame(void);
+/* Macht aus einem gpu_only-Frame eine zeichenbare Kopie (wenn lm_gfx_upload ihn nicht nahm). */
+void lm_core_frame_flatten(void);
 /* Leiht den Frame-Puffer (512 × 272 × 4 Bytes) aus, z. B. für das Standbild im Pause-Menü. */
 void *lm_core_borrow_frame_buffer(void);
 

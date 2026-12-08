@@ -34,6 +34,8 @@ static int s_loaded;
 /* Frame-Textur: max. 512 × 256 bei 32 Bit. Groß genug (512 × 272 × 4), um im
  * Pause-Menü auch als Standbild-Puffer zu dienen – spart über ein halbes MB. */
 static uint8_t __attribute__((aligned(64))) s_tex[512 * 272 * 4];
+static const void *s_raw;       /* Bild eines gpu_only-Frames im Puffer des Kerns */
+static size_t s_raw_pitch;
 static CoreFrame s_frame;
 
 static char s_osd[128];
@@ -127,6 +129,7 @@ static void video_refresh_impl(const void *data, unsigned width, unsigned height
     }
     if (width > 512) width = 512;
     if (height > 256) height = 256;
+    s_frame.gpu_only = 0;
 
     /* PSP-Sonderweg einiger Kerne (FCEUmm): 8-Bit-Palettenbild direkt im VRAM,
      * Palette (CLUT) ist bereits in der GPU geladen. Erkennbar an pitch < width × 2. */
@@ -164,13 +167,23 @@ static void video_refresh_impl(const void *data, unsigned width, unsigned height
 
     if (s_native_psm >= 0 && s_fmt == RETRO_PIXEL_FORMAT_RGB565) {
         /* Liegt das Bild passend im Speicher (16-Byte-Grenze, Zeilenbreite ein Vielfaches von
-         * 64 Pixeln wie beim Mega Drive mit 320), nimmt die GPU es direkt. Sonst zeilenweise
-         * kopieren, ohne Umrechnung: Beim Master System (248 Pixel Zeilenbreite) bliebe das Bild
-         * mit direkter Übergabe schwarz. */
+         * 64 Pixeln wie beim Mega Drive mit 320), nimmt die GPU es direkt als Textur. Andere
+         * Zeilenbreiten (GBA 240, Neo Geo Pocket 160, Master System 248) taugen nicht als Textur –
+         * das Bild bliebe schwarz –, wohl aber für die Kopie des Grafikchips in den VRAM
+         * (lm_gfx_upload). Solche Bilder sind „gpu_only“; ohne diese Kopie macht
+         * lm_core_frame_flatten eine zeichenbare Fassung. Sonst zeilenweise kopieren. */
+        s_raw = NULL;
         if (((uintptr_t)data & 15) == 0 && (pitch & 127) == 0 && pitch / 2 <= 512) {
             sceKernelDcacheWritebackRange(data, pitch * height);
             s_frame.pixels = data;
             s_frame.stride = (int)(pitch / 2);
+        } else if (((uintptr_t)data & 1) == 0 && (pitch & 15) == 0 && pitch / 2 <= 512) {
+            sceKernelDcacheWritebackRange(data, pitch * height);
+            s_frame.pixels = data;
+            s_frame.stride = (int)(pitch / 2);
+            s_frame.gpu_only = 1;
+            s_raw = data;
+            s_raw_pitch = pitch;
         } else {
             for (unsigned y = 0; y < height; y++)
                 memcpy((uint8_t *)s_tex + y * stride * 2, (const uint8_t *)data + y * pitch, width * 2);
@@ -449,6 +462,19 @@ int lm_core_rom_dir_count(void) { return s_rom_dir_count; }
 const char *lm_core_rom_dir(int i) { return s_rom_dirs[i]; }
 const char *lm_core_rom_dir_label(int i) { return s_rom_labels[i]; }
 const CoreFrame *lm_core_frame(void) { return &s_frame; }
+
+void lm_core_frame_flatten(void)
+{
+    if (!s_frame.valid || !s_frame.gpu_only || !s_raw)
+        return;
+    int stride = s_frame.tex_w;
+    for (int y = 0; y < s_frame.height; y++)
+        memcpy(s_tex + y * stride * 2, (const uint8_t *)s_raw + y * s_raw_pitch, s_frame.width * 2);
+    sceKernelDcacheWritebackRange(s_tex, stride * s_frame.height * 2);
+    s_frame.pixels = s_tex;
+    s_frame.stride = stride;
+    s_frame.gpu_only = 0;
+}
 
 void *lm_core_borrow_frame_buffer(void)
 {

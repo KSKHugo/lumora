@@ -156,15 +156,15 @@ void lm_gfx_set_game_mode(int on)
     s_async = s_swap_thread >= 0;
 }
 
-void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
+int lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
 {
     if (!s_game_mode)
-        return;
+        return 0;
     wait_pending();
     s_up_src = NULL;
     s_frame_safe = 0;
     if (!tex)
-        return;
+        return 0;
     uintptr_t phys = (uintptr_t)tex & 0x1FFFFFFFu;
     uint32_t t0 = sceKernelGetSystemTimeLow();
     if (phys >= 0x04000000u && phys < 0x04200000u) {
@@ -173,15 +173,18 @@ void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
         sceGuSync(0, 0);
         s_gpu_us += sceKernelGetSystemTimeLow() - t0;
         s_frame_safe = 1;
-        return;
+        return 1;
     }
     if ((psm != GU_PSM_5650 && psm != GU_PSM_5551 && psm != GU_PSM_4444) ||
-        tbw > 512 || width > 512 || height > 256)
-        return;                 /* z. B. 32-Bit-Bilder: aus dem RAM zeichnen, nicht parallel */
+        tbw > 512 || width > 512 || height > 256 || (tbw & 7) || ((uintptr_t)tex & 1))
+        return 0;               /* z. B. 32-Bit-Bilder: aus dem RAM zeichnen, nicht parallel */
     /* Eigene kurze Befehlsliste, auf die gewartet wird: Danach liest der Grafikchip nur noch
-     * aus dem Grafikspeicher, und der Kern darf schon das nächste Bild in seinen Puffer schreiben. */
+     * aus dem Grafikspeicher, und der Kern darf schon das nächste Bild in seinen Puffer schreiben.
+     * Die Quelladresse auf 16 Byte abrunden und den Rest als Spaltenversatz angeben. */
+    uintptr_t base = (uintptr_t)tex & ~(uintptr_t)15;
+    int sx = (int)(((uintptr_t)tex & 15) / 2);
     sceGuStart(GU_DIRECT, s_list);
-    sceGuCopyImage(psm, 0, 0, width, height, tbw, (void *)tex, 0, 0, 512, VRAM_TEX);
+    sceGuCopyImage(psm, sx, 0, width, height, tbw, (void *)base, 0, 0, 512, VRAM_TEX);
     sceGuTexSync();
     sceGuFinish();
     sceGuSync(0, 0);
@@ -190,6 +193,7 @@ void lm_gfx_upload(const void *tex, int psm, int tbw, int width, int height)
     s_up_psm = psm;
     s_up_tbw = tbw;
     s_frame_safe = 1;
+    return 1;
 }
 
 /* Alle sceGuStart-Aufrufe (Lumora und Kerne) laufen hierüber (Linker: --wrap=sceGuStart):
