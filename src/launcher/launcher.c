@@ -111,6 +111,7 @@ static int s_search_mode;   /* Spieleliste und Details zeigen die Suchtreffer */
 
 /* Blade-Ansicht (Einstellung "ui=blades"): ersetzt Startbildschirm und Spielelisten */
 static int s_blades;
+static int s_sounds = 1;   /* Klänge der Oberfläche (settings.txt: sounds=on|off) */
 static int s_blade_sys = -1;   /* System, dessen Liste gerade geladen ist */
 /* Wohin "Zurück" aus den Details führt */
 static Screen list_screen(void) { return s_blades && !s_search_mode ? SCR_HOME : SCR_LIST; }
@@ -1064,7 +1065,8 @@ static void blade_select(int sys)
     if (sys < 0 || sys >= NSYS || sys == st.sys)
         return;
     /* Wischen in Bewegungsrichtung: mit R rücken die Blätter nach links */
-    lm_sfx_play(sys > st.sys ? SFX_SWOOSH_LEFT : SFX_SWOOSH_RIGHT);
+    if (s_sounds)
+        lm_sfx_play(sys > st.sys ? SFX_SWOOSH_LEFT : SFX_SWOOSH_RIGHT);
     s_blade_row[st.sys] = st.row;
     st.sys = sys;
     st.row = s_blade_row[sys];
@@ -2042,7 +2044,7 @@ static void draw_search(void)
 
 /* ---------------------------------------------------------------- Einstellungen */
 
-enum { SET_LANG, SET_VIEW, SET_AUTOSTART, SET_COUNT };
+enum { SET_LANG, SET_VIEW, SET_SOUND, SET_AUTOSTART, SET_COUNT };
 static int s_set_sel;
 static int s_autostart_on, s_autostart_ok;
 
@@ -2070,6 +2072,12 @@ static void settings_change(int dir)
         s_psp_list = 0;
         s_blade_anim = (float)st.sys;
         lm_fs_log("[Lumora] Ansicht: %s\n", s_blades ? "Blades" : "klassisch");
+    } else if (s_set_sel == SET_SOUND) {
+        s_sounds = !s_sounds;
+        lm_setting_put("sounds", s_sounds ? "on" : "off");
+        if (s_sounds)   /* zum Probehören */
+            lm_sfx_play(dir > 0 ? SFX_SWOOSH_LEFT : SFX_SWOOSH_RIGHT);
+        lm_fs_log("[Lumora] Klänge: %s\n", s_sounds ? "an" : "aus");
     } else if (s_set_sel == SET_AUTOSTART) {
         if (!s_autostart_ok) {
             toast(T(T_AUTOSTART_NOCFW));
@@ -2104,7 +2112,8 @@ static void draw_settings(void)
         float y = 40 + i * 28;
         int on = i == s_set_sel;
         lm_theme_row(12, y, 456, 24, on);
-        const char *label = i == SET_LANG ? T(T_LANGUAGE) : i == SET_VIEW ? T(T_UI_VIEW) : T(T_AUTOSTART);
+        const char *label = i == SET_LANG ? T(T_LANGUAGE) : i == SET_VIEW ? T(T_UI_VIEW)
+                           : i == SET_SOUND ? T(T_UI_SOUND) : T(T_AUTOSTART);
         lm_text_draw(on ? FONT_BOLD : FONT_REGULAR, 26, y + 17, 0.66f, on ? C_INK : C_TEXT, ALIGN_LEFT, label);
         if (i == SET_LANG) {
             if (lm_lang_setting() == LANG_AUTO)
@@ -2113,6 +2122,8 @@ static void draw_settings(void)
                 snprintf(val, sizeof(val), "< %s >", lm_lang_name((Lang)lm_lang_setting()));
         } else if (i == SET_VIEW) {
             snprintf(val, sizeof(val), "< %s >", T(s_blades ? T_UI_BLADES : T_UI_CLASSIC));
+        } else if (i == SET_SOUND) {
+            snprintf(val, sizeof(val), "< %s >", T(s_sounds ? T_ON : T_OFF));
         } else {
             snprintf(val, sizeof(val), "< %s >", T(s_autostart_on ? T_ON : T_OFF));
         }
@@ -2121,8 +2132,12 @@ static void draw_settings(void)
 
     /* Erklärung zur gewählten Zeile */
     char line[160];
-    float y = 150;
-    if (s_set_sel == SET_VIEW) {
+    float y = 40 + SET_COUNT * 28 + 18;
+    if (s_set_sel == SET_SOUND) {
+        snprintf(line, sizeof(line), "%s", T(T_UI_SOUND_D));
+        lm_text_fit(FONT_REGULAR, 0.55f, line, sizeof(line), 448);
+        lm_text_draw(FONT_REGULAR, 24, y, 0.55f, C_MUTED, ALIGN_LEFT, line);
+    } else if (s_set_sel == SET_VIEW) {
         TextId ids[2] = { T_UI_VIEW_D1, T_UI_VIEW_D2 };
         for (int i = 0; i < 2; i++) {
             snprintf(line, sizeof(line), "%s", T(ids[i]));
@@ -2240,6 +2255,7 @@ int main(int argc, char *argv[])
     {
         char v[16];
         s_blades = lm_setting_get("ui", v, sizeof(v)) && strcmp(v, "blades") == 0;
+        s_sounds = !(lm_setting_get("sounds", v, sizeof(v)) && strcmp(v, "off") == 0);
     }
     lm_input_init();
     lm_sfx_init();
@@ -2350,6 +2366,7 @@ int main(int argc, char *argv[])
             { 1080, 1081, PSP_CTRL_START },                            /* Einstellungen */
             { 1140, 1141, PSP_CTRL_DOWN },                             /* Ansicht */
             { 1340, 1341, PSP_CTRL_RIGHT },                            /* → klassisch */
+            { 1400, 1401, PSP_CTRL_DOWN }, { 1460, 1461, PSP_CTRL_RIGHT }, /* Klänge aus */
             { 1740, 1741, PSP_CTRL_CIRCLE },
         };
         /* Variante "search": Suche öffnen, „TEST“ tippen, □ löscht ein Zeichen, wieder ergänzen,

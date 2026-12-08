@@ -123,6 +123,8 @@ X(T_UI_CLASSIC,      "Klassisch", "Classic", "Clásica", "Classique", "クラシ
 X(T_UI_BLADES,       "Blades", "Blades", "Blades", "Blades", "ブレード")
 X(T_UI_VIEW_D1,      "Blades: Jedes System hat ein eigenes Blatt mit seiner Spieleliste.", "Blades: every system gets its own blade with its game list.", "Blades: cada sistema tiene su propia hoja con su lista de juegos.", "Blades : chaque système a son propre volet avec sa liste de jeux.", "ブレード：システムにブレードがあり、ゲーム一覧を表示します。")
 X(T_UI_VIEW_D2,      "Mit L und R wechselst du zwischen den Systemen.", "Use L and R to switch between systems.", "Cambia de sistema con L y R.", "Changez de système avec L et R.", "LとRでシステムを変更します。")
+X(T_UI_SOUND,        "Klänge", "Sounds", "Sonidos", "Sons", "サウンド")
+X(T_UI_SOUND_D,      "Wischklang beim Wechsel der Blades.", "Swoosh when switching blades.", "Sonido al cambiar de hoja.", "Son lors du changement de volet.", "ブレードを変更するときのサウンドです。")
 X(T_LR_SYSTEM,       "L/R: System", "L/R: system", "L/R: sistema", "L/R : système", "L/R：システム")
 X(T_AUTOSTART_NOCFW, "Nur mit Custom Firmware (ARK-5) möglich.", "Only available with custom firmware (ARK-5).", "Solo disponible con custom firmware (ARK-5).", "Disponible uniquement avec un custom firmware (ARK-5).", "カスタムファームウェア（ARK-5）でのみ使用できます。")
 X(T_AUTOSTART_ON,    "Autostart eingeschaltet", "Autostart turned on", "Inicio automático activado", "Démarrage auto activé", "自動起動をオンにしました")

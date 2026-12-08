@@ -3,7 +3,7 @@
  * Die Sprache folgt der Systemsprache der PSP (Deutsch, Englisch, Spanisch, Französisch,
  * Japanisch; alle anderen → Englisch). In ms0:/LUMORA/settings.txt kann mit
  * "language=de|en|es|fr|ja" eine feste Sprache gewählt werden ("auto" = Systemsprache).
- * "ui=blades|classic" wählt die Oberfläche des Startbildschirms. */
+ * "ui=blades|classic" wählt die Oberfläche des Startbildschirms, "sounds=on|off" die Klänge. */
 #ifndef LUMORA_LANG_H
 #define LUMORA_LANG_H
 
