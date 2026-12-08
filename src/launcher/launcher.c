@@ -732,9 +732,12 @@ static void home_input(uint32_t k)
             launch_recent(&s_recent[st.recent_sel]);
         return;
     }
+    int before = st.sys;
     if (k & PSP_CTRL_LEFT) st.sys = (st.sys - 1 + NSYS) % NSYS;
     if (k & PSP_CTRL_RIGHT) st.sys = (st.sys + 1) % NSYS;
     if (k & PSP_CTRL_LTRIGGER) st.sys = 0;
+    if (st.sys != before && s_sounds)   /* mit → rücken die Kacheln nach links */
+        lm_sfx_play((k & PSP_CTRL_RIGHT) ? SFX_SWOOSH_LEFT : SFX_SWOOSH_RIGHT);
     if ((k & PSP_CTRL_DOWN) && s_recent_count > 0) { st.focus_recent = 1; st.recent_sel = 0; }
     if (k & PSP_CTRL_CROSS) open_system();
     if (k & PSP_CTRL_CIRCLE) g_quit = 1;
@@ -990,8 +993,9 @@ static void list_input(uint32_t k)
  * Angelehnt an die „Blades“ älterer Konsolen-Oberflächen: Jedes System ist ein farbiges Blatt.
  * Die Blätter links vom gewählten liegen darunter, die rechts davon darüber; von beiden sieht
  * man nur den Rand mit dem hochkant gestellten Logo. Das gewählte Blatt zeigt Logo und Spieleliste.
- * L/R wechselt das Blatt, ↑/↓ wählt ein Spiel, ←/→ blättert seitenweise; unter dem letzten
- * Spiel geht es mit ↓ in die Zeile „Zuletzt gespielt“. */
+ * L/R wechselt das Blatt, ↑/↓ wählt ein Spiel, ←/→ blättert seitenweise. Die Zeile „Zuletzt
+ * gespielt“ liegt im Ring zwischen letztem und erstem Spiel: ↑ auf dem ersten oder ↓ auf dem
+ * letzten Spiel führt hinein. */
 
 #define BL_TOP 26.0f
 #define BL_BOT 196.0f   /* darunter: Zeile „Zuletzt gespielt“ */
@@ -1311,14 +1315,21 @@ static void blade_input(uint32_t k)
         int n = s_recent_count < 4 ? s_recent_count : 4;
         if (k & PSP_CTRL_LEFT) st.recent_sel = st.recent_sel > 0 ? st.recent_sel - 1 : 0;
         if (k & PSP_CTRL_RIGHT) st.recent_sel = st.recent_sel < n - 1 ? st.recent_sel + 1 : n - 1;
-        if (k & (PSP_CTRL_UP | PSP_CTRL_CIRCLE)) st.focus_recent = 0;
+        /* Ring: … letztes Spiel → Zuletzt gespielt → erstes Spiel … */
+        int count = item_count();
+        if (k & PSP_CTRL_UP) { st.focus_recent = 0; st.row = count ? count - 1 : 0; }
+        if (k & PSP_CTRL_DOWN) { st.focus_recent = 0; st.row = 0; }
+        if (k & PSP_CTRL_CIRCLE) st.focus_recent = 0;
         if ((k & PSP_CTRL_CROSS) && n > 0)
             launch_recent(&s_recent[st.recent_sel]);
         return;
     }
     if (k & PSP_CTRL_CIRCLE) { g_quit = 1; return; }
+    /* Über dem ersten und unter dem letzten Spiel liegt die Zeile „Zuletzt gespielt“ – so ist sie
+     * auch bei langen Listen mit einem Druck erreichbar (die Liste beginnt beim ersten Spiel) */
     int count = item_count();
-    if ((k & PSP_CTRL_DOWN) && s_recent_count > 0 && (count == 0 || st.row == count - 1)) {
+    if (s_recent_count > 0 && (((k & PSP_CTRL_DOWN) && (count == 0 || st.row == count - 1)) ||
+                               ((k & PSP_CTRL_UP) && st.row == 0))) {
         st.focus_recent = 1;
         st.recent_sel = 0;
         return;
@@ -2352,8 +2363,8 @@ int main(int argc, char *argv[])
         int blades = txt && n >= 6 && memcmp(txt, "blades", 6) == 0;
         static const InputStep blades_script[] = {
             { 120, 121, PSP_CTRL_RTRIGGER },                           /* GBA → GB */
-            { 240, 241, PSP_CTRL_UP },                                 /* letztes Spiel */
-            { 260, 261, PSP_CTRL_DOWN }, { 280, 281, PSP_CTRL_RIGHT }, /* → Zuletzt gespielt */
+            { 240, 241, PSP_CTRL_UP },                                 /* über dem ersten Spiel: */
+            { 280, 281, PSP_CTRL_RIGHT },                              /* → Zuletzt gespielt */
             { 480, 481, PSP_CTRL_CIRCLE },                             /* zurück zur Liste */
             { 570, 571, PSP_CTRL_LTRIGGER }, { 585, 586, PSP_CTRL_LTRIGGER },
             { 600, 601, PSP_CTRL_LTRIGGER },                           /* → PSP */
