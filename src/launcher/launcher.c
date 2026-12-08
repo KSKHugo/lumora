@@ -625,6 +625,44 @@ static void open_settings(void);
 static void open_search(void);
 static int launch_recent(const Recent *r);
 
+/* Zeile „Zuletzt gespielt“ (Startansicht und Blade-Ansicht) */
+static void draw_recent(float label_y, float tile_y)
+{
+    lm_text_draw(FONT_BOLD, 14, label_y, 0.5f, st.focus_recent ? C_CYAN : C_DIM, ALIGN_LEFT, T(T_RECENT));
+    if (s_recent_count == 0) {
+        char none[160];
+        snprintf(none, sizeof(none), "%s", T(T_RECENT_NONE));
+        lm_text_fit(FONT_REGULAR, 0.55f, none, sizeof(none), 452);
+        lm_text_draw(FONT_REGULAR, 14, label_y + 20, 0.55f, C_DIM, ALIGN_LEFT, none);
+    }
+    for (int i = 0; i < s_recent_count && i < 4; i++) {
+        float x = 12 + i * 116, y = tile_y, w = 110, h = 34;
+        int on = st.focus_recent && st.recent_sel == i;
+        System *rs = sys_by_id(s_recent[i].sys);
+        uint32_t c = rs ? rs->c1 : C_NAVY_TOP;
+        lm_gfx_rect(x, y, w, h, on ? RGBA(0xFF, 0xFF, 0xFF, 0xF0) : RGBA(0, 0, 0, 0x60));
+        lm_gfx_rect(x, y, 4, h, c);
+        Recent *r = &s_recent[i];
+        float tx = x + 10;
+        if (r->has_cover) {
+            lm_gfx_rect(x + 5, y + 3, 28, 28, RGBA(0, 0, 0, 0x40));
+            draw_fit(&r->cover, x + 5, y + 3, 28, 28);
+            tx = x + 38;
+        }
+        char stem[200];
+        if (r->title[0])
+            snprintf(stem, sizeof(stem), "%s", r->title);
+        else
+            lm_fs_stem(r->path, stem, sizeof(stem));
+        lm_text_fit(FONT_BOLD, 0.5f, stem, sizeof(stem), x + w - 4 - tx);
+        lm_text_draw(FONT_BOLD, tx, y + 15, 0.5f, on ? C_INK : C_TEXT, ALIGN_LEFT, stem);
+        char sysname[64];
+        snprintf(sysname, sizeof(sysname), "%s", rs && !r->has_cover ? rs->name : r->sys);
+        lm_text_fit(FONT_REGULAR, 0.45f, sysname, sizeof(sysname), x + w - 4 - tx);
+        lm_text_draw(FONT_REGULAR, tx, y + 28, 0.45f, on ? RGBA(0x0B, 0x0F, 0x26, 0xA0) : C_DIM, ALIGN_LEFT, sysname);
+    }
+}
+
 static void draw_home(void)
 {
     System *cur = &s_sys[st.sys];
@@ -661,40 +699,7 @@ static void draw_home(void)
     lm_text_fit(FONT_REGULAR, 0.55f, sub, sizeof(sub), 464);
     lm_text_draw(FONT_REGULAR, 240, 174, 0.55f, C_MUTED, ALIGN_CENTER, sub);
 
-    /* Zuletzt gespielt */
-    lm_text_draw(FONT_BOLD, 14, 202, 0.5f, st.focus_recent ? C_CYAN : C_DIM, ALIGN_LEFT, T(T_RECENT));
-    if (s_recent_count == 0) {
-        char none[160];
-        snprintf(none, sizeof(none), "%s", T(T_RECENT_NONE));
-        lm_text_fit(FONT_REGULAR, 0.55f, none, sizeof(none), 452);
-        lm_text_draw(FONT_REGULAR, 14, 222, 0.55f, C_DIM, ALIGN_LEFT, none);
-    }
-    for (int i = 0; i < s_recent_count && i < 4; i++) {
-        float x = 12 + i * 116, y = 208, w = 110, h = 34;
-        int on = st.focus_recent && st.recent_sel == i;
-        System *rs = sys_by_id(s_recent[i].sys);
-        uint32_t c = rs ? rs->c1 : C_NAVY_TOP;
-        lm_gfx_rect(x, y, w, h, on ? RGBA(0xFF, 0xFF, 0xFF, 0xF0) : RGBA(0, 0, 0, 0x60));
-        lm_gfx_rect(x, y, 4, h, c);
-        Recent *r = &s_recent[i];
-        float tx = x + 10;
-        if (r->has_cover) {
-            lm_gfx_rect(x + 5, y + 3, 28, 28, RGBA(0, 0, 0, 0x40));
-            draw_fit(&r->cover, x + 5, y + 3, 28, 28);
-            tx = x + 38;
-        }
-        char stem[200];
-        if (r->title[0])
-            snprintf(stem, sizeof(stem), "%s", r->title);
-        else
-            lm_fs_stem(r->path, stem, sizeof(stem));
-        lm_text_fit(FONT_BOLD, 0.5f, stem, sizeof(stem), x + w - 4 - tx);
-        lm_text_draw(FONT_BOLD, tx, y + 15, 0.5f, on ? C_INK : C_TEXT, ALIGN_LEFT, stem);
-        char sysname[64];
-        snprintf(sysname, sizeof(sysname), "%s", rs && !r->has_cover ? rs->name : r->sys);
-        lm_text_fit(FONT_REGULAR, 0.45f, sysname, sizeof(sysname), x + w - 4 - tx);
-        lm_text_draw(FONT_REGULAR, tx, y + 28, 0.45f, on ? RGBA(0x0B, 0x0F, 0x26, 0xA0) : C_DIM, ALIGN_LEFT, sysname);
-    }
+    draw_recent(202, 208);
 
     static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_CIRCLE };
     const char *const l[] = { T(T_OPEN), T(T_HINT_SEARCH), T(T_QUIT) };
@@ -774,6 +779,21 @@ static int count_states(const System *s, const char *rom_name)
     for (int i = 0; i < 10; i++) {
         snprintf(p, sizeof(p), LUMORA_ROOT "/SAVES/%s/%s.st%d", s->core_id, stem, i);
         n += lm_fs_exists(p);
+    }
+    return n;
+}
+
+/* Spielstände zählen kostet zehn Dateizugriffe auf den Memory Stick – nur einmal je Spiel,
+ * nicht in jedem Bild (Spiele laufen in eigenen Programmen, danach startet Lumora neu) */
+static int states_cached(const System *s, const char *rom_name)
+{
+    static char key[300];
+    static int n;
+    char k[300];
+    snprintf(k, sizeof(k), "%s/%s", s->core_id ? s->core_id : "", rom_name);
+    if (strcmp(k, key) != 0) {
+        n = count_states(s, rom_name);
+        snprintf(key, sizeof(key), "%s", k);
     }
     return n;
 }
@@ -890,13 +910,15 @@ static void draw_list(void)
                 y += 15;
             }
             char states[48], players[32];
-            int ns = count_states(is, item_file(st.row));
+            int ns = fresh ? states_cached(is, item_file(st.row)) : -1;   /* erst, wenn die Auswahl stillsteht */
             snprintf(states, sizeof(states), T(ns == 1 ? T_STATES_1 : T_STATES_N), ns);
             if (fresh && s_has_meta && s_meta.players[0]) {
                 snprintf(players, sizeof(players), T(T_PLAYERS), s_meta.players);
                 snprintf(line, sizeof(line), "%s · %s · %s", players, size, states);
-            } else {
+            } else if (ns >= 0) {
                 snprintf(line, sizeof(line), "%s · %s", size, states);
+            } else {
+                snprintf(line, sizeof(line), "%s", size);
             }
             lm_text_fit(FONT_REGULAR, 0.48f, line, sizeof(line), 176);
             lm_text_draw(FONT_REGULAR, 296, y, 0.48f, C_DIM, ALIGN_LEFT, line);
@@ -966,14 +988,15 @@ static void list_input(uint32_t k)
  * Angelehnt an die „Blades“ älterer Konsolen-Oberflächen: Jedes System ist ein farbiges Blatt.
  * Die Blätter links vom gewählten liegen darunter, die rechts davon darüber; von beiden sieht
  * man nur den Rand mit dem hochkant gestellten Logo. Das gewählte Blatt zeigt Logo und Spieleliste.
- * L/R wechselt das Blatt, ↑/↓ wählt ein Spiel, ←/→ blättert seitenweise. */
+ * L/R wechselt das Blatt, ↑/↓ wählt ein Spiel, ←/→ blättert seitenweise; unter dem letzten
+ * Spiel geht es mit ↓ in die Zeile „Zuletzt gespielt“. */
 
 #define BL_TOP 26.0f
-#define BL_BOT 246.0f
+#define BL_BOT 196.0f   /* darunter: Zeile „Zuletzt gespielt“ */
 #define BL_SPINE 20.0f   /* Rand mit Logo */
 #define BL_THIN 6.0f     /* weiter entfernte Blätter: nur ein Farbstreifen */
 #define BL_NEAR 3        /* so viele Blätter je Seite zeigen ihr Logo */
-#define BL_ROWS 8
+#define BL_ROWS 6
 #define BL_ROW_H 19
 
 static float s_blade_anim;
@@ -993,6 +1016,8 @@ static void blade_edges(int f, float *x)
         x[i] = acc;
     }
 }
+
+static int roms_from_index(int sys);
 
 static void blade_load(void)
 {
@@ -1018,9 +1043,14 @@ static void blade_load(void)
         qsort(s_psp_items, s_psp_item_count, sizeof(FavItem), cmp_fav_item);
         s_psp_list = 1;
     } else {
-        char dir[FS_PATH_MAX];
-        rom_dir(s, dir, sizeof(dir));
-        s_rom_count = lm_fs_list(dir, s->exts, s_roms, MAX_ROMS);
+        /* aus dem beim Start gelesenen Suchverzeichnis – den Ordner bei jedem L/R neu vom
+         * Memory Stick zu lesen, hat das Blättern ausgebremst */
+        s_rom_count = roms_from_index(st.sys);
+        if (s_rom_count != s->count) {   /* Verzeichnis unvollständig: doch vom Stick lesen */
+            char dir[FS_PATH_MAX];
+            rom_dir(s, dir, sizeof(dir));
+            s_rom_count = lm_fs_list(dir, s->exts, s_roms, MAX_ROMS);
+        }
     }
     s_blade_sys = st.sys;
     int n = item_count();
@@ -1129,7 +1159,7 @@ static void blade_content(System *s, float x, float w)
     if (top > count - BL_ROWS) top = count - BL_ROWS;
     if (top < 0) top = 0;
     for (int i = 0; i < BL_ROWS && top + i < count; i++) {
-        int idx = top + i, on = idx == st.row;
+        int idx = top + i, on = idx == st.row && !st.focus_recent;
         float y = ly + i * BL_ROW_H;
         lm_theme_row(l - 4, y, lr - l + 4, BL_ROW_H - 2, on);
         char name[200], path[FS_PATH_MAX];
@@ -1187,10 +1217,13 @@ static void blade_content(System *s, float x, float w)
         if (g) {
             snprintf(line, sizeof(line), "%s · %s", pc_format_name(g->format), size);
         } else {
-            int ns = count_states(item_sys(st.row), item_file(st.row));
+            int ns = fresh ? states_cached(item_sys(st.row), item_file(st.row)) : -1;
             char states[48];
             snprintf(states, sizeof(states), T(ns == 1 ? T_STATES_1 : T_STATES_N), ns);
-            snprintf(line, sizeof(line), "%s · %s", size, states);
+            if (ns >= 0)
+                snprintf(line, sizeof(line), "%s · %s", size, states);
+            else
+                snprintf(line, sizeof(line), "%s", size);
         }
         lm_text_fit(FONT_REGULAR, 0.45f, line, sizeof(line), cw);
         lm_text_draw(FONT_REGULAR, cx, y + 14, 0.45f, C_DIM, ALIGN_LEFT, line);
@@ -1224,12 +1257,16 @@ static void draw_blades(void)
         float bx = x[i], vis = x[i + 1] - bx;   /* sichtbare Breite */
         float h = BL_BOT - BL_TOP;
         /* Schatten auf das Blatt darunter, Fläche, Lichtkante */
+        /* Nur den sichtbaren Streifen füllen: Bis zum rechten Rand gemalt lagen sonst bis zu
+         * 15 Flächen übereinander, und der Grafikchip kam nicht mehr in einem Bildwechsel mit. */
+        if (vis <= 0.0f)
+            continue;
         if (i > 0)
             lm_gfx_rect_hgrad(bx - 6, BL_TOP, 6, h, RGBA(0, 0, 0, 0), RGBA(0, 0, 0, 0x70));
-        lm_gfx_rect_vgrad(bx, BL_TOP, SCR_W - bx, h, s->c1, s->c2);
-        lm_gfx_rect_vgrad(bx, BL_TOP, SCR_W - bx, 40, RGBA(0xFF, 0xFF, 0xFF, 0x22), RGBA(0xFF, 0xFF, 0xFF, 0));
+        lm_gfx_rect_vgrad(bx, BL_TOP, vis, h, s->c1, s->c2);
+        lm_gfx_rect_vgrad(bx, BL_TOP, vis, 40, RGBA(0xFF, 0xFF, 0xFF, 0x22), RGBA(0xFF, 0xFF, 0xFF, 0));
         lm_gfx_rect(bx, BL_TOP, 1, h, RGBA(0xFF, 0xFF, 0xFF, i == st.sys ? 0xC0 : 0x50));
-        lm_gfx_rect(bx, BL_TOP, SCR_W - bx, 1, RGBA(0xFF, 0xFF, 0xFF, 0x50));
+        lm_gfx_rect(bx, BL_TOP, vis, 1, RGBA(0xFF, 0xFF, 0xFF, 0x50));
         if (vis >= BL_SPINE - 2) {
             /* Logo am Rand; beim gewählten Blatt blasst es aus, je weiter es sich öffnet */
             float fade = i == st.sys ? fminf(1.0f, fmaxf(0.0f, (vis - 60) / 120)) : 0.0f;
@@ -1240,12 +1277,21 @@ static void draw_blades(void)
             blade_content(s, bx, vis);
     }
 
+    draw_recent(207, 211);
+
     static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_SQUARE, BTN_CIRCLE };
     const char *const l[] = { T(T_PLAY), T(T_DETAILS), T(T_FAVORITE), T(T_QUIT) };
-    if (item_count())
-        lm_theme_hints(4, g, l, T(T_LR_SYSTEM));
-    else
-        lm_theme_hints(1, g + 3, l + 3, T(T_LR_SYSTEM));
+    char right[96];
+    snprintf(right, sizeof(right), "%s · %s", T(T_LR_SYSTEM), T(T_HINT_SETTINGS));
+    if (st.focus_recent) {
+        static const ButtonGlyph gr[] = { BTN_CROSS, BTN_CIRCLE };
+        const char *const lr[] = { T(T_PLAY), T(T_BACK) };
+        lm_theme_hints(2, gr, lr, right);
+    } else if (item_count()) {
+        lm_theme_hints(4, g, l, right);
+    } else {
+        lm_theme_hints(1, g + 3, l + 3, right);
+    }
 }
 
 static void blade_input(uint32_t k)
@@ -1254,9 +1300,24 @@ static void blade_input(uint32_t k)
         blade_load();
     if (k & PSP_CTRL_START) { open_settings(); return; }
     if (k & PSP_CTRL_SELECT) { open_search(); return; }
-    if (k & PSP_CTRL_CIRCLE) { g_quit = 1; return; }
     if (k & PSP_CTRL_LTRIGGER) { blade_select(st.sys - 1); return; }
     if (k & PSP_CTRL_RTRIGGER) { blade_select(st.sys + 1); return; }
+    if (st.focus_recent) {   /* Zeile „Zuletzt gespielt“ */
+        int n = s_recent_count < 4 ? s_recent_count : 4;
+        if (k & PSP_CTRL_LEFT) st.recent_sel = st.recent_sel > 0 ? st.recent_sel - 1 : 0;
+        if (k & PSP_CTRL_RIGHT) st.recent_sel = st.recent_sel < n - 1 ? st.recent_sel + 1 : n - 1;
+        if (k & (PSP_CTRL_UP | PSP_CTRL_CIRCLE)) st.focus_recent = 0;
+        if ((k & PSP_CTRL_CROSS) && n > 0)
+            launch_recent(&s_recent[st.recent_sel]);
+        return;
+    }
+    if (k & PSP_CTRL_CIRCLE) { g_quit = 1; return; }
+    int count = item_count();
+    if ((k & PSP_CTRL_DOWN) && s_recent_count > 0 && (count == 0 || st.row == count - 1)) {
+        st.focus_recent = 1;
+        st.recent_sel = 0;
+        return;
+    }
     /* Rest wie in der Spieleliste; ←/→ blättern seitenweise */
     uint32_t m = k & (PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_SQUARE | PSP_CTRL_TRIANGLE | PSP_CTRL_CROSS);
     if (k & PSP_CTRL_LEFT) m |= PSP_CTRL_LTRIGGER;
@@ -1687,6 +1748,21 @@ static void index_add(int sys, int psp, const char *name, const char *display, u
     if (a == UINT32_MAX || b == UINT32_MAX)
         return;
     s_idx[s_idx_count++] = (SearchEntry){ (uint8_t)sys, (int16_t)psp, a, b, size };
+}
+
+/* ROMs eines Systems in s_roms, in der Reihenfolge des Ordners (beim Start sortiert gelesen) */
+static int roms_from_index(int sys)
+{
+    int n = 0;
+    for (int i = 0; i < s_idx_count && n < MAX_ROMS; i++) {
+        if (s_idx[i].sys != sys || s_idx[i].psp >= 0)
+            continue;
+        snprintf(s_roms[n].name, sizeof(s_roms[n].name), "%.255s", s_arena + s_idx[i].name);
+        s_roms[n].size = s_idx[i].size;
+        s_roms[n].tag = 0;
+        n++;
+    }
+    return n;
 }
 
 static int cmp_match(const void *pa, const void *pb)
@@ -2256,19 +2332,21 @@ int main(int argc, char *argv[])
         int blades = txt && n >= 6 && memcmp(txt, "blades", 6) == 0;
         static const InputStep blades_script[] = {
             { 120, 121, PSP_CTRL_RTRIGGER },                           /* GBA → GB */
-            { 240, 241, PSP_CTRL_DOWN },
-            { 330, 331, PSP_CTRL_LTRIGGER }, { 345, 346, PSP_CTRL_LTRIGGER },
-            { 360, 361, PSP_CTRL_LTRIGGER },                           /* → PSP */
-            { 480, 481, PSP_CTRL_LTRIGGER },                           /* → Favoriten */
-            { 600, 601, PSP_CTRL_RTRIGGER }, { 610, 611, PSP_CTRL_RTRIGGER }, { 620, 621, PSP_CTRL_RTRIGGER },
-            { 630, 631, PSP_CTRL_RTRIGGER }, { 640, 641, PSP_CTRL_RTRIGGER }, { 650, 651, PSP_CTRL_RTRIGGER },
-            { 660, 661, PSP_CTRL_RTRIGGER }, { 670, 671, PSP_CTRL_RTRIGGER }, { 680, 681, PSP_CTRL_RTRIGGER },
-            { 690, 691, PSP_CTRL_RTRIGGER }, { 700, 701, PSP_CTRL_RTRIGGER }, { 710, 711, PSP_CTRL_RTRIGGER },
-            { 720, 721, PSP_CTRL_RTRIGGER },                           /* bis zum letzten Blatt */
-            { 840, 841, PSP_CTRL_START },                              /* Einstellungen */
-            { 900, 901, PSP_CTRL_DOWN },                               /* Ansicht */
-            { 1100, 1101, PSP_CTRL_RIGHT },                            /* → klassisch */
-            { 1500, 1501, PSP_CTRL_CIRCLE },
+            { 240, 241, PSP_CTRL_UP },                                 /* letztes Spiel */
+            { 260, 261, PSP_CTRL_DOWN }, { 280, 281, PSP_CTRL_RIGHT }, /* → Zuletzt gespielt */
+            { 480, 481, PSP_CTRL_CIRCLE },                             /* zurück zur Liste */
+            { 570, 571, PSP_CTRL_LTRIGGER }, { 585, 586, PSP_CTRL_LTRIGGER },
+            { 600, 601, PSP_CTRL_LTRIGGER },                           /* → PSP */
+            { 720, 721, PSP_CTRL_LTRIGGER },                           /* → Favoriten */
+            { 840, 841, PSP_CTRL_RTRIGGER }, { 850, 851, PSP_CTRL_RTRIGGER }, { 860, 861, PSP_CTRL_RTRIGGER },
+            { 870, 871, PSP_CTRL_RTRIGGER }, { 880, 881, PSP_CTRL_RTRIGGER }, { 890, 891, PSP_CTRL_RTRIGGER },
+            { 900, 901, PSP_CTRL_RTRIGGER }, { 910, 911, PSP_CTRL_RTRIGGER }, { 920, 921, PSP_CTRL_RTRIGGER },
+            { 930, 931, PSP_CTRL_RTRIGGER }, { 940, 941, PSP_CTRL_RTRIGGER }, { 950, 951, PSP_CTRL_RTRIGGER },
+            { 960, 961, PSP_CTRL_RTRIGGER },                           /* bis zum letzten Blatt */
+            { 1080, 1081, PSP_CTRL_START },                            /* Einstellungen */
+            { 1140, 1141, PSP_CTRL_DOWN },                             /* Ansicht */
+            { 1340, 1341, PSP_CTRL_RIGHT },                            /* → klassisch */
+            { 1740, 1741, PSP_CTRL_CIRCLE },
         };
         /* Variante "search": Suche öffnen, „TEST“ tippen, □ löscht ein Zeichen, wieder ergänzen,
          * Ergebnisse, zweiter Treffer, Details, zurück bis zur Tastatur */
@@ -2328,10 +2406,30 @@ int main(int argc, char *argv[])
 
     Screen prev = (Screen)-1;
     int prev_group = -1;
+    /* Bildzeiten je Ansicht: zeigt im Protokoll, ob eine Ansicht Bildwechsel verpasst */
+    uint32_t fr_last = 0, fr_sum = 0, fr_max = 0;
+    unsigned fr_n = 0, fr_slow = 0;
+    int fr_blades = 0;
     lm_input_wait_release();
     while (!g_quit) {
+        uint32_t fr_now = sceKernelGetSystemTimeLow();
+        if (fr_last) {
+            uint32_t d = fr_now - fr_last;
+            fr_sum += d;
+            fr_n++;
+            if (d > fr_max) fr_max = d;
+            if (d > 20000) fr_slow++;
+        }
+        fr_last = fr_now;
         if (st.screen != prev || (st.screen == SCR_PSP && s_psp_group != prev_group)) {
             static const char *names[] = { "Start", "ROM-Liste", "PSP-Spiele", "Details", "Einstellungen", "Suche" };
+            if (fr_n >= 30)
+                lm_fs_log("[Lumora] Bildzeit %s: Ø %.1f ms, max %.1f ms, %u von %u Bildern über 20 ms\n",
+                          prev == SCR_HOME && fr_blades ? "Blades" : names[prev], fr_sum / 1000.0f / fr_n,
+                          fr_max / 1000.0f, fr_slow, fr_n);
+            fr_sum = fr_max = 0;
+            fr_n = fr_slow = 0;
+            fr_blades = s_blades;
             lm_fs_log("[Lumora] Ansicht: %s (System %s, Kategorie %d)\n",
                       st.screen == SCR_HOME && s_blades ? "Blades" : names[st.screen], s_sys[st.sys].id, s_psp_group);
             prev = st.screen;
@@ -2363,6 +2461,9 @@ int main(int argc, char *argv[])
         }
         lm_gfx_end(1);
     }
+    if (fr_n >= 30 && prev == SCR_HOME)
+        lm_fs_log("[Lumora] Bildzeit %s: Ø %.1f ms, max %.1f ms, %u von %u Bildern über 20 ms\n",
+                  fr_blades ? "Blades" : "Start", fr_sum / 1000.0f / fr_n, fr_max / 1000.0f, fr_slow, fr_n);
     save_state();
     lm_boot_note_quit();   /* beim Autostart: Beenden führt zum XMB */
     lm_gfx_shutdown();
