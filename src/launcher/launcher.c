@@ -14,6 +14,7 @@
 #include "../platform/fs.h"
 #include "../platform/gfx.h"
 #include "../platform/input.h"
+#include "../platform/sfx.h"
 #include "../ui/lang.h"
 #include "../ui/theme.h"
 #include "autostart.h"
@@ -1062,6 +1063,8 @@ static void blade_select(int sys)
 {
     if (sys < 0 || sys >= NSYS || sys == st.sys)
         return;
+    /* Wischen in Bewegungsrichtung: mit R rücken die Blätter nach links */
+    lm_sfx_play(sys > st.sys ? SFX_SWOOSH_LEFT : SFX_SWOOSH_RIGHT);
     s_blade_row[st.sys] = st.row;
     st.sys = sys;
     st.row = s_blade_row[sys];
@@ -2239,6 +2242,7 @@ int main(int argc, char *argv[])
         s_blades = lm_setting_get("ui", v, sizeof(v)) && strcmp(v, "blades") == 0;
     }
     lm_input_init();
+    lm_sfx_init();
     lm_fs_log("[Lumora] Startbildschirm " LUMORA_VERSION " gestartet: %s (CFW: %s, Sprache: %s)\n", s_self,
               lm_cfw_available() ? "ja" : "nein", lm_lang_code(lm_lang_current()));
 

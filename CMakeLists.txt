@@ -19,6 +19,7 @@ add_library(lumora_shell STATIC
   src/core/core.c
   src/platform/gfx.c
   src/platform/audio.c
+  src/platform/sfx.c
   src/platform/input.c
   src/platform/fs.c
   src/ui/theme.c
