@@ -329,6 +329,8 @@ a.pill:hover { background: rgba(139,92,246,.22); }
 .legal p + p { margin-top: 10px; }
 .legal a { color: var(--ink); }
 .legal-note { font-size: 14px; opacity: .8; }
+.legal ul { color: var(--muted); line-height: 1.6; margin: 10px 0; padding-left: 1.3em; }
+.legal li + li { margin-top: 6px; }
 
 /* ------------------------------------------------------------------ Einblenden beim Scrollen */
 /* Ohne JS und ohne Scroll-Animationen bleibt alles sichtbar. */

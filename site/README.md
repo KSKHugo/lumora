@@ -18,6 +18,6 @@ Wird bei jedem Push auf `main` (Änderungen in `site/`) per `.github/workflows/p
   die Bilder mit `data-shot` beim Sprachwechsel. Für EN/ES/FR/JA englischer Demo-Inhalt
   (`make_demo_content.py … en`, Suchwort `shots RACING`), weil Lumora Sync Beschreibungen nur auf Deutsch
   oder Englisch holt. Pause-Menü über `LUMORA/autostart.txt` (ROM-Pfad + Zeile `selftest`) im Kern-EBOOT.
-- `impressum/` – Impressum (Deutsch, Pflichtangaben nach § 5 DDG).
+- `impressum/` – Impressum (Deutsch, Pflichtangaben nach § 5 DDG); `datenschutz/` – Datenschutzerklärung (GitHub Pages, Sprachwahl im localStorage, PayPal-Link, Downloads, „Problem melden“ in Lumora Sync). Bei neuen Diensten oder Datenflüssen mit anpassen.
 - Spenden-Knopf: PayPal-Spendenlink (`paypal.com/donate/?business=…`), kein Skript von PayPal eingebunden.
 - Vorschau lokal: `python3 -m http.server -d site 8000`

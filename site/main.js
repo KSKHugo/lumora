@@ -100,7 +100,7 @@
     'don.lead': 'Lumora is free and will stay that way. If you’d like to support its development, a donation is very welcome – every amount helps fund new features and testing on real hardware.',
     'don.cta': 'Donate with PayPal',
     'don.note': 'Voluntary, with nothing in return. Lumora stays open source – with or without a donation.',
-    'foot.donate': 'Donate', 'foot.imprint': 'Legal notice'
+    'foot.donate': 'Donate', 'foot.imprint': 'Legal notice', 'foot.privacy': 'Privacy'
   };
 
   I18N.es = {
@@ -193,7 +193,7 @@
     'don.lead': 'Lumora es gratis y lo seguirá siendo. Si quieres apoyar su desarrollo, te agradeceré mucho una donación: cualquier cantidad ayuda a financiar nuevas funciones y pruebas en hardware real.',
     'don.cta': 'Donar con PayPal',
     'don.note': 'Voluntario y sin contraprestación. Lumora sigue siendo de código abierto, con o sin donación.',
-    'foot.donate': 'Donar', 'foot.imprint': 'Aviso legal'
+    'foot.donate': 'Donar', 'foot.imprint': 'Aviso legal', 'foot.privacy': 'Privacidad'
   };
 
   I18N.fr = {
@@ -286,7 +286,7 @@
     'don.lead': 'Lumora est gratuit et le restera. Si vous souhaitez soutenir son développement, un don me fera très plaisir' + NB + ': chaque montant aide à financer de nouvelles fonctions et des tests sur du vrai matériel.',
     'don.cta': 'Faire un don avec PayPal',
     'don.note': 'Facultatif et sans contrepartie. Lumora reste open source, avec ou sans don.',
-    'foot.donate': 'Faire un don', 'foot.imprint': 'Mentions légales'
+    'foot.donate': 'Faire un don', 'foot.imprint': 'Mentions légales', 'foot.privacy': 'Confidentialité'
   };
 
   I18N.ja = {
@@ -379,7 +379,7 @@
     'don.lead': 'Lumoraは無料で、これからも無料です。開発を応援していただけるなら、寄付をいただけるととてもうれしいです。金額にかかわらず、新機能の開発や実機でのテストに役立てます。',
     'don.cta': 'PayPalで寄付する',
     'don.note': '寄付は任意で、見返りはありません。寄付の有無にかかわらず、Lumoraはオープンソースのままです。',
-    'foot.donate': '寄付', 'foot.imprint': '運営者情報'
+    'foot.donate': '寄付', 'foot.imprint': '運営者情報', 'foot.privacy': 'プライバシー'
   };
 
   var META = {
