@@ -630,6 +630,38 @@ def write_meta(path: pathlib.Path, fields: dict[str, str]) -> None:
     path.write_text("".join(f"{k}={v.replace(chr(10), ' ')}\n" for k, v in fields.items() if v), encoding="utf-8")
 
 
+SEARCH_FIELDS = ("title", "genre", "developer", "publisher", "description")
+SEARCH_TEXT_MAX = 1200   # Zeichen je Spiel: genug für die Beschreibung, begrenzt den Speicher auf der PSP
+
+
+def write_search_index(lumora: pathlib.Path) -> int:
+    """Alle Infodateien in LUMORA/META/search.txt zusammenfassen, eine Zeile je Spiel:
+    SYSTEM<Tab>ROM-Name ohne Endung<Tab>Titel Genre Entwickler Herausgeber Beschreibung.
+    Lumora durchsucht damit auch die Beschreibungen – die tausenden Einzeldateien auf der PSP
+    zu öffnen, dauerte Minuten. Wird nach jedem Abgleich komplett neu geschrieben."""
+    meta = lumora / "META"
+    if not meta.is_dir():
+        return 0
+    lines = []
+    for sys_dir in sorted(p for p in meta.iterdir() if p.is_dir()):
+        for f in sorted(sys_dir.glob("*.txt")):
+            if f.name.startswith("."):
+                continue   # macOS-Begleitdateien (._*)
+            fields = {}
+            for raw in f.read_text(encoding="utf-8", errors="ignore").splitlines():
+                k, sep, v = raw.partition("=")
+                if sep and k in SEARCH_FIELDS:
+                    fields[k] = v
+            text = " ".join(fields[k] for k in SEARCH_FIELDS if fields.get(k))
+            text = re.sub(r"\s+", " ", text).strip()[:SEARCH_TEXT_MAX]
+            if text:
+                lines.append(f"{sys_dir.name}\t{f.stem}\t{text}\n")
+    tmp = meta / "search.tmp"
+    tmp.write_text("".join(lines), encoding="utf-8")
+    tmp.replace(meta / "search.txt")
+    return len(lines)
+
+
 # ---------------------------------------------------------------- Hauptablauf
 
 _DBS: dict[str, SystemDB] = {}   # bleibt im Speicher (Lumora Sync mit Oberfläche synchronisiert öfter)
@@ -825,6 +857,9 @@ def sync(root: pathlib.Path, only: set[str] | None, force: bool, covers: bool, t
                     write_meta(lumora / "META" / sys_id / f"{rom.stem}.txt", fields)
             finish(sys_id, rom, fields, results[rom]["cover"])
     cache.save()
+    with DISK:
+        n = write_search_index(lumora)
+    log(f"Suchdatei: {n} Spiele mit Infos in META/search.txt")
     if stop is not None and stop.is_set():
         emit({"type": "cancelled", "stats": dict(stats)})
         log("Abgebrochen.")

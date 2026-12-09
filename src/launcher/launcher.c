@@ -80,7 +80,7 @@ static void apply_lang(void)
 }
 
 #define MAX_PSP 512
-#define MAX_ROMS 1024
+#define MAX_ROMS 4096   /* je System; der GB-Ordner eines Testers hat 1348 Spiele */
 static PspGame s_psp[MAX_PSP];
 static int s_psp_count;
 static FsEntry s_roms[MAX_ROMS];
@@ -349,6 +349,8 @@ static int cmp_fav_item(const void *a, const void *b)
 }
 
 /* Favoriten prüfen (Datei noch da?) und als Liste aufbauen */
+static int index_find_rom(int sys, const char *path, unsigned long *size);
+
 static void build_fav_items(void)
 {
     s_fav_item_count = 0;
@@ -368,10 +370,16 @@ static void build_fav_items(void)
             it->size = s_psp[k].size;
             snprintf(it->name, sizeof(it->name), "%s", s_psp[k].title);
         } else {
-            SceIoStat stt;
-            if (sceIoGetstat(it->path, &stt) < 0)
-                continue;
-            it->size = (unsigned long)stt.st_size;
+            /* Größe aus dem Suchverzeichnis: sceIoGetstat durchsucht auf dem Memory Stick den
+             * ganzen Ordner – bei 1000+ Dateien rund 40 ms je Favorit. Mit 38 Favoriten hing jeder
+             * Wechsel aufs Favoriten-Blatt 1,45 s. */
+            int fi = index_find_rom(si, it->path, &it->size);
+            if (fi < 0) {
+                SceIoStat stt;
+                if (fi == -1 || sceIoGetstat(it->path, &stt) < 0)
+                    continue;   /* nicht im Ordner gefunden: Datei fehlt */
+                it->size = (unsigned long)stt.st_size;
+            }
             lm_fs_stem(it->path, it->name, sizeof(it->name));
         }
         s_fav_item_count++;
@@ -1673,7 +1681,7 @@ static void psp_input(uint32_t k)
  * Gesucht wird ohne Groß-/Kleinschreibung, Akzente und Satzzeichen; jedes eingegebene Wort muss
  * vorkommen. Treffer am Namensanfang zuerst, dann Treffer an Wortanfängen, dann der Rest. */
 
-typedef struct { uint8_t sys; int16_t psp; uint32_t name, norm; unsigned long size; } SearchEntry;
+typedef struct { uint8_t sys; int16_t psp; uint32_t name, norm; unsigned long size; const char *text; } SearchEntry;
 static SearchEntry *s_idx;
 static int s_idx_count, s_idx_cap;
 static char *s_arena;
@@ -1769,7 +1777,7 @@ static void index_add(int sys, int psp, const char *name, const char *display, u
     uint32_t a = arena_add(name), b = arena_add(norm);
     if (a == UINT32_MAX || b == UINT32_MAX)
         return;
-    s_idx[s_idx_count++] = (SearchEntry){ (uint8_t)sys, (int16_t)psp, a, b, size };
+    s_idx[s_idx_count++] = (SearchEntry){ (uint8_t)sys, (int16_t)psp, a, b, size, NULL };
 }
 
 /* ROMs eines Systems in s_roms, in der Reihenfolge des Ordners (beim Start sortiert gelesen) */
@@ -1787,6 +1795,24 @@ static int roms_from_index(int sys)
     return n;
 }
 
+/* Eintrag einer ROM im Suchverzeichnis: Index, -1 = Datei liegt im ROM-Ordner, ist aber nicht
+ * verzeichnet (fehlt), -2 = Pfad außerhalb des ROM-Ordners oder Verzeichnis leer (selbst prüfen) */
+static int index_find_rom(int sys, const char *path, unsigned long *size)
+{
+    char dir[FS_PATH_MAX];
+    rom_dir(&s_sys[sys], dir, sizeof(dir));
+    size_t dl = strlen(dir);
+    if (!s_idx_count || strncasecmp(path, dir, dl) != 0 || path[dl] != '/' || strchr(path + dl + 1, '/'))
+        return -2;
+    const char *file = path + dl + 1;
+    for (int i = 0; i < s_idx_count; i++)
+        if (s_idx[i].sys == sys && s_idx[i].psp < 0 && strcmp(s_arena + s_idx[i].name, file) == 0) {
+            *size = s_idx[i].size;
+            return i;
+        }
+    return -1;
+}
+
 static int cmp_match(const void *pa, const void *pb)
 {
     int a = *(const int *)pa, b = *(const int *)pb;
@@ -1796,9 +1822,96 @@ static int cmp_match(const void *pa, const void *pb)
     return c ? c : s_idx[a].sys - s_idx[b].sys;
 }
 
+/* Texte zur Suche (Titel, Genre, Entwickler, Beschreibung): Lumora Sync schreibt sie zusätzlich in
+ * LUMORA/META/search.txt, eine Zeile je Spiel: "SYSTEM<Tab>Dateiname ohne Endung<Tab>Text". Die einzelnen
+ * Infodateien beim Start zu öffnen, dauerte auf dem Memory Stick Minuten. Geladen wird erst beim
+ * ersten Öffnen der Suche; der Text wird im Lesepuffer selbst normalisiert (kein zweiter Speicher). */
+static char *s_texts;
+static int s_texts_loaded;
+
+static uint32_t stem_hash(int sys, const char *s, size_t len)
+{
+    uint32_t h = 2166136261u ^ (uint32_t)sys;
+    for (size_t i = 0; i < len; i++)
+        h = (h ^ (unsigned char)s[i]) * 16777619u;
+    return h;
+}
+
+static void load_search_texts(void)
+{
+    if (s_texts_loaded)
+        return;
+    s_texts_loaded = 1;
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    size_t n = 0;
+    char *buf = lm_fs_read_all(LUMORA_ROOT "/META/search.txt", &n);
+    if (!buf)
+        return;
+    /* Hashtabelle über System + Dateiname ohne Endung */
+    int cap = 1;
+    while (cap < s_idx_count * 2)
+        cap <<= 1;
+    int *tab = malloc((size_t)cap * sizeof(int));
+    if (!tab) {
+        free(buf);
+        return;
+    }
+    for (int i = 0; i < cap; i++)
+        tab[i] = -1;
+    for (int i = 0; i < s_idx_count; i++) {
+        if (s_idx[i].psp >= 0)
+            continue;
+        const char *nm = s_arena + s_idx[i].name, *dot = strrchr(nm, '.');
+        size_t len = dot ? (size_t)(dot - nm) : strlen(nm);
+        uint32_t h = stem_hash(s_idx[i].sys, nm, len) & (uint32_t)(cap - 1);
+        while (tab[h] >= 0)
+            h = (h + 1) & (uint32_t)(cap - 1);
+        tab[h] = i;
+    }
+    int found = 0;
+    char *line = buf, *end = buf + n;
+    while (line < end) {
+        char *nl = memchr(line, '\n', (size_t)(end - line));
+        char *le = nl ? nl : end;
+        char *t1 = memchr(line, '\t', (size_t)(le - line));
+        char *t2 = t1 ? memchr(t1 + 1, '\t', (size_t)(le - t1 - 1)) : NULL;
+        if (t2) {
+            *t1 = 0;
+            int sys = sys_index(line);
+            const char *stem = t1 + 1;
+            size_t sl = (size_t)(t2 - stem);
+            if (sys >= 0) {
+                uint32_t h = stem_hash(sys, stem, sl) & (uint32_t)(cap - 1);
+                for (; tab[h] >= 0; h = (h + 1) & (uint32_t)(cap - 1)) {
+                    SearchEntry *e = &s_idx[tab[h]];
+                    const char *nm = s_arena + e->name;
+                    if (e->sys == sys && strncmp(nm, stem, sl) == 0 && (nm[sl] == '.' || !nm[sl])) {
+                        /* in place: die Ausgabe beginnt auf dem Tabulator und überholt das Lesen nie */
+                        *le = 0;
+                        search_norm(t2 + 1, t2, (size_t)(le - t2) + 1);
+                        e->text = t2;
+                        found++;
+                        break;
+                    }
+                }
+            }
+        }
+        line = le + 1;
+    }
+    free(tab);
+    if (found) {
+        s_texts = buf;
+    } else {
+        free(buf);
+    }
+    lm_fs_log("[Lumora] Suchtexte: %d Spiele mit Beschreibung (%u KB, %.0f ms)\n", found, (unsigned)(n / 1024),
+              (sceKernelGetSystemTimeLow() - t0) / 1000.0f);
+}
+
 static void run_search(void)
 {
     s_hit_count = s_hit_total = 0;
+    load_search_texts();
     char q[96];
     search_norm(s_query, q, sizeof(q));
     if (!q[1] || !s_idx_count)
@@ -1827,15 +1940,22 @@ static void run_search(void)
     size_t qlen = strlen(q);
     int nm = 0;
     for (int i = 0; i < s_idx_count; i++) {
-        const char *norm = s_arena + s_idx[i].norm;
-        int ok = 1, all_starts = 1;
+        const char *norm = s_arena + s_idx[i].norm, *text = s_idx[i].text;
+        int ok = 1, all_starts = 1, in_text = 0;
         for (int w = 0; w < nw && ok; w++) {
-            if (!strstr(norm, words[w]))
-                all_starts = 0, ok = strstr(norm, words[w] + 1) != NULL;
+            if (strstr(norm, words[w]))
+                continue;
+            all_starts = 0;
+            if (strstr(norm, words[w] + 1))
+                continue;
+            /* nicht im Namen: in Titel, Genre, Entwickler oder Beschreibung (nur am Wortanfang,
+             * sonst findet "art" jedes "Start") */
+            ok = text && strstr(text, words[w]);
+            in_text = 1;
         }
         if (!ok)
             continue;
-        s_rank[i] = strncmp(norm, q, qlen) == 0 ? 0 : all_starts ? 1 : 2;
+        s_rank[i] = in_text ? 3 : strncmp(norm, q, qlen) == 0 ? 0 : all_starts ? 1 : 2;
         s_match[nm++] = i;
     }
     qsort(s_match, (size_t)nm, sizeof(int), cmp_match);

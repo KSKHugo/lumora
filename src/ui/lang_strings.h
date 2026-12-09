@@ -70,8 +70,8 @@ X(T_RECENT_RING,     "↑ am Listenanfang · ↓ am Listenende", "↑ at top of 
 /* ---------------------------------------------------------------- Suche */
 X(T_SEARCH,          "Suche", "Search", "Búsqueda", "Recherche", "検索")
 X(T_HINT_SEARCH,     "Suchen", "Search", "Buscar", "Chercher", "検索")
-X(T_SEARCH_PROMPT,   "Spielnamen eingeben …", "Type a game name …", "Escribe el nombre de un juego …", "Saisissez le nom d’un jeu …", "ゲーム名を入力 …")
-X(T_SEARCH_TIP,      "Sucht in allen Systemen", "Searches every system", "Busca en todos los sistemas", "Cherche dans tous les systèmes", "全システムを検索")
+X(T_SEARCH_PROMPT,   "Name oder Stichwort eingeben …", "Type a name or keyword …", "Escribe un nombre o una palabra …", "Saisissez un nom ou un mot-clé …", "ゲーム名やキーワードを入力 …")
+X(T_SEARCH_TIP,      "Sucht in Namen und Beschreibungen aller Systeme", "Searches names and descriptions on every system", "Busca en nombres y descripciones de todos los sistemas", "Cherche dans les noms et descriptions de tous les systèmes", "全システムの名前と説明を検索")
 X(T_SEARCH_HITS,     "TREFFER", "MATCHES", "RESULTADOS", "RÉSULTATS", "検索結果")
 X(T_SEARCH_NONE,     "Keine Treffer", "No matches", "Sin resultados", "Aucun résultat", "見つかりません")
 X(T_SEARCH_MORE,     "+ %d weitere", "+ %d more", "+ %d más", "+ %d de plus", "ほか%d件")
