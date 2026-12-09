@@ -321,6 +321,28 @@ static void update_aspect(void)
     s_frame.aspect = a > 0.0f ? a : 4.0f / 3.0f;
 }
 
+/* Tonrate für den Resampler. Spiele ab 59 Bildern/s laufen im Takt des PSP-Bildschirms (59,94 Hz),
+ * nicht in ihrem eigenen: Ein Neo Geo Pocket (60,25 Hz) liefert dann 0,5 % weniger Ton pro Sekunde,
+ * als die Ausgabe verbraucht. Das ist mehr, als die Ratenanpassung in audio.c (±0,5 %) ausgleicht –
+ * der Puffer stand ständig kurz vor leer, der Kern ließ Bilder aus und der Ton setzte aus, obwohl
+ * genug Rechenzeit blieb (PSP, Metal Slug: 14 % der Bilder ausgelassen, 646 Aussetzer in 13 min).
+ * Daher die Rate um das Verhältnis Bildschirm/Spiel umrechnen, wie RetroArch es tut; die Tonhöhe
+ * ändert sich dabei um höchstens wenige Prozent. Weit abweichende Bildraten (z. B. 75 Hz) bleiben
+ * unverändert. */
+static float s_logged_rate;
+static void set_audio_rate(void)
+{
+    double rate = s_av.timing.sample_rate, fps = s_av.timing.fps;
+    if (fps >= LM_PACE_BELOW_FPS && fps <= LM_DISPLAY_HZ * 1.05) {
+        double r = rate * LM_DISPLAY_HZ / fps;
+        if (r != rate && s_logged_rate != (float)r)
+            lm_fs_log("[Lumora] Tonrate %.0f Hz an Bildschirmtakt angepasst: %.1f Hz\n", rate, r);
+        s_logged_rate = (float)r;
+        rate = r;
+    }
+    lm_audio_set_input_rate(rate);
+}
+
 static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
 {
     switch (cmd) {
@@ -398,7 +420,7 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
         s_av = *(const struct retro_system_av_info *)data;
         update_aspect();
-        lm_audio_set_input_rate(s_av.timing.sample_rate);
+        set_audio_rate();
         return true;
     case RETRO_ENVIRONMENT_SET_MESSAGE: {
         const struct retro_message *m = data;
@@ -511,7 +533,7 @@ int lm_core_load(const char *path)
     lm_fs_stem(path, s_game_stem, sizeof(s_game_stem));
     retro_get_system_av_info(&s_av);
     update_aspect();
-    lm_audio_set_input_rate(s_av.timing.sample_rate);
+    set_audio_rate();
 
     /* Batteriespeicher (SRAM) laden */
     size_t sram = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);

@@ -35,6 +35,11 @@ int lm_core_load(const char *path);
 void lm_core_unload(void);
 void lm_core_run_frame(void);
 float lm_core_fps(void);                   /* Bildrate des Spiels laut Kern, z. B. 50.0 für PAL */
+
+/* Taktung (main.c): Der PSP-Bildschirm wechselt 59,94-mal pro Sekunde. Spiele ab 59 Bildern/s
+ * folgen ihm direkt, langsamere zeigen manche Bilder zwei Bildwechsel lang. */
+#define LM_DISPLAY_HZ     59.94f
+#define LM_PACE_BELOW_FPS 59.0f
 unsigned lm_core_skipped_frames(void);     /* vom Kern ausgelassene Bilder (Frameskip), fortlaufend */
 /* Fortlaufende Mikrosekunden in Bildübergabe (Umwandlung für die GPU) und Ton (Umrechnung) */
 void lm_core_timing(uint32_t *video_us, uint32_t *audio_us);

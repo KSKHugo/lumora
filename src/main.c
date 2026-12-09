@@ -66,8 +66,8 @@ static void setup_callbacks(void)
 
 /* ---------------------------------------------------------------- Spielschleife */
 
-#define DISPLAY_HZ     59.94f   /* Bildwechsel pro Sekunde des PSP-Bildschirms */
-#define PACE_BELOW_FPS 59.0f    /* langsamere Spiele werden getaktet, schnellere folgen dem Bildschirm */
+#define DISPLAY_HZ     LM_DISPLAY_HZ      /* Bildwechsel pro Sekunde des PSP-Bildschirms */
+#define PACE_BELOW_FPS LM_PACE_BELOW_FPS  /* langsamere Spiele werden getaktet, schnellere folgen dem Bildschirm */
 
 /* Wie viele Bildwechsel das nächste Bild stehen bleibt (1 oder 2), Rest wird mitgeführt.
  * 0 = Spiel mit etwa 60 Hz, folgt direkt dem Bildschirm. */
