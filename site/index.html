@@ -12,7 +12,6 @@
 <meta property="og:image" content="https://kskhugo.github.io/lumora/img/start-1200.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/lumora-mark.svg" type="image/svg+xml">
-<link rel="preload" href="img/start.jpg" as="image">
 <link rel="stylesheet" href="style.css">
 <script>
   // Sprache vor dem ersten Zeichnen festlegen (kein Aufblitzen der falschen Sprache).
@@ -31,6 +30,11 @@
       }
     }
     document.documentElement.lang = l;
+    // Aufnahmen in der jeweiligen Sprache: Deutsch in img/, sonst img/<sprache>/
+    var P = window.LM_SHOTS = l === 'de' ? 'img/' : 'img/' + l + '/';
+    var k = document.createElement('link');
+    k.rel = 'preload'; k.as = 'image'; k.href = P + 'start.jpg';
+    document.head.appendChild(k);
     document.documentElement.classList.add('js');
   })();
 </script>
@@ -153,7 +157,9 @@
         <circle cx="925" cy="330" r="6" fill="#38e1ff" opacity=".8"/>
       </svg>
       <div class="screen">
-        <img src="img/start.jpg" alt="" width="2880" height="1632" decoding="async">
+        <img data-shot="start" alt="" width="2880" height="1632" decoding="async">
+        <script>document.currentScript.previousElementSibling.src = (window.LM_SHOTS || 'img/') + 'start.jpg';</script>
+        <noscript><img src="img/start.jpg" alt="" width="2880" height="1632"></noscript>
         <div class="glare"></div>
         <div class="screen-dim"></div>
       </div>
@@ -211,13 +217,13 @@
       </div>
       <div class="tour-screen">
         <div class="frame">
-          <img class="is-active" src="img/start.jpg" srcset="img/start-1200.jpg 1200w, img/start.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Lumora-Startbildschirm mit Systemkarussell" data-i18n-alt="tour.1.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/blades.jpg" srcset="img/blades-1200.jpg 1200w, img/blades.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Blade-Ansicht: jedes System ein eigenes Blatt mit Spieleliste und Cover" data-i18n-alt="tour.blades.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/list.jpg" srcset="img/list-1200.jpg 1200w, img/list.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Spieleliste mit Cover und Infos" data-i18n-alt="tour.2.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/detail.jpg" srcset="img/detail-1200.jpg 1200w, img/detail.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Detailansicht mit Beschreibung" data-i18n-alt="tour.3.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/search.jpg" srcset="img/search-1200.jpg 1200w, img/search.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Suche über alle Systeme: „RENN“ findet Rennspiele über Genre und Beschreibung" data-i18n-alt="tour.search.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/psp.jpg" srcset="img/psp-1200.jpg 1200w, img/psp.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="PSP-Spiele mit Kategorien PSP, PS1 und Homebrew" data-i18n-alt="tour.4.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/pause.jpg" srcset="img/pause-1200.jpg 1200w, img/pause.jpg 2400w" sizes="(max-width: 900px) 100vw, 62vw" alt="Pause-Menü im Spiel" data-i18n-alt="tour.5.alt" width="2400" height="1360" loading="lazy" decoding="async">
+          <img class="is-active" data-shot="start" src="img/start.jpg" srcset="img/start-1200.jpg 1200w, img/start.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Lumora-Startbildschirm mit Systemkarussell" data-i18n-alt="tour.1.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img data-shot="blades" src="img/blades.jpg" srcset="img/blades-1200.jpg 1200w, img/blades.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Blade-Ansicht: jedes System ein eigenes Blatt mit Spieleliste und Cover" data-i18n-alt="tour.blades.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img data-shot="list" src="img/list.jpg" srcset="img/list-1200.jpg 1200w, img/list.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Spieleliste mit Cover und Infos" data-i18n-alt="tour.2.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img data-shot="detail" src="img/detail.jpg" srcset="img/detail-1200.jpg 1200w, img/detail.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Detailansicht mit Beschreibung" data-i18n-alt="tour.3.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img data-shot="search" src="img/search.jpg" srcset="img/search-1200.jpg 1200w, img/search.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Suche über alle Systeme: „RENN“ findet Rennspiele über Genre und Beschreibung" data-i18n-alt="tour.search.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img data-shot="psp" src="img/psp.jpg" srcset="img/psp-1200.jpg 1200w, img/psp.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="PSP-Spiele mit Kategorien PSP, PS1 und Homebrew" data-i18n-alt="tour.4.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img data-shot="pause" src="img/pause.jpg" srcset="img/pause-1200.jpg 1200w, img/pause.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Pause-Menü im Spiel" data-i18n-alt="tour.5.alt" width="2880" height="1632" loading="lazy" decoding="async">
         </div>
         <div class="dots" aria-hidden="true"><i class="is-active"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <p class="caption" data-i18n="tour.caption">Echte Aufnahmen von Lumora, 6-fach hochgerechnet. Die gezeigten Spiele sind fiktive Demo-Inhalte.</p>
@@ -454,7 +460,7 @@
   <div class="wrap">
     <div class="foot-brand"><img src="img/lumora-wordmark-dark.svg" alt="Lumora" height="26"></div>
     <p data-i18n="foot.legal">Lumora ist ein unabhängiges Fan-Projekt. PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine, WonderSwan und Atari Lynx sind Marken ihrer Inhaber. Lumora steht mit keinem dieser Unternehmen in Verbindung und enthält keine Spiele, kein BIOS und keine Firmware.</p>
-    <p class="foot-links"><a href="https://github.com/KSKHugo/lumora">GitHub</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/LICENSE" data-i18n="foot.license">Lizenz</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/docs/BUILD.md" data-i18n="foot.build">Selbst bauen</a> · <a href="#support" data-i18n="foot.donate">Spenden</a></p>
+    <p class="foot-links"><a href="https://github.com/KSKHugo/lumora">GitHub</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/LICENSE" data-i18n="foot.license">Lizenz</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/docs/BUILD.md" data-i18n="foot.build">Selbst bauen</a> · <a href="#support" data-i18n="foot.donate">Spenden</a> · <a href="impressum/" data-i18n="foot.imprint">Impressum</a></p>
   </div>
 </footer>
 

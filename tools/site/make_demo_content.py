@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Fiktive Demo-Spiele für Screenshots (eigene Inhalte, keine echten Spiele):
 Kopien der eigenen Test-ROMs mit erfundenen Namen, selbst gerenderten Covern und Texten.
-Aufruf: python3 tools/site/make_demo_content.py <memory-stick> <edge-profil>"""
+Aufruf: python3 tools/site/make_demo_content.py <memory-stick> <edge-profil> [de|en]
+Mit "en" bekommen die Spiele englische Namen und Texte – wie bei Lumora Sync, das Beschreibungen nur
+auf Deutsch oder Englisch holt (für die Aufnahmen in Englisch, Spanisch, Französisch und Japanisch)."""
 import pathlib, shutil, subprocess, sys, urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MS = pathlib.Path(sys.argv[1]).expanduser()
 PROFILE = sys.argv[2] if len(sys.argv) > 2 else "/tmp/lumora-edge-profile"
+LANG = sys.argv[3] if len(sys.argv) > 3 else "de"
 EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
 
 GAMES = [  # System, Ordner, Test-ROM, Name, Farben, Motiv, Jahr, Genre, Entwickler, Spieler, Beschreibung
@@ -40,6 +43,24 @@ GAMES = [  # System, Ordner, Test-ROM, Name, Farben, Motiv, Jahr, Genre, Entwick
   "Liefere Pakete entlang der Küste, bevor die Flut kommt. Fiktives Demo-Spiel für die Lumora-Projektseite."),
 ]
 
+DEMO = " Fictional demo game for the Lumora project page."
+EN = {  # deutscher Name → (Name, Genre, Beschreibung)
+ "Neon Drift": ("Neon Drift", "Racing", "Neon Drift sends you through a city of light on glowing gliders. Every corner charges your boost, every shortcut saves seconds." + DEMO),
+ "Pixel Tempel": ("Pixel Temple", "Adventure", "An abandoned temple, seven puzzle chambers and a crystal that stops time. Pixel Temple is a fictional demo game – it shows how Lumora displays covers, info and descriptions."),
+ "Sternenfänger": ("Star Catcher", "Action", "Catch falling stars before they reach the ocean." + DEMO),
+ "Turbo Taube": ("Turbo Pigeon", "Platformer", "The fastest pigeon in town saves the farmers' market." + DEMO),
+ "Wellenreiter": ("Wave Rider", "Sports", "Surf the waves of the PSP menu." + DEMO),
+ "Kristallhöhle": ("Crystal Cave", "Puzzle", "Push crystals around until the light finds the exit." + DEMO),
+ "Mondlicht Saga": ("Moonlight Saga", "Role-playing", "A moon shard, four companions and a map full of secrets." + DEMO),
+ "Raketen-Rallye": ("Rocket Rally", "Racing", "Races on asteroids with gravity jumps." + DEMO),
+ "Wolkenburg": ("Cloud Castle", "Platformer", "Jump from cloud to cloud up to the castle in the sky." + DEMO),
+ "Taschenzoo": ("Pocket Zoo", "Simulation", "Look after twenty little animals in your pocket." + DEMO),
+ "Blockfall": ("Blockfall", "Puzzle", "Falling blocks, growing towers and a rhythm that won't let go." + DEMO),
+ "Ritter Rudi": ("Sir Rudy", "Adventure", "A small knight, a big dragon and far too many stairs." + DEMO),
+ "Pixel Pilot": ("Pixel Pilot", "Shooter", "Fly through eight worlds of pixels and stardust." + DEMO),
+ "Küstenkurier": ("Coast Courier", "Action", "Deliver parcels along the coast before the tide comes in." + DEMO),
+}
+
 def render(game, sysname, c1, c2, motif, out):
     q = urllib.parse.urlencode({"t": game, "c1": c1, "c2": c2, "m": motif, "s": sysname})
     url = (ROOT / "tools/site/cover.html").as_uri() + "?" + q
@@ -52,6 +73,10 @@ history = []
 for sysname, sid, rom, name, c1, c2, motif, year, genre, dev, players, desc in GAMES:
     if not rom:
         continue
+    publisher, source = "Lumora-Projekt", "Lumora-Projekt (Demo)"
+    if LANG == "en":
+        name, genre, desc = EN[name]
+        publisher, source = "Lumora Project", "Lumora Project (demo)"
     rdir, mdir, cdir = (MS / "LUMORA" / d / sid for d in ("ROMS", "META", "COVERS"))
     for d in (rdir, mdir, cdir):
         d.mkdir(parents=True, exist_ok=True)
@@ -59,8 +84,8 @@ for sysname, sid, rom, name, c1, c2, motif, year, genre, dev, players, desc in G
     shutil.copy(ROOT / "tests/roms" / rom, dst)
     render(name, sysname, c1, c2, motif, cdir / f"{name}.png")
     (mdir / f"{name}.txt").write_text(
-        f"title={name}\nyear={year}\ngenre={genre}\ndeveloper={dev}\npublisher=Lumora-Projekt\nplayers={players}\n"
-        f"description={desc}\ndescription_source=Lumora-Projekt (Demo)\ndescription_license=CC BY-SA 4.0\n", encoding="utf-8")
+        f"title={name}\nyear={year}\ngenre={genre}\ndeveloper={dev}\npublisher={publisher}\nplayers={players}\n"
+        f"description={desc}\ndescription_source={source}\ndescription_license=CC BY-SA 4.0\n", encoding="utf-8")
     history.append(f"{sid}\tms0:/LUMORA/ROMS/{sid}/{dst.name}")
 recent = [h for h in history if "/GBA/" in h][:2] + [h for h in history if "/GBA/" not in h][::3][:3]
 (MS / "LUMORA" / "history.txt").write_text("\n".join(recent) + "\n", encoding="utf-8")

@@ -14,5 +14,10 @@ Wird bei jedem Push auf `main` (Änderungen in `site/`) per `.github/workflows/p
   Suche mit „RENN“) oder `shots2` (Blades: Zuletzt gespielt, SNES-Blade, Einstellungen); PPSSPP mit
   `InternalResolution = 6` und Fenster 1440×816, Aufnahme per `screencapture -l`, Titelleiste abschneiden.
   Jede Aufnahme in voller Breite und als `-1200`-Fassung (`sips -Z 1200`).
+  Aufnahmen je Sprache: Deutsch in `img/`, sonst in `img/<sprache>/` (gleiche Dateinamen); `main.js` tauscht
+  die Bilder mit `data-shot` beim Sprachwechsel. Für EN/ES/FR/JA englischer Demo-Inhalt
+  (`make_demo_content.py … en`, Suchwort `shots RACING`), weil Lumora Sync Beschreibungen nur auf Deutsch
+  oder Englisch holt. Pause-Menü über `LUMORA/autostart.txt` (ROM-Pfad + Zeile `selftest`) im Kern-EBOOT.
+- `impressum/` – Impressum (Deutsch, Pflichtangaben nach § 5 DDG).
 - Spenden-Knopf: PayPal-Spendenlink (`paypal.com/donate/?business=…`), kein Skript von PayPal eingebunden.
 - Vorschau lokal: `python3 -m http.server -d site 8000`

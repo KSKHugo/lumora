@@ -320,6 +320,16 @@ a.pill:hover { background: rgba(139,92,246,.22); }
 .foot-brand img { height: 26px; width: auto; }
 .foot-links a { color: var(--ink); }
 
+/* ------------------------------------------------------------------ Impressum */
+.legal { padding: calc(var(--nav-h) + 56px) 0 80px; }
+.legal .wrap { max-width: 760px; }
+.legal h1 { font-size: clamp(36px, 5vw, 56px); letter-spacing: -.03em; margin-bottom: 8px; }
+.legal h2 { font-size: 19px; margin: 34px 0 8px; }
+.legal p { color: var(--muted); line-height: 1.6; }
+.legal p + p { margin-top: 10px; }
+.legal a { color: var(--ink); }
+.legal-note { font-size: 14px; opacity: .8; }
+
 /* ------------------------------------------------------------------ Einblenden beim Scrollen */
 /* Ohne JS und ohne Scroll-Animationen bleibt alles sichtbar. */
 .js .reveal { opacity: 0; transform: translateY(40px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }

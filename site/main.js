@@ -88,7 +88,7 @@
     'tour.blades.alt': 'Blade view: every system on its own blade with game list and cover',
     'tour.search.t': 'Find, don’t hunt.',
     'tour.search.d': 'Search covers every system and looks beyond names – into genre, studio and description. Search for a genre and you’ll find every matching game, even when its name gives nothing away.',
-    'tour.search.alt': 'Search across all systems: “RENN” finds racing games by genre and description',
+    'tour.search.alt': 'Search across all systems: “RACING” finds racing games by genre and description',
     'more.f4.t': 'Swoosh sound',
     'more.f4.d': 'Switching systems plays a short swoosh in the direction you move – made just for Lumora, in both views. Prefer silence? Turn it off under “Sounds” in settings.',
     'more.f5.t': 'Search everything',
@@ -100,7 +100,7 @@
     'don.lead': 'Lumora is free and will stay that way. If you’d like to support its development, a donation is very welcome – every amount helps fund new features and testing on real hardware.',
     'don.cta': 'Donate with PayPal',
     'don.note': 'Voluntary, with nothing in return. Lumora stays open source – with or without a donation.',
-    'foot.donate': 'Donate'
+    'foot.donate': 'Donate', 'foot.imprint': 'Legal notice'
   };
 
   I18N.es = {
@@ -181,7 +181,7 @@
     'tour.blades.alt': 'Vista de blades: cada sistema en su propia hoja con lista de juegos y carátula',
     'tour.search.t': 'Encontrar sin rebuscar.',
     'tour.search.d': 'La búsqueda abarca todos los sistemas y no solo mira los nombres: también el género, el estudio y la descripción. Busca un género y aparecerán todos los juegos que encajen, aunque el nombre no lo diga.',
-    'tour.search.alt': 'Búsqueda en todos los sistemas: «RENN» encuentra juegos de carreras por género y descripción',
+    'tour.search.alt': 'Búsqueda en todos los sistemas: «RACING» encuentra juegos de carreras por género y descripción',
     'more.f4.t': 'Sonido de barrido',
     'more.f4.d': 'Al cambiar de sistema suena un breve barrido en la dirección del movimiento, creado expresamente para Lumora y presente en ambas vistas. ¿Prefieres silencio? Desactívalo en los ajustes, en «Sonidos».',
     'more.f5.t': 'Búsqueda total',
@@ -193,7 +193,7 @@
     'don.lead': 'Lumora es gratis y lo seguirá siendo. Si quieres apoyar su desarrollo, te agradeceré mucho una donación: cualquier cantidad ayuda a financiar nuevas funciones y pruebas en hardware real.',
     'don.cta': 'Donar con PayPal',
     'don.note': 'Voluntario y sin contraprestación. Lumora sigue siendo de código abierto, con o sin donación.',
-    'foot.donate': 'Donar'
+    'foot.donate': 'Donar', 'foot.imprint': 'Aviso legal'
   };
 
   I18N.fr = {
@@ -274,7 +274,7 @@
     'tour.blades.alt': 'Vue blades' + NB + ': chaque système sur son propre volet, avec liste de jeux et jaquette',
     'tour.search.t': 'Trouver sans chercher.',
     'tour.search.d': 'La recherche couvre tous les systèmes et ne regarde pas que les noms' + NB + ': genre, studio et description en font partie. Cherchez un genre et vous trouverez tous les jeux qui vont avec, même si leur nom ne le dit pas.',
-    'tour.search.alt': 'Recherche sur tous les systèmes' + NB + ': «' + NB + 'RENN' + NB + '» trouve les jeux de course par genre et description',
+    'tour.search.alt': 'Recherche sur tous les systèmes' + NB + ': «' + NB + 'RACING' + NB + '» trouve les jeux de course par genre et description',
     'more.f4.t': 'Son de glissement',
     'more.f4.d': 'Quand vous changez de système, un bref son glisse dans le sens du mouvement – créé spécialement pour Lumora, dans les deux vues. Vous préférez le silence' + NB + '? Désactivez-le dans les réglages, sous «' + NB + 'Sons' + NB + '».',
     'more.f5.t': 'Tout chercher',
@@ -286,7 +286,7 @@
     'don.lead': 'Lumora est gratuit et le restera. Si vous souhaitez soutenir son développement, un don me fera très plaisir' + NB + ': chaque montant aide à financer de nouvelles fonctions et des tests sur du vrai matériel.',
     'don.cta': 'Faire un don avec PayPal',
     'don.note': 'Facultatif et sans contrepartie. Lumora reste open source, avec ou sans don.',
-    'foot.donate': 'Faire un don'
+    'foot.donate': 'Faire un don', 'foot.imprint': 'Mentions légales'
   };
 
   I18N.ja = {
@@ -367,7 +367,7 @@
     'tour.blades.alt': 'ブレード表示：システムごとのブレードにゲームリストとカバー',
     'tour.search.t': '探さずに、見つける。',
     'tour.search.d': '検索はすべてのシステムが対象。名前だけでなく、ジャンル、開発元、紹介文まで調べます。ジャンルで検索すれば、名前からはわからないゲームもまとめて見つかります。',
-    'tour.search.alt': 'すべてのシステムを検索：「RENN」でジャンルや紹介文からレースゲームを表示',
+    'tour.search.alt': 'すべてのシステムを検索：「RACING」でジャンルや紹介文からレースゲームを表示',
     'more.f4.t': 'スワイプ音',
     'more.f4.d': 'システムを切り替えると、動く方向に短いスワイプ音が流れます。Lumoraのために作った音で、どちらの表示でも鳴ります。静かにしたいときは、設定の「サウンド」でオフにできます。',
     'more.f5.t': 'まとめて検索',
@@ -379,7 +379,7 @@
     'don.lead': 'Lumoraは無料で、これからも無料です。開発を応援していただけるなら、寄付をいただけるととてもうれしいです。金額にかかわらず、新機能の開発や実機でのテストに役立てます。',
     'don.cta': 'PayPalで寄付する',
     'don.note': '寄付は任意で、見返りはありません。寄付の有無にかかわらず、Lumoraはオープンソースのままです。',
-    'foot.donate': '寄付'
+    'foot.donate': '寄付', 'foot.imprint': '運営者情報'
   };
 
   var META = {
@@ -397,6 +397,7 @@
   var root = document.documentElement;
   var textEls = Array.prototype.slice.call(document.querySelectorAll('[data-i18n]'));
   var altEls = Array.prototype.slice.call(document.querySelectorAll('[data-i18n-alt]'));
+  var shotEls = Array.prototype.slice.call(document.querySelectorAll('img[data-shot]'));
   textEls.forEach(function (el) { el._de = el.innerHTML; });
   altEls.forEach(function (el) { el._de = el.getAttribute('alt'); });
   var descEl = document.querySelector('meta[name="description"]');
@@ -433,6 +434,13 @@
     });
     if (langSelect) langSelect.value = lang;
     if (langCode) langCode.textContent = lang.toUpperCase();
+    var dir = lang === 'de' ? 'img/' : 'img/' + lang + '/';
+    shotEls.forEach(function (img) {
+      var n = dir + img.getAttribute('data-shot');
+      if (img.getAttribute('src') === n + '.jpg') return;
+      if (img.hasAttribute('srcset')) img.setAttribute('srcset', n + '-1200.jpg 1200w, ' + n + '.jpg 2880w');
+      img.setAttribute('src', n + '.jpg');
+    });
     splitWords();
     refreshCounters();
     if (remember) { try { localStorage.setItem('lumora-lang', lang); } catch (e) {} }

@@ -5,6 +5,7 @@
 #include <pspiofilemgr.h>
 #include <pspkernel.h>
 #include <psppower.h>
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2491,24 +2492,52 @@ int main(int argc, char *argv[])
          * (tools/site/README). Zwischen den Schritten bleibt jede Ansicht einige Sekunden stehen. */
         int shots2 = txt && n >= 6 && memcmp(txt, "shots2", 6) == 0;
         int shots = !shots2 && txt && n >= 5 && memcmp(txt, "shots", 5) == 0;
-        static const InputStep shots_script[] = {
-            { 240, 241, PSP_CTRL_CROSS }, { 300, 301, PSP_CTRL_DOWN },          /* Liste: 2. Spiel */
-            { 540, 541, PSP_CTRL_TRIANGLE },                                    /* Details */
-            { 800, 801, PSP_CTRL_CIRCLE }, { 840, 841, PSP_CTRL_CIRCLE },
-            { 900, 901, PSP_CTRL_LEFT }, { 930, 931, PSP_CTRL_LEFT },           /* → PSP */
-            { 1000, 1001, PSP_CTRL_CROSS },                                     /* PSP-Spiele */
-            { 1260, 1261, PSP_CTRL_CIRCLE },
-            { 1320, 1321, PSP_CTRL_TRIANGLE },                                  /* Suche */
-            { 1380, 1381, PSP_CTRL_DOWN },                                      /* A → K */
-            { 1395, 1396, PSP_CTRL_RIGHT }, { 1410, 1411, PSP_CTRL_RIGHT }, { 1425, 1426, PSP_CTRL_RIGHT },
-            { 1440, 1441, PSP_CTRL_RIGHT }, { 1455, 1456, PSP_CTRL_RIGHT }, { 1470, 1471, PSP_CTRL_RIGHT },
-            { 1485, 1486, PSP_CTRL_RIGHT }, { 1500, 1501, PSP_CTRL_CROSS },     /* R */
-            { 1530, 1531, PSP_CTRL_UP }, { 1545, 1546, PSP_CTRL_LEFT }, { 1560, 1561, PSP_CTRL_LEFT },
-            { 1575, 1576, PSP_CTRL_LEFT }, { 1590, 1591, PSP_CTRL_CROSS },     /* E */
-            { 1620, 1621, PSP_CTRL_DOWN }, { 1635, 1636, PSP_CTRL_LEFT },
-            { 1650, 1651, PSP_CTRL_CROSS }, { 1680, 1681, PSP_CTRL_CROSS },     /* N N */
-            { 1860, 1861, PSP_CTRL_START },                                     /* Ergebnisse */
-        };
+        /* "shots <WORT>": das Wort wird über die Bildschirmtastatur getippt (Standard RENN) */
+        static InputStep shots_script[96];
+        int shots_n = 0;
+        if (shots) {
+            static const InputStep head[] = {
+                { 240, 241, PSP_CTRL_CROSS }, { 300, 301, PSP_CTRL_DOWN },      /* Liste: 2. Spiel */
+                { 540, 541, PSP_CTRL_TRIANGLE },                                /* Details */
+                { 800, 801, PSP_CTRL_CIRCLE }, { 840, 841, PSP_CTRL_CIRCLE },
+                { 900, 901, PSP_CTRL_LEFT }, { 930, 931, PSP_CTRL_LEFT },       /* → PSP */
+                { 1000, 1001, PSP_CTRL_CROSS },                                 /* PSP-Spiele */
+                { 1260, 1261, PSP_CTRL_CIRCLE },
+                { 1320, 1321, PSP_CTRL_TRIANGLE },                              /* Suche */
+            };
+            static const char *rows[] = { "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789" };
+            for (unsigned i = 0; i < sizeof(head) / sizeof(head[0]); i++)
+                shots_script[shots_n++] = head[i];
+            char word[16] = "RENN";
+            if (n > 6 && txt[5] == ' ') {
+                size_t w = 0;
+                for (size_t i = 6; i < n && w < sizeof(word) - 1 && txt[i] > ' '; i++)
+                    word[w++] = (char)toupper((unsigned char)txt[i]);
+                word[w] = 0;
+            }
+            uint32_t f = 1380;
+            int r = 0, c = 0;
+            for (const char *p = word; *p && shots_n < 90; p++) {
+                int tr = -1, tc = -1;
+                for (int y = 0; y < 4 && tr < 0; y++) {
+                    const char *q = strchr(rows[y], *p);
+                    if (q) { tr = y; tc = (int)(q - rows[y]); }
+                }
+                if (tr < 0)
+                    continue;
+                while ((r != tr || c != tc) && shots_n < 90) {
+                    uint32_t b = r < tr ? PSP_CTRL_DOWN : r > tr ? PSP_CTRL_UP : c < tc ? PSP_CTRL_RIGHT : PSP_CTRL_LEFT;
+                    if (b == PSP_CTRL_DOWN) r++; else if (b == PSP_CTRL_UP) r--; else if (b == PSP_CTRL_RIGHT) c++; else c--;
+                    shots_script[shots_n++] = (InputStep){ f, f + 1, b };
+                    f += 10;
+                }
+                shots_script[shots_n++] = (InputStep){ f, f + 1, PSP_CTRL_CROSS };
+                f += 20;
+            }
+            if (f < 1800) f = 1800;                                            /* Tastatur stehen lassen */
+            shots_script[shots_n++] = (InputStep){ f + 60, f + 61, PSP_CTRL_START };   /* Ergebnisse */
+            lm_fs_log("[Lumora] Aufnahme: Suche \"%s\", Tastatur bis Bild %u, Ergebnisse ab %u\n", word, f, f + 60);
+        }
         static const InputStep shots2_script[] = {
             { 300, 301, PSP_CTRL_UP },                                          /* Zuletzt gespielt */
             { 330, 331, PSP_CTRL_RIGHT },
@@ -2565,7 +2594,7 @@ int main(int argc, char *argv[])
             lm_input_set_script(cross_script, 1);
         } else if (shots || shots2) {
             if (shots)
-                lm_input_set_script(shots_script, sizeof(shots_script) / sizeof(shots_script[0]));
+                lm_input_set_script(shots_script, shots_n);
             else
                 lm_input_set_script(shots2_script, sizeof(shots2_script) / sizeof(shots2_script[0]));
             s_blades = shots2;
