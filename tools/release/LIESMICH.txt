@@ -66,13 +66,25 @@ Suche:
   ✕ tippt den gewählten Buchstaben, □ löscht, △ Leerzeichen, SELECT leert
   das Feld. Treffer erscheinen schon beim Tippen; START (oder "Ergebnisse
   zeigen") öffnet die Liste mit Cover, ✕ startet, △ Details, ◯ zurück.
-  Gesucht wird in Dateinamen und PSP-Titeln, ohne Groß-/Kleinschreibung
-  und Akzente; alle eingegebenen Wörter müssen vorkommen.
+  Gesucht wird in Dateinamen und PSP-Titeln und – sobald Lumora Sync einmal
+  gelaufen ist – auch in Titel, Genre, Studio und Beschreibung; ohne Groß-/
+  Kleinschreibung und Akzente. Alle eingegebenen Wörter müssen vorkommen,
+  Treffer im Namen stehen oben.
+
+Blade-Ansicht (Einstellungen → Ansicht → Blades):
+  L/R            System wechseln (mit Wischklang)
+  ↑/↓            Spiel wählen; ←/→ seitenweise
+  ✕ △ □          starten / Details / Favorit, wie in der Spieleliste
+  ↑ am Listenanfang oder ↓ am Listenende
+                 Zeile "Zuletzt gespielt" (←/→ wählen, ✕ starten)
+  SELECT         Suche;  START: Einstellungen;  ◯: beenden
 
 Einstellungen (START auf dem Startbildschirm):
   Sprache        System / Deutsch / English / Español / Français / 日本語.
                  "System" folgt der Systemsprache der PSP (Deutsch, Englisch,
                  Spanisch, Französisch, Japanisch; andere Sprachen → Englisch).
+  Ansicht        Klassisch (Karussell) oder Blades (siehe oben).
+  Klänge         Wischklang beim Wechsel des Systems an/aus.
   Beim Einschalten starten
                  Lumora startet automatisch, wenn die PSP eingeschaltet wird
                  (Autostart, benötigt ARK-5). Lumora trägt dafür das kleine Plugin
@@ -97,7 +109,10 @@ LUMORA SYNC (Mac / Windows / Linux)
 -----------------------------------
 Ordner "Lumora Sync": lädt Cover, Spielinfos und Beschreibungen auf den Memory
 Stick, sortiert Spiele per Drag & Drop ein, installiert Lumora und sichert
-Spielstände. Benötigt Python 3 (https://www.python.org).
+Spielstände. Dabei legt es auch die Suchdatei an, mit der die PSP in den
+Beschreibungen sucht. Benötigt Python 3 (https://www.python.org).
+"Problem melden" schickt auf Wunsch nur Lumoras Protokolle und Einstellungen –
+Benutzer- und Laufwerksnamen werden entfernt; keine Bilder, keine Spiele.
 
   macOS:   Doppelklick auf "Lumora Sync.command"
            (beim ersten Mal: Rechtsklick → Öffnen)

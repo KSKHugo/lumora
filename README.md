@@ -51,7 +51,7 @@ Ursprüngliches interaktives Mockup der PSP-Oberfläche in Originalauflösung (4
 
 ## Stand
 
-**Version 0.1 (in Entwicklung).** Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
+**Version 0.9 (erste öffentliche Version, Release in Vorbereitung).** Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
 
 Fertig:
 - **Startbildschirm** im XMB-Stil: Systeme mit Logos, Spielezahl, „Zuletzt gespielt“, ROM-Listen
@@ -64,7 +64,9 @@ Fertig:
 - Eigene Schrift (Inter, für Japanisch Noto Sans JP, eingebettet) – unabhängig von den PSP-Systemschriften
 - Oberfläche auf Deutsch, Englisch, Spanisch, Französisch und Japanisch (folgt der Systemsprache)
 - Favoritenliste über alle Systeme, optionaler Autostart beim Einschalten (ARK-5)
-- Suche über alle Systeme mit Bildschirmtastatur (△ oder SELECT), Treffer schon beim Tippen
+- Suche über alle Systeme mit Bildschirmtastatur (△ oder SELECT), Treffer schon beim Tippen – auch in Titel, Genre, Studio und Beschreibung (Suchdatei von Lumora Sync)
+- Zweite Ansicht „Blades“: jedes System ein eigenes Blatt mit Spieleliste und Cover, L/R wechselt mit Wischklang (abschaltbar unter „Klänge“)
+- Tempo auf der PSP: Grafikchip zeichnet parallel zum Kern, 50-Hz-Spiele im richtigen Tempo, Ton folgt dem 59,94-Hz-Bildschirmtakt, Neo Geo Pocket (RACE, eigener Patch) rund ein Drittel schneller
 - Lumora Sync: schnelles Kopieren auch großer Sammlungen (Prüfsummen-Cache statt Zurücklesen), Cover parallel, Beschreibungen gebündelt; „Problem melden“ verpackt die PSP-Protokolle anonymisiert als ZIP
 
 | ROM-Liste | PSP-Spiele vom Memory Stick |
@@ -74,7 +76,7 @@ Fertig:
 ![Lumora Sync](docs/screenshots/lumora-sync.png)
 
 Als Nächstes:
-- Test auf echter PSP-Hardware (Ton und Geschwindigkeit)
+- Tests auf weiteren PSP-Modellen (1000/Go/Street) vor Version 1.0
 - Atari 2600; Neo Geo frühestens in einer späteren Version (siehe docs/RESEARCH.md)
 - Spielstand-Vorschaubilder, Einstellungen pro Spiel, Kern-Optionen
 - ScreenScraper-Anbindung mit echtem Konto testen

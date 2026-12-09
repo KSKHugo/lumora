@@ -75,7 +75,10 @@ sed -n '1,21p' third_party/cores/handy/lynx/machine.h | sed 's|^// \{0,1\}||' > 
     print "  ${d:t}: $(git -C $d config --get remote.origin.url) @ $(git -C $d rev-parse HEAD)"
   done
   print ""
-  print "Die Kerne werden unverändert verwendet; Lumora verbindet sie mit der eigenen"
+  print "Die Kerne werden im Stand von libretro verwendet. Eigene Änderungen liegen als Patch"
+  print "in third_party/patches/<kern>/ und werden beim Bauen angewendet (derzeit RACE:"
+  print "Warteschleifen überspringen und Tonmischung ohne double, für mehr Tempo auf der"
+  print "PSP). Lumora verbindet die Kerne mit der eigenen"
   print "Hülle (src/, MIT) zu je einer EBOOT pro System."
 } > $L/QUELLCODE.txt
 

@@ -66,13 +66,25 @@ Búsqueda:
   ✕ escribe la letra elegida, □ borra, △ añade un espacio, SELECT vacía
   el campo. Los resultados aparecen mientras escribes; START (o "Ver
   resultados") abre la lista con carátulas, ✕ inicia, △ detalles, ◯ atrás.
-  Se buscan nombres de archivo y títulos de PSP, sin distinguir mayúsculas
-  ni acentos; deben aparecer todas las palabras escritas.
+  Se buscan nombres de archivo y títulos de PSP y, una vez que se ha usado
+  Lumora Sync, también títulos, géneros, estudios y descripciones, sin
+  distinguir mayúsculas ni acentos. Deben aparecer todas las palabras
+  escritas; las coincidencias en el nombre salen primero.
+
+Vista de blades (Ajustes → Vista → Blades):
+  L/R            cambiar de sistema (con sonido de barrido)
+  ↑/↓            elegir juego; ←/→ página a página
+  ✕ △ □          iniciar / detalles / favorito, como en la lista de juegos
+  ↑ al principio de la lista o ↓ al final
+                 fila "Recientes" (←/→ elegir, ✕ iniciar)
+  SELECT         buscar;  START: ajustes;  ◯: salir
 
 Ajustes (START en la pantalla de inicio):
   Idioma         Sistema / Deutsch / English / Español / Français / 日本語.
                  "Sistema" sigue el idioma del sistema de la PSP (alemán, inglés,
                  español, francés, japonés; otros idiomas → inglés).
+  Vista          Clásica (carrusel) o Blades (ver arriba).
+  Sonidos        sonido de barrido al cambiar de sistema, sí/no.
   Iniciar al encender
                  Lumora se inicia solo al encender la PSP (inicio automático,
                  requiere ARK-5). Para ello, Lumora añade por sí mismo su
@@ -97,8 +109,11 @@ LUMORA SYNC (Mac / Windows / Linux)
 -----------------------------------
 Carpeta "Lumora Sync": descarga carátulas, información y descripciones de los
 juegos a la Memory Stick, ordena los juegos arrastrándolos, instala Lumora y
-hace copias de seguridad de las partidas. Requiere Python 3
+hace copias de seguridad de las partidas. También crea el archivo de búsqueda
+con el que la PSP busca en las descripciones. Requiere Python 3
 (https://www.python.org).
+"Informar de un problema" envía, solo si tú quieres, únicamente los registros y
+ajustes de Lumora, sin nombres de usuario ni de unidad; ni imágenes ni juegos.
 
   macOS:   doble clic en "Lumora Sync.command"
            (la primera vez: clic derecho → Abrir)

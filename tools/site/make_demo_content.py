@@ -22,7 +22,22 @@ GAMES = [  # System, Ordner, Test-ROM, Name, Farben, Motiv, Jahr, Genre, Entwick
   "Surfe auf den Wellen des PSP-Menüs. Fiktives Demo-Spiel für die Lumora-Projektseite."),
  ("GAME BOY ADVANCE", "GBA", "lumora-test.gba", "Kristallhöhle", "#14532d", "#a3e635", 4, "2026", "Puzzle", "Lumora Demo Studio", "1",
   "Verschiebe Kristalle, bis das Licht den Ausgang findet. Fiktives Demo-Spiel für die Lumora-Projektseite."),
- ("SUPER NINTENDO", "SNES", None, "", "", "", 0, "", "", "", "", ""),
+ ("SUPER NINTENDO", "SNES", "lumora-test.sfc", "Mondlicht Saga", "#312e81", "#c4b5fd", 3, "2026", "Rollenspiel", "Lumora Demo Studio", "1",
+  "Ein Mondsplitter, vier Gefährten und eine Karte voller Geheimnisse. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("SUPER NINTENDO", "SNES", "lumora-test.sfc", "Raketen-Rallye", "#7f1d1d", "#fbbf24", 2, "2026", "Rennspiel", "Lumora Demo Studio", "1–4",
+  "Rennen auf Asteroiden mit Schwerkraft-Sprüngen. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("SUPER NINTENDO", "SNES", "lumora-test.sfc", "Wolkenburg", "#0c4a6e", "#7dd3fc", 0, "2026", "Plattformer", "Lumora Demo Studio", "2",
+  "Springe von Wolke zu Wolke bis zur Burg im Himmel. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("GAME BOY COLOR", "GB", "lumora-test.gbc", "Taschenzoo", "#065f46", "#fde047", 4, "2026", "Simulation", "Lumora Demo Studio", "1",
+  "Kümmere dich um zwanzig kleine Tiere in deiner Hosentasche. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("GAME BOY COLOR", "GB", "lumora-test.gbc", "Blockfall", "#1e1b4b", "#f472b6", 1, "2026", "Puzzle", "Lumora Demo Studio", "1–2",
+  "Fallende Blöcke, wachsende Türme und ein Rhythmus, der nicht loslässt. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("NES", "NES", "lumora-test.nes", "Ritter Rudi", "#78350f", "#fcd34d", 3, "2026", "Abenteuer", "Lumora Demo Studio", "1",
+  "Ein kleiner Ritter, ein großer Drache und viel zu viele Treppen. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("NES", "NES", "lumora-test.nes", "Pixel Pilot", "#164e63", "#67e8f9", 0, "2026", "Shooter", "Lumora Demo Studio", "2",
+  "Fliege durch acht Welten aus Pixeln und Sternenstaub. Fiktives Demo-Spiel für die Lumora-Projektseite."),
+ ("MASTER SYSTEM", "SMS", "lumora-test.sms", "Küstenkurier", "#134e4a", "#5eead4", 2, "2026", "Action", "Lumora Demo Studio", "1",
+  "Liefere Pakete entlang der Küste, bevor die Flut kommt. Fiktives Demo-Spiel für die Lumora-Projektseite."),
 ]
 
 def render(game, sysname, c1, c2, motif, out):
@@ -47,5 +62,10 @@ for sysname, sid, rom, name, c1, c2, motif, year, genre, dev, players, desc in G
         f"title={name}\nyear={year}\ngenre={genre}\ndeveloper={dev}\npublisher=Lumora-Projekt\nplayers={players}\n"
         f"description={desc}\ndescription_source=Lumora-Projekt (Demo)\ndescription_license=CC BY-SA 4.0\n", encoding="utf-8")
     history.append(f"{sid}\tms0:/LUMORA/ROMS/{sid}/{dst.name}")
-(MS / "LUMORA" / "history.txt").write_text("\n".join(history[:4]) + "\n", encoding="utf-8")
+recent = [h for h in history if "/GBA/" in h][:2] + [h for h in history if "/GBA/" not in h][::3][:3]
+(MS / "LUMORA" / "history.txt").write_text("\n".join(recent) + "\n", encoding="utf-8")
+(MS / "LUMORA" / "favorites.txt").write_text("\n".join(history[i] for i in (0, 1, 6, 9, 11)) + "\n", encoding="utf-8")
+sys.path.insert(0, str(ROOT / "tools/lumora-sync"))
+import lumora_sync   # noqa: E402  Suchdatei, damit die Suche auch Beschreibungen findet
+lumora_sync.write_search_index(MS / "LUMORA")
 print("Demo-Inhalte:", len(history))

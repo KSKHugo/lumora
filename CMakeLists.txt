@@ -1,10 +1,10 @@
 # Lumora – All-in-One-Emulator für die PSP
 # Bauen:  psp-cmake -B build -S . && cmake --build build -j
 cmake_minimum_required(VERSION 3.16)
-project(lumora VERSION 0.1.0 LANGUAGES C CXX)
+project(lumora VERSION 0.9.0 LANGUAGES C CXX)
 
-# PSP-Versionsformat für PARAM.SFO (APP_VER): 0.1.0 → 00.10
-set(LUMORA_APP_VER "00.10")
+# PSP-Versionsformat für PARAM.SFO (APP_VER): 0.9.0 → 00.90
+set(LUMORA_APP_VER "00.90")
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_EXTENSIONS ON)

@@ -68,15 +68,27 @@ Recherche :
   ✕ saisit la lettre choisie, □ efface, △ ajoute une espace, SELECT vide
   le champ. Les résultats s’affichent pendant la saisie ; START (ou « Voir
   les résultats ») ouvre la liste avec jaquettes, ✕ lance, △ détails,
-  ◯ retour. Lumora cherche dans les noms de fichiers et les titres PSP, sans
-  tenir compte des majuscules ni des accents ; tous les mots saisis doivent
-  figurer.
+  ◯ retour. Lumora cherche dans les noms de fichiers et les titres PSP et,
+  une fois Lumora Sync utilisé, aussi dans les titres, genres, studios et
+  descriptions, sans tenir compte des majuscules ni des accents. Tous les
+  mots saisis doivent figurer ; les correspondances dans le nom passent en
+  premier.
+
+Vue blades (Réglages → Affichage → Blades) :
+  L/R            changer de système (avec un son de glissement)
+  ↑/↓            choisir un jeu ; ←/→ page par page
+  ✕ △ □          lancer / détails / favori, comme dans la liste des jeux
+  ↑ en haut de la liste ou ↓ en bas
+                 ligne « Récents » (←/→ choisir, ✕ lancer)
+  SELECT         recherche ;  START : réglages ;  ◯ : quitter
 
 Réglages (START sur l’écran d’accueil) :
   Langue         Système / Deutsch / English / Español / Français / 日本語.
                  « Système » suit la langue système de la PSP (allemand,
                  anglais, espagnol, français, japonais ; autres langues →
                  anglais).
+  Affichage      Classique (carrousel) ou Blades (voir ci-dessus).
+  Sons           son de glissement au changement de système, oui/non.
   Lancer au démarrage
                  Lumora se lance automatiquement à l’allumage de la PSP
                  (démarrage auto, nécessite ARK-5). Pour cela, Lumora ajoute
@@ -101,7 +113,11 @@ LUMORA SYNC (Mac / Windows / Linux)
 -----------------------------------
 Dossier « Lumora Sync » : télécharge jaquettes, infos et descriptions des jeux
 sur le Memory Stick, range les jeux par glisser-déposer, installe Lumora et
-sauvegarde vos parties. Nécessite Python 3 (https://www.python.org).
+sauvegarde vos parties. Il crée aussi le fichier de recherche grâce auquel la
+PSP cherche dans les descriptions. Nécessite Python 3 (https://www.python.org).
+« Signaler un problème » n’envoie, et seulement si vous le voulez, que les
+journaux et réglages de Lumora, sans noms d’utilisateur ni de lecteur ; aucune
+image, aucun jeu.
 
   macOS :  double-cliquez sur « Lumora Sync.command »
            (la première fois : clic droit → Ouvrir)

@@ -2487,6 +2487,37 @@ int main(int argc, char *argv[])
         static const InputStep cross_script[] = { { 60, 61, PSP_CTRL_CROSS } };
         /* Variante "blades": Blade-Ansicht (nur für diesen Lauf), Blätter wechseln, Liste, Details */
         int blades = txt && n >= 6 && memcmp(txt, "blades", 6) == 0;
+        /* Varianten "shots" und "shots2": feste Abläufe für die Screenshots der Projektseite
+         * (tools/site/README). Zwischen den Schritten bleibt jede Ansicht einige Sekunden stehen. */
+        int shots2 = txt && n >= 6 && memcmp(txt, "shots2", 6) == 0;
+        int shots = !shots2 && txt && n >= 5 && memcmp(txt, "shots", 5) == 0;
+        static const InputStep shots_script[] = {
+            { 240, 241, PSP_CTRL_CROSS }, { 300, 301, PSP_CTRL_DOWN },          /* Liste: 2. Spiel */
+            { 540, 541, PSP_CTRL_TRIANGLE },                                    /* Details */
+            { 800, 801, PSP_CTRL_CIRCLE }, { 840, 841, PSP_CTRL_CIRCLE },
+            { 900, 901, PSP_CTRL_LEFT }, { 930, 931, PSP_CTRL_LEFT },           /* → PSP */
+            { 1000, 1001, PSP_CTRL_CROSS },                                     /* PSP-Spiele */
+            { 1260, 1261, PSP_CTRL_CIRCLE },
+            { 1320, 1321, PSP_CTRL_TRIANGLE },                                  /* Suche */
+            { 1380, 1381, PSP_CTRL_DOWN },                                      /* A → K */
+            { 1395, 1396, PSP_CTRL_RIGHT }, { 1410, 1411, PSP_CTRL_RIGHT }, { 1425, 1426, PSP_CTRL_RIGHT },
+            { 1440, 1441, PSP_CTRL_RIGHT }, { 1455, 1456, PSP_CTRL_RIGHT }, { 1470, 1471, PSP_CTRL_RIGHT },
+            { 1485, 1486, PSP_CTRL_RIGHT }, { 1500, 1501, PSP_CTRL_CROSS },     /* R */
+            { 1530, 1531, PSP_CTRL_UP }, { 1545, 1546, PSP_CTRL_LEFT }, { 1560, 1561, PSP_CTRL_LEFT },
+            { 1575, 1576, PSP_CTRL_LEFT }, { 1590, 1591, PSP_CTRL_CROSS },     /* E */
+            { 1620, 1621, PSP_CTRL_DOWN }, { 1635, 1636, PSP_CTRL_LEFT },
+            { 1650, 1651, PSP_CTRL_CROSS }, { 1680, 1681, PSP_CTRL_CROSS },     /* N N */
+            { 1860, 1861, PSP_CTRL_START },                                     /* Ergebnisse */
+        };
+        static const InputStep shots2_script[] = {
+            { 300, 301, PSP_CTRL_UP },                                          /* Zuletzt gespielt */
+            { 330, 331, PSP_CTRL_RIGHT },
+            { 540, 541, PSP_CTRL_CIRCLE },
+            { 600, 601, PSP_CTRL_RTRIGGER }, { 640, 641, PSP_CTRL_RTRIGGER },  /* GBA → GB → NES */
+            { 680, 681, PSP_CTRL_RTRIGGER },                                    /* → SNES */
+            { 960, 961, PSP_CTRL_START },                                       /* Einstellungen */
+            { 990, 991, PSP_CTRL_DOWN }, { 1005, 1006, PSP_CTRL_DOWN },         /* → Klänge */
+        };
         static const InputStep blades_script[] = {
             { 120, 121, PSP_CTRL_RTRIGGER },                           /* GBA → GB */
             { 240, 241, PSP_CTRL_UP },                                 /* über dem ersten Spiel: */
@@ -2532,6 +2563,22 @@ int main(int argc, char *argv[])
         sceIoRemove(LUMORA_ROOT "/launcher-selftest");
         if (cross) {
             lm_input_set_script(cross_script, 1);
+        } else if (shots || shots2) {
+            if (shots)
+                lm_input_set_script(shots_script, sizeof(shots_script) / sizeof(shots_script[0]));
+            else
+                lm_input_set_script(shots2_script, sizeof(shots2_script) / sizeof(shots2_script[0]));
+            s_blades = shots2;
+            s_search_mode = 0;
+            s_query[0] = 0;
+            st.screen = SCR_HOME;
+            st.sys = SYS_DEFAULT;
+            st.row = 0;
+            s_anim = (float)SYS_DEFAULT;
+            if (shots2) {
+                blade_load();
+                s_blade_anim = (float)SYS_DEFAULT;
+            }
         } else if (blades) {
             lm_input_set_script(blades_script, sizeof(blades_script) / sizeof(blades_script[0]));
             s_blades = 1;

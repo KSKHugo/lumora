@@ -66,13 +66,24 @@ Search:
   ✕ types the selected letter, □ deletes, △ adds a space, SELECT clears
   the field. Matches appear while you type; START (or "Show results")
   opens the list with covers, ✕ starts, △ details, ◯ back. Lumora searches
-  file names and PSP titles, ignoring case and accents; every word you
-  type has to match.
+  file names and PSP titles and – once Lumora Sync has run – also titles,
+  genres, studios and descriptions, ignoring case and accents. Every word
+  you type has to match; name matches come first.
+
+Blade view (Settings → View → Blades):
+  L/R            switch system (with a swoosh)
+  ↑/↓            choose a game; ←/→ page by page
+  ✕ △ □          start / details / favorite, as in the game list
+  ↑ at the top of the list or ↓ at the end
+                 "Recently played" row (←/→ choose, ✕ start)
+  SELECT         search;  START: settings;  ◯: quit
 
 Settings (START on the home screen):
   Language       System / Deutsch / English / Español / Français / 日本語.
                  "System" follows the PSP's system language (German, English,
                  Spanish, French, Japanese; other languages → English).
+  View           Classic (carousel) or Blades (see above).
+  Sounds         swoosh when switching systems on/off.
   Start when PSP turns on
                  Lumora starts automatically when you switch on the PSP
                  (autostart, requires ARK-5). For this, Lumora itself adds its
@@ -97,7 +108,10 @@ LUMORA SYNC (Mac / Windows / Linux)
 -----------------------------------
 Folder "Lumora Sync": downloads covers, game info and descriptions to the Memory
 Stick, sorts games in via drag & drop, installs Lumora and backs up your saves.
+It also writes the search file that lets the PSP search descriptions.
 Requires Python 3 (https://www.python.org).
+"Report a problem" sends, only if you want, nothing but Lumora's logs and
+settings, with user and drive names removed – no pictures, no games.
 
   macOS:   double-click "Lumora Sync.command"
            (the first time: right-click → Open)
