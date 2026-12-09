@@ -325,7 +325,7 @@ static void update_aspect(void)
  * nicht in ihrem eigenen: Ein Neo Geo Pocket (60,25 Hz) liefert dann 0,5 % weniger Ton pro Sekunde,
  * als die Ausgabe verbraucht. Das ist mehr, als die Ratenanpassung in audio.c (±0,5 %) ausgleicht –
  * der Puffer stand ständig kurz vor leer, der Kern ließ Bilder aus und der Ton setzte aus, obwohl
- * genug Rechenzeit blieb (PSP, Metal Slug: 14 % der Bilder ausgelassen, 646 Aussetzer in 13 min).
+ * genug Rechenzeit blieb (PSP, Neo-Geo-Pocket-Spiel: 14 % der Bilder ausgelassen, 646 Aussetzer in 13 min).
  * Daher die Rate um das Verhältnis Bildschirm/Spiel umrechnen, wie RetroArch es tut; die Tonhöhe
  * ändert sich dabei um höchstens wenige Prozent. Weit abweichende Bildraten (z. B. 75 Hz) bleiben
  * unverändert. */

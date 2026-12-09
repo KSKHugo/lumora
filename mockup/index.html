@@ -282,37 +282,37 @@ const SYSTEMS = [
   {k:"lynx", n:"Atari Lynx",           full:"Atari Lynx",         logo:L("systems/lynx.svg"),  c:["#5a3a12","#1c1105"], count:5,  core:"Handy"},
   {k:"a26",  n:"Atari 2600",           full:"Atari 2600",         logo:L("systems/atari2600.svg"), c:["#7a2a12","#2a0d05"], count:40, core:"TIA (libretro)"},
 ];
-const GAMES = {
-  snes:[["A Link to the Past",1992,"Action-Adventure","Nintendo",1,"Link reist zwischen Licht- und Schattenwelt, um Hyrule von Agahnim und Ganon zu befreien. Zwölf Dungeons, unzählige Geheimnisse und eines der einflussreichsten Spieldesigns der 16-Bit-Ära."],
-        ["Chrono Trigger",1995,"JRPG","Square",1,"Eine Zeitreise über Jahrmillionen: Crono und seine Freunde wollen eine Katastrophe verhindern. Kämpfe ohne Zufallsbildschirm, Kombo-Techniken und über ein Dutzend Enden."],
-        ["Contra III",1992,"Run & Gun","Konami",0,"Zwei Soldaten gegen eine Alien-Invasion – in Seitenansicht und Draufsicht, mit Mode-7-Effekten und kooperativem Zwei-Spieler-Modus."],
-        ["Donkey Kong Country",1994,"Plattformer","Rare",0,"Vorgerenderte 3D-Grafik auf dem SNES: Donkey und Diddy holen sich ihren Bananenvorrat von King K. Rool zurück."],
-        ["F-Zero",1990,"Rennspiel","Nintendo",0,"Futuristische Gleiter, Mode-7-Strecken und rasantes Tempo – der Startschuss für das Genre der Anti-Schwerkraft-Rennspiele."],
-        ["Final Fantasy VI",1994,"JRPG","Square",1,"Ein Ensemble aus vierzehn spielbaren Figuren stellt sich einem Imperium, das Magie zur Waffe gemacht hat. Gilt als Höhepunkt der 2D-Rollenspiele."],
-        ["Secret of Mana",1993,"Action-RPG","Square",0,"Echtzeit-Kämpfe mit Ringmenü und Drei-Spieler-Koop – das Abenteuer um das Mana-Schwert."],
-        ["Super Mario Kart",1992,"Rennspiel","Nintendo",0,"Der Beginn einer Serie: acht Fahrer, Items und der Battle-Modus im geteilten Bildschirm."],
-        ["Super Mario World",1990,"Plattformer","Nintendo",1,"Mario und Yoshi erkunden Dinosaur Land: 96 Ausgänge, Geheimwege und die Sternenstraße."],
-        ["Super Metroid",1994,"Action-Adventure","Nintendo",1,"Samus Aran kehrt nach Zebes zurück, um eine gestohlene Metroid-Larve zu retten. Offene Welt, Fähigkeiten freischalten und eine Atmosphäre, die bis heute Maßstäbe setzt."],
-        ["Super Punch-Out!!",1994,"Sport","Nintendo",0,"Boxen mit Mustererkennung: Jeder Gegner hat seine eigenen Angriffe und Schwächen."],
-        ["Yoshi's Island",1995,"Plattformer","Nintendo",0,"Yoshi trägt Baby Mario durch handgezeichnete Welten – mit Eierwürfen und dem Super-FX2-Chip."]],
+const GAMES = {   /* nur erfundene Spiele – keine echten Titel */
+  snes:[["Aschenfeuer",1993,"Action-RPG","Lumora Demo Studio",1,"Ein Funke aus der Asche eines alten Vulkans weckt eine vergessene Magie. Echtzeit-Kämpfe mit Ringmenü. Fiktives Demo-Spiel."],
+        ["Bergbahn Bruno",1992,"Puzzle","Lumora Demo Studio",1,"Bruno baut Gleise über Schluchten und Gipfel, bevor der nächste Zug kommt. Fiktives Demo-Spiel."],
+        ["Donnerwacht",1992,"Run & Gun","Lumora Demo Studio",0,"Zwei Wächter gegen eine Gewitterarmee – in Seitenansicht und Draufsicht, auch zu zweit. Fiktives Demo-Spiel."],
+        ["Funkenflug",1994,"Plattformer","Lumora Demo Studio",0,"Ein kleiner Funke hüpft durch eine Schmiede voller Zahnräder und Blasebälge. Fiktives Demo-Spiel."],
+        ["Glutstein-Chroniken",1995,"Rollenspiel","Lumora Demo Studio",0,"Vierzehn Gefährten, ein zerbrochenes Reich und ein Stein, der die Zeit verbiegt. Fiktives Demo-Spiel."],
+        ["Kometenjagd",1990,"Rennspiel","Lumora Demo Studio",1,"Gleiter im Schweif eines Kometen: Wer zu langsam ist, verglüht. Fiktives Demo-Spiel."],
+        ["Mondlicht Saga",1994,"Rollenspiel","Lumora Demo Studio",0,"Ein Mondsplitter, vier Gefährten und eine Karte voller Geheimnisse. Fiktives Demo-Spiel."],
+        ["Nebelturm",1993,"Abenteuer","Lumora Demo Studio",0,"Ein Turm, der jede Nacht ein Stockwerk wächst – und oben wartet ein Rätsel. Fiktives Demo-Spiel."],
+        ["Raketen-Rallye",1992,"Rennspiel","Lumora Demo Studio",1,"Rennen auf Asteroiden mit Schwerkraft-Sprüngen und geteiltem Bildschirm. Fiktives Demo-Spiel."],
+        ["Sternenbrücke",1994,"Action-Adventure","Lumora Demo Studio",1,"Eine Forscherin kehrt zu einer verlassenen Raumstation zurück. Offene Welt, neue Fähigkeiten und eine Atmosphäre zwischen Stille und Sternenlicht. Fiktives Demo-Spiel."],
+        ["Wolkenburg",1994,"Plattformer","Lumora Demo Studio",0,"Springe von Wolke zu Wolke bis zur Burg im Himmel. Fiktives Demo-Spiel."],
+        ["Zahnrad-Zirkus",1995,"Plattformer","Lumora Demo Studio",0,"Ein Uhrwerk-Zirkus auf Tournee: Jede Manege ist ein neues Kunststück. Fiktives Demo-Spiel."]],
 };
 const GENERIC = {
-  gba:["Advance Wars","Castlevania: Aria of Sorrow","F-Zero: Maximum Velocity","Golden Sun","Metroid Fusion","The Minish Cap"],
-  md:["Gunstar Heroes","Phantasy Star IV","Shinobi III","Sonic the Hedgehog 2","Streets of Rage 2"],
-  neo:["Blazing Star","Garou: Mark of the Wolves","Metal Slug","Samurai Shodown II","The King of Fighters '98"],
-  gbc:["Link's Awakening DX","Pokémon Kristall","Shantae","Wario Land 3"],
-  nes:["Castlevania","Mega Man 2","Super Mario Bros. 3","The Legend of Zelda"],
-  ps1:["Castlevania: SotN","Final Fantasy VII","Metal Gear Solid","Spyro the Dragon"],
+  gba:["Kristallhöhle","Neon Drift","Pixel Tempel","Sternenfänger","Turbo Taube","Wellenreiter"],
+  md:["Blitzbote","Eisenfaust","Hafenlichter","Klingenwind","Stahlregen"],
+  neo:["Arkadenkönig","Donnerfaust","Feuerkranich","Klingenduell","Panzerfront"],
+  gbc:["Blockfall","Leuchtkäfer","Taschenzoo","Wirbelwind"],
+  nes:["Burgsturm","Höhlenhüpfer","Pixel Pilot","Ritter Rudi"],
+  ps1:["Drachenflug","Kristallkrone","Nachtfalter","Schattenagent"],
 };
 const RECENT = [["snes",9],["gba",4],["md",3],["neo",2],["gbc",0],["psp",0]];
-const PSPGAMES = [
-  {t:"Monster Hunter Freedom Unite",id:"ULES01213",f:"CSO",sz:"682 MB",dir:"ms0:/ISO",c:["#5a2a0c","#e0a84b"],last:"Gestern",saves:4},
-  {t:"Crisis Core: Final Fantasy VII",id:"ULES01044",f:"ISO",sz:"1,6 GB",dir:"ms0:/ISO",c:["#0c1a2e","#5fa8d3"],last:"Mo.",saves:2},
-  {t:"Persona 3 Portable",id:"ULES01523",f:"CSO",sz:"1,1 GB",dir:"ms0:/ISO",c:["#0b3d91","#4fb3ff"],last:"Vor 2 Wochen",saves:3},
-  {t:"Patapon",id:"UCES00995",f:"ISO",sz:"412 MB",dir:"ms0:/ISO",c:["#1a1a1a","#d6312f"],last:"Okt. 2026",saves:1},
-  {t:"LocoRoco",id:"UCES00304",f:"PSN · EBOOT",sz:"96 MB",dir:"ms0:/PSP/GAME",c:["#ff8a00","#ffd23f"],last:"–",saves:0},
-  {t:"Lumines",id:"ULES00043",f:"CSO",sz:"198 MB",dir:"ms0:/ISO",c:["#0d0d14","#ff3cac"],last:"Sep. 2026",saves:1},
-  {t:"Final Fantasy VII",id:"SCES00867",f:"PS1 · EBOOT",sz:"612 MB",dir:"ms0:/PSP/GAME",c:["#0b1d3a","#7aa6d6"],last:"Aug. 2026",saves:2,ps1:1},
+const PSPGAMES = [   /* erfundene Titel und Kennungen */
+  {t:"Himmelsjäger",id:"LMRT10001",f:"CSO",sz:"682 MB",dir:"ms0:/ISO",c:["#5a2a0c","#e0a84b"],last:"Gestern",saves:4},
+  {t:"Sternenwacht Taktik",id:"LMRT10002",f:"ISO",sz:"1,6 GB",dir:"ms0:/ISO",c:["#0c1a2e","#5fa8d3"],last:"Mo.",saves:2},
+  {t:"Mitternachtsakademie",id:"LMRT10003",f:"CSO",sz:"1,1 GB",dir:"ms0:/ISO",c:["#0b3d91","#4fb3ff"],last:"Vor 2 Wochen",saves:3},
+  {t:"Trommelkrieger",id:"LMRT10004",f:"ISO",sz:"412 MB",dir:"ms0:/ISO",c:["#1a1a1a","#d6312f"],last:"Okt. 2026",saves:1},
+  {t:"Kugelkönig",id:"LMRT10005",f:"PSN · EBOOT",sz:"96 MB",dir:"ms0:/PSP/GAME",c:["#ff8a00","#ffd23f"],last:"–",saves:0},
+  {t:"Lichtblöcke",id:"LMRT10006",f:"CSO",sz:"198 MB",dir:"ms0:/ISO",c:["#0d0d14","#ff3cac"],last:"Sep. 2026",saves:1},
+  {t:"Nachtfalter",id:"LMRT10007",f:"PS1 · EBOOT",sz:"612 MB",dir:"ms0:/PSP/GAME",c:["#0b1d3a","#7aa6d6"],last:"Aug. 2026",saves:2,ps1:1},
 ];
 
 /* ======================= ART ======================= */
@@ -369,7 +369,7 @@ const VIEWS = [
     return `${waves(s.c[0],s.c[1])}${status()}
       <div class="car">${tiles}</div>
       <div class="info"><h3>${s.full}</h3><p>${s.count} ${s.k==="psp"?"Spiele auf dem Memory Stick":"Spiele"} · ${s.core}</p></div>
-      <div class="recent"><div class="cont">${cover("Super Metroid","snes","--fs:5.5px")}<div><span>Weiterspielen</span><b>Super Metroid</b><span>Schnellspeicher · heute 20:12</span></div></div>${rec}</div>
+      <div class="recent"><div class="cont">${cover("Sternenbrücke","snes","--fs:5.5px")}<div><span>Weiterspielen</span><b>Sternenbrücke</b><span>Schnellspeicher · heute 20:12</span></div></div>${rec}</div>
       ${hints(G.x+"Öffnen",G.t+"Optionen","|",'<span class="pill">START</span>Einstellungen','<span class="pill">SELECT</span>Suche')}`;
   },
   key(k){ if(k==="left")S.sys=(S.sys-1+SYSTEMS.length)%SYSTEMS.length; if(k==="right")S.sys=(S.sys+1)%SYSTEMS.length;
@@ -431,7 +431,7 @@ const VIEWS = [
   render(){
     const items=[["Fortsetzen","M8 5v14l11-7z"],["Schnellspeichern","M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8"],["Schnell laden","M12 3v12M7 10l5 5 5-5M5 21h14"],["Spielstände …","M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"],["Bildschirm","M3 4h18v12H3zM8 20h8M12 16v4"],["Steuerung","M6 11h4M8 9v4M15 12h.01M18 10h.01M4 6h16v12H4z"],["Cheats","M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"],["Zurück zu Lumora","M19 12H5M12 19l-7-7 7-7"]];
     return `<div class="wallpaper">${scene(1)}</div><div class="pause"></div>
-      <div class="ptitle"><img src="../assets/brand/lumora-mark.svg" style="height:11px" alt=""><b>Super Metroid</b><span>· Super Nintendo · Snes9x 2005</span><span style="flex:1"></span><span>Spielzeit 6:41 h</span></div>
+      <div class="ptitle"><img src="../assets/brand/lumora-mark.svg" style="height:11px" alt=""><b>Sternenbrücke</b><span>· Super Nintendo · Snes9x 2005</span><span style="flex:1"></span><span>Spielzeit 6:41 h</span></div>
       <div class="pmenu">${items.map((it,i)=>`<div class="pi${S.pause===i?" sel":""}"><svg viewBox="0 0 24 24"><path d="${it[1]}"/></svg>${it[0]}</div>`).join("")}</div>
       <div class="pprev"><div class="big">${scene(S.pause%3)}</div><div class="row">${[0,1,2,3].map(i=>`<div class="${i===S.pause%4?"on":""}">${scene(i)}</div>`).join("")}</div></div>
       <div class="perf">60 fps · 333 MHz · Akku 82 % (≈ 3 h 10 min)</div>

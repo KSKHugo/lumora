@@ -168,8 +168,8 @@ ARTICLE_END = re.compile(r"^(.*), (The|A|An|Der|Die|Das|Le|La|Les|El|Los)$")
 
 
 def wiki_title(title: str) -> str:
-    """No-Intro-Schreibweise → Wikipedia: „Castlevania - Aria of Sorrow“ → „Castlevania: Aria of Sorrow“,
-    „Cat in the Hat, The“ → „The Cat in the Hat“."""
+    """No-Intro-Schreibweise → Wikipedia: „Sternenbrücke - Die Rückkehr“ → „Sternenbrücke: Die Rückkehr“,
+    „Lighthouse Keeper, The“ → „The Lighthouse Keeper“ (erfundene Beispiele)."""
     m = ARTICLE_END.match(title)
     if m:
         title = f"{m.group(2)} {m.group(1)}"
@@ -527,7 +527,7 @@ def cache_for(root: pathlib.Path) -> CrcCache:
 
 
 def clean_title(name: str) -> str:
-    """'Super Metroid (Japan, USA) (En,Ja)' → 'Super Metroid'"""
+    """'Sternenbrücke (Japan, USA) (En,Ja)' → 'Sternenbrücke' (erfundenes Beispiel)"""
     t = re.sub(r"\s*[\(\[].*?[\)\]]", "", name).strip()
     return t or name
 

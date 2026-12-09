@@ -37,17 +37,19 @@ Auf der PSP gibt es für fast jede klassische Konsole einen guten Emulator – a
 | PC Engine | WonderSwan | Atari Lynx | Atari 2600 (geplant) |
 | PSP (ISO/CSO/PSN) | PlayStation 1 (POPS) | | |
 
-## Mockup
+## Screenshots
 
-Ursprüngliches interaktives Mockup der PSP-Oberfläche in Originalauflösung (480 × 272): [`mockup/index.html`](mockup/index.html). Bedienung mit Pfeiltasten, Enter (✕), Esc (◯) und Leertaste (START).
+Echte Aufnahmen aus PPSSPP mit erfundenen Demo-Spielen.
 
 | Spieleliste | Spieldetails |
 |---|---|
-| ![Spieleliste](docs/screenshots/view2.png) | ![Details](docs/screenshots/view3.png) |
+| ![Spieleliste](docs/screenshots/list.jpg) | ![Details](docs/screenshots/detail.jpg) |
+| **Blade-Ansicht** | **Suche über alle Systeme** |
+| ![Blades](docs/screenshots/blades.jpg) | ![Suche](docs/screenshots/search.jpg) |
 | **PSP-Spiele vom Memory Stick** | **Pause-Menü** |
-| ![Memory Stick](docs/screenshots/view4.png) | ![Pause](docs/screenshots/view5.png) |
-| **Einstellungen** | **Lumora Sync (Mac/PC)** |
-| ![Einstellungen](docs/screenshots/view6.png) | ![Sync](docs/screenshots/view7.png) |
+| ![Memory Stick](docs/screenshots/psp.jpg) | ![Pause](docs/screenshots/pause.jpg) |
+
+Das ursprüngliche interaktive Mockup der Oberfläche (480 × 272) liegt in [`mockup/index.html`](mockup/index.html). Bedienung mit Pfeiltasten, Enter (✕), Esc (◯) und Leertaste (START).
 
 ## Stand
 
@@ -73,7 +75,7 @@ Fertig:
 |---|---|
 | ![ROM-Liste](docs/screenshots/psp-romliste.jpg) | ![PSP-Spiele](docs/screenshots/psp-memorystick.jpg) |
 
-![Lumora Sync](docs/screenshots/lumora-sync.png)
+![Lumora Sync](docs/screenshots/sync.jpg)
 
 Als Nächstes:
 - Tests auf weiteren PSP-Modellen (1000/Go/Street) vor Version 1.0
