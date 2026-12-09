@@ -163,7 +163,7 @@ code { font-family: var(--mono); font-size: .9em; background: rgba(255,255,255,.
 @keyframes hint { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
 
 /* ------------------------------------------------------------------ Tour */
-.tour { height: 560vh; background: var(--bg); }
+.tour { height: 760vh; background: var(--bg); }
 .tour .sticky { display: grid; align-items: center; }
 .tour-grid {
   width: min(1240px, 100% - 32px); margin: var(--nav-h) auto 0;
@@ -296,6 +296,22 @@ code { font-family: var(--mono); font-size: .9em; background: rgba(255,255,255,.
 .specs > div { padding: 26px; border-radius: 22px; border: 1px solid var(--line); background: rgba(5,6,15,.6); }
 .specs h4 { font-size: 18px; margin-bottom: 12px; }
 .specs ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; display: grid; gap: 6px; }
+
+/* ------------------------------------------------------------------ Spenden */
+.support { padding: 4vh 0 16vh; }
+.support-card {
+  max-width: 760px; margin-inline: auto; text-align: center; padding: clamp(32px, 5vw, 56px);
+  border-radius: 28px; border: 1px solid var(--line);
+  background: radial-gradient(120% 90% at 50% 0%, rgba(244,114,182,.14), rgba(139,92,246,.06) 45%, rgba(255,255,255,.02));
+  display: grid; justify-items: center; gap: 14px;
+}
+.support-card h2 { font-size: clamp(30px, 4.4vw, 48px); letter-spacing: -.02em; }
+.support-card .lead { margin-inline: auto; }
+.support-heart { font-size: 34px; line-height: 1; color: #f472b6; filter: drop-shadow(0 6px 24px rgba(244,114,182,.55)); }
+.btn-paypal { background: #ffc439; border: 0; color: #111827; font-weight: 700; box-shadow: 0 10px 40px -12px rgba(255,196,57,.7); }
+.btn-paypal:hover { background: #ffcf5c; color: #111827; }
+.btn-paypal svg { color: #003087; }
+.support-note { font-size: 14px; color: var(--muted); opacity: .8; }
 
 /* ------------------------------------------------------------------ Footer */
 .footer { border-top: 1px solid var(--line); padding: 48px 0 60px; color: var(--muted); font-size: 13px; }

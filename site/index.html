@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#05060f">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Lumora – Elf Konsolen. Eine PSP.">
-<meta property="og:description" content="Open-Source-All-in-One-Emulator für die PSP. Version 0.1 kommt bald.">
+<meta property="og:description" content="Open-Source-All-in-One-Emulator für die PSP. Version 0.9 kommt bald.">
 <meta property="og:image" content="https://kskhugo.github.io/lumora/img/start-1200.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/lumora-mark.svg" type="image/svg+xml">
@@ -48,6 +48,7 @@
     <a href="#sync" data-i18n="nav.sync">Sync</a>
     <a href="#tech" data-i18n="nav.tech">Technik</a>
     <a href="#release" data-i18n="nav.release">Release</a>
+    <a href="#support" data-i18n="nav.support">Spenden</a>
   </nav>
   <div class="nav-right">
     <div class="lang" role="group" aria-label="Sprache / Language">
@@ -83,7 +84,7 @@
   <div class="sticky">
     <div class="hero-bg" aria-hidden="true"></div>
     <div class="hero-copy">
-      <p class="eyebrow"><span class="pill" data-i18n="hero.eyebrow">Version 0.1 · bald verfügbar</span></p>
+      <p class="eyebrow"><span class="pill" data-i18n="hero.eyebrow">Version 0.9 · bald verfügbar</span></p>
       <h1 data-i18n="hero.title">Elf Konsolen.<br><span class="grad">Eine PSP.</span></h1>
       <p class="lead" data-i18n="hero.lead">Lumora verwandelt deine PSP in die Retro-Konsole, die sie immer sein wollte. Ein Startmenü für GBA, SNES, Mega Drive &amp; Co. – mit Covern, Infos und deinen PSP-Spielen.</p>
     </div>
@@ -159,7 +160,7 @@
     </div>
 
     <div class="hero-outro">
-      <p class="eyebrow" data-i18n="hero.outroEyebrow">Lumora 0.1</p>
+      <p class="eyebrow" data-i18n="hero.outroEyebrow">Lumora 0.9</p>
       <h2 data-i18n="hero.outro">Das ist dein neues<br><span class="grad">Startmenü.</span></h2>
     </div>
 
@@ -168,7 +169,7 @@
 </section>
 
 <!-- ============================================================ TOUR -->
-<section class="tour" id="tour" data-scene data-steps="5">
+<section class="tour" id="tour" data-scene data-steps="7">
   <div class="sticky">
     <div class="tour-grid">
       <div class="tour-text">
@@ -179,21 +180,31 @@
         </article>
         <article class="step">
           <p class="step-num">02</p>
+          <h3 data-i18n="tour.blades.t">Oder lieber Blades?</h3>
+          <p data-i18n="tour.blades.d">In den Einstellungen wird aus dem Karussell die Blade-Ansicht: Jedes System ist ein eigenes Blatt mit Spieleliste und Cover. L/R blättert um – mit einem kurzen Wischklang –, und „Zuletzt gespielt“ bleibt unten mit einem Druck erreichbar.</p>
+        </article>
+        <article class="step">
+          <p class="step-num">03</p>
           <h3 data-i18n="tour.2.t">Cover und Infos. Von allein.</h3>
           <p data-i18n="tour.2.d">Jedes Spiel mit Cover, Jahr, Genre, Studio und Spielerzahl. Lumora Sync erkennt deine Spiele per Prüfsumme und legt alles an.</p>
         </article>
         <article class="step">
-          <p class="step-num">03</p>
+          <p class="step-num">04</p>
           <h3 data-i18n="tour.3.t">Mehr als ein Dateiname.</h3>
           <p data-i18n="tour.3.d">Mit △ öffnest du die Detailansicht: großes Cover, Beschreibung und alles Wissenswerte – direkt auf der PSP.</p>
         </article>
         <article class="step">
-          <p class="step-num">04</p>
+          <p class="step-num">05</p>
+          <h3 data-i18n="tour.search.t">Finden, nicht suchen.</h3>
+          <p data-i18n="tour.search.d">Die Suche geht über alle Systeme und schaut nicht nur in die Namen, sondern auch in Genre, Studio und Beschreibung. „Renn“ findet so jedes Rennspiel – auch wenn es „Raketen-Rallye“ heißt.</p>
+        </article>
+        <article class="step">
+          <p class="step-num">06</p>
           <h3 data-i18n="tour.4.t">Deine PSP-Spiele gehören dazu.</h3>
           <p data-i18n="tour.4.d">ISOs, CSOs, PSN-Titel, PS1-Klassiker und Homebrew – mit Icon und Hintergrundbild aus dem Spiel. Gestartet wird über deine Custom Firmware.</p>
         </article>
         <article class="step">
-          <p class="step-num">05</p>
+          <p class="step-num">07</p>
           <h3 data-i18n="tour.5.t">SELECT + START. Alles im Griff.</h3>
           <p data-i18n="tour.5.d">Das Pause-Menü liegt über jedem Spiel: zehn Speicherplätze, Bildformat, Filter, Neustart und zurück zu Lumora.</p>
         </article>
@@ -201,12 +212,14 @@
       <div class="tour-screen">
         <div class="frame">
           <img class="is-active" src="img/start.jpg" srcset="img/start-1200.jpg 1200w, img/start.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Lumora-Startbildschirm mit Systemkarussell" data-i18n-alt="tour.1.alt" width="2880" height="1632" loading="lazy" decoding="async">
-          <img src="img/list.jpg" srcset="img/list-1200.jpg 1200w, img/list.jpg 2400w" sizes="(max-width: 900px) 100vw, 62vw" alt="Spieleliste mit Cover und Infos" data-i18n-alt="tour.2.alt" width="2400" height="1360" loading="lazy" decoding="async">
-          <img src="img/detail.jpg" srcset="img/detail-1200.jpg 1200w, img/detail.jpg 2400w" sizes="(max-width: 900px) 100vw, 62vw" alt="Detailansicht mit Beschreibung" data-i18n-alt="tour.3.alt" width="2400" height="1360" loading="lazy" decoding="async">
-          <img src="img/psp.jpg" srcset="img/psp-1200.jpg 1200w, img/psp.jpg 2400w" sizes="(max-width: 900px) 100vw, 62vw" alt="PSP-Spiele mit Kategorien PSP, PS1 und Homebrew" data-i18n-alt="tour.4.alt" width="2400" height="1360" loading="lazy" decoding="async">
+          <img src="img/blades.jpg" srcset="img/blades-1200.jpg 1200w, img/blades.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Blade-Ansicht: jedes System ein eigenes Blatt mit Spieleliste und Cover" data-i18n-alt="tour.blades.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img src="img/list.jpg" srcset="img/list-1200.jpg 1200w, img/list.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Spieleliste mit Cover und Infos" data-i18n-alt="tour.2.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img src="img/detail.jpg" srcset="img/detail-1200.jpg 1200w, img/detail.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Detailansicht mit Beschreibung" data-i18n-alt="tour.3.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img src="img/search.jpg" srcset="img/search-1200.jpg 1200w, img/search.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="Suche über alle Systeme: „RENN“ findet Rennspiele über Genre und Beschreibung" data-i18n-alt="tour.search.alt" width="2880" height="1632" loading="lazy" decoding="async">
+          <img src="img/psp.jpg" srcset="img/psp-1200.jpg 1200w, img/psp.jpg 2880w" sizes="(max-width: 900px) 100vw, 62vw" alt="PSP-Spiele mit Kategorien PSP, PS1 und Homebrew" data-i18n-alt="tour.4.alt" width="2880" height="1632" loading="lazy" decoding="async">
           <img src="img/pause.jpg" srcset="img/pause-1200.jpg 1200w, img/pause.jpg 2400w" sizes="(max-width: 900px) 100vw, 62vw" alt="Pause-Menü im Spiel" data-i18n-alt="tour.5.alt" width="2400" height="1360" loading="lazy" decoding="async">
         </div>
-        <div class="dots" aria-hidden="true"><i class="is-active"></i><i></i><i></i><i></i><i></i></div>
+        <div class="dots" aria-hidden="true"><i class="is-active"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <p class="caption" data-i18n="tour.caption">Echte Aufnahmen von Lumora, 6-fach hochgerechnet. Die gezeigten Spiele sind fiktive Demo-Inhalte.</p>
       </div>
     </div>
@@ -235,6 +248,21 @@
         <p class="key" aria-hidden="true">DE EN ES FR JA</p>
         <h4 data-i18n="more.f3.t">Fünf Sprachen</h4>
         <p data-i18n="more.f3.d">Deutsch, Englisch, Spanisch, Französisch und Japanisch. Lumora folgt der Systemsprache deiner PSP – umstellen kannst du sie jederzeit in den Einstellungen.</p>
+      </div>
+      <div class="feature xcard reveal">
+        <p class="key" aria-hidden="true">L · R</p>
+        <h4 data-i18n="more.f4.t">Wischklang</h4>
+        <p data-i18n="more.f4.d">Beim Wechsel des Systems wischt ein kurzer Klang in Bewegungsrichtung durchs Bild – eigens für Lumora erzeugt, in beiden Ansichten. Wer es leise mag, schaltet ihn in den Einstellungen unter „Klänge“ ab.</p>
+      </div>
+      <div class="feature xcard reveal">
+        <p class="key" aria-hidden="true">△ SELECT</p>
+        <h4 data-i18n="more.f5.t">Suche in allem</h4>
+        <p data-i18n="more.f5.d">Ein Suchfeld für alle Systeme, auch für deine PSP- und PS1-Spiele. Gesucht wird in Namen, Titeln, Genres, Studios und Beschreibungen; Treffer im Namen stehen oben. Die Texte dafür legt Lumora Sync an.</p>
+      </div>
+      <div class="feature xcard reveal">
+        <p class="key" aria-hidden="true">50 / 60 Hz</p>
+        <h4 data-i18n="more.f6.t">Mehr Tempo auf der PSP</h4>
+        <p data-i18n="more.f6.d">Der Grafikchip zeichnet das Spielbild, während der Prozessor schon das nächste berechnet. Europäische 50-Hz-Spiele laufen im richtigen Tempo, der Neo-Geo-Pocket-Kern braucht rund ein Drittel weniger Rechenzeit, und der Ton folgt dem Takt des Bildschirms.</p>
       </div>
     </div>
   </div>
@@ -286,9 +314,9 @@
     </div>
     <div class="features">
       <div class="feature reveal"><h4 data-i18n="sync.f1.t">Erkennt jedes Spiel</h4><p data-i18n="sync.f1.d">CRC32-Prüfsumme gegen die No-Intro-Datenbanken von libretro – egal wie die Datei heißt.</p></div>
-      <div class="feature reveal"><h4 data-i18n="sync.f2.t">Cover &amp; Beschreibungen</h4><p data-i18n="sync.f2.d">Box-Art aus libretro-thumbnails, passend verkleinert. Texte aus Wikipedia, auf Deutsch oder Englisch.</p></div>
+      <div class="feature reveal"><h4 data-i18n="sync.f2.t">Cover &amp; Beschreibungen</h4><p data-i18n="sync.f2.d">Box-Art aus libretro-thumbnails, passend verkleinert. Texte aus Wikipedia, auf Deutsch oder Englisch – dazu eine Suchdatei, damit die PSP auch in den Beschreibungen sucht.</p></div>
       <div class="feature reveal"><h4 data-i18n="sync.f3.t">Drag &amp; Drop</h4><p data-i18n="sync.f3.d">Dateien, Ordner oder ZIPs ablegen. System, Duplikate, BIOS-Dateien und PSP-ISOs werden automatisch zugeordnet.</p></div>
-      <div class="feature reveal"><h4 data-i18n="sync.f4.t">Bleibt bei dir</h4><p data-i18n="sync.f4.d">Läuft nur lokal, braucht nur Python 3 – keine Installation, kein Konto, keine Spiele-Downloads.</p></div>
+      <div class="feature reveal"><h4 data-i18n="sync.f4.t">Bleibt bei dir</h4><p data-i18n="sync.f4.d">Läuft nur lokal, braucht nur Python 3 – keine Installation, kein Konto, keine Spiele-Downloads. „Problem melden“ schickt auf Wunsch nur anonymisierte Protokolle.</p></div>
     </div>
   </div>
 </section>
@@ -305,7 +333,7 @@
     <div class="stats">
       <div class="stat reveal"><b data-count="9">9</b><span data-i18n="tech.s1">libretro-Kerne, statisch gelinkt</span></div>
       <div class="stat reveal"><b data-count="11">11</b><span data-i18n="tech.s2">Systeme in einem Menü</span></div>
-      <div class="stat reveal"><b><span data-count="5.4" data-dec="1">5,4</span> MB</b><span data-i18n="tech.s3">das komplette Paket</span></div>
+      <div class="stat reveal"><b><span data-count="6.1" data-dec="1">6,1</span> MB</b><span data-i18n="tech.s3">das komplette Paket</span></div>
       <div class="stat reveal"><b data-count="0">0</b><span data-i18n="tech.s4">Abhängigkeiten für Lumora Sync</span></div>
     </div>
 
@@ -316,11 +344,11 @@
       </article>
       <article class="tcard reveal">
         <h4 data-i18n="tech.c2.t">Grafik</h4>
-        <p data-i18n="tech.c2.d">sceGu mit 8888-Framebuffer, eigene Schrift-Atlanten (Inter als T8 + CLUT) und ein GU-Zustand, der jeden Frame neu gesetzt wird – damit kein Kern dem Menü dazwischenfunkt.</p>
+        <p data-i18n="tech.c2.d">sceGu mit 8888-Framebuffer und eigenen Schrift-Atlanten (Inter als T8 + CLUT). Das Spielbild geht direkt im PSP-Farbformat an den Grafikchip, der es zeichnet, während der Kern schon am nächsten Bild rechnet.</p>
       </article>
       <article class="tcard reveal">
         <h4 data-i18n="tech.c3.t">Audio</h4>
-        <p data-i18n="tech.c3.d">Resampler auf 44,1 kHz mit dynamischer Ratenanpassung (±0,5 %): kein Knacksen, kein Auseinanderlaufen von Bild und Ton.</p>
+        <p data-i18n="tech.c3.d">Resampler auf 44,1 kHz, abgestimmt auf den 59,94-Hz-Takt des PSP-Bildschirms, dazu eine dynamische Ratenanpassung (±0,5 %): kein Knacksen, kein Auseinanderlaufen von Bild und Ton.</p>
       </article>
       <article class="tcard reveal">
         <h4 data-i18n="tech.c4.t">Launcher</h4>
@@ -364,8 +392,8 @@
   <div class="glow" aria-hidden="true"></div>
   <div class="wrap">
     <img class="release-mark reveal" src="img/lumora-mark.svg" alt="" width="120" height="120">
-    <p class="eyebrow reveal" data-i18n="rel.eyebrow">Erste Vorabversion</p>
-    <h2 class="reveal" data-i18n="rel.title">Lumora 0.1.<br><span class="grad">Kommt bald.</span></h2>
+    <p class="eyebrow reveal" data-i18n="rel.eyebrow">Erste öffentliche Version</p>
+    <h2 class="reveal" data-i18n="rel.title">Lumora 0.9.<br><span class="grad">Kommt bald.</span></h2>
     <p class="lead reveal" data-i18n="rel.lead">Der erste Release wird gerade auf echter Hardware getestet. Beobachte das Repository auf GitHub, dann verpasst du ihn nicht.</p>
     <div class="cta reveal">
       <a class="btn btn-primary" href="https://github.com/KSKHugo/lumora" data-i18n="rel.cta1">Zum Repository</a>
@@ -401,13 +429,32 @@
   </div>
 </section>
 
+<!-- ============================================================ SPENDEN -->
+<section class="support" id="support">
+  <div class="wrap">
+    <div class="support-card reveal">
+      <p class="support-heart" aria-hidden="true">♥</p>
+      <p class="eyebrow" data-i18n="don.eyebrow">Unterstützen</p>
+      <h2 data-i18n="don.title">Gefällt dir Lumora?</h2>
+      <p class="lead" data-i18n="don.lead">Lumora ist kostenlos und bleibt es auch. Wenn du die Entwicklung unterstützen möchtest, freue ich mich über eine Spende – jeder Betrag hilft, neue Funktionen und Tests auf echter Hardware zu finanzieren.</p>
+      <div class="cta">
+        <a class="btn btn-paypal" href="https://www.paypal.com/donate/?business=hugopa%40gmx.de&amp;no_recurring=0&amp;item_name=Lumora&amp;currency_code=EUR" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7.1 21.5H3.6a.6.6 0 0 1-.6-.7L5.9 2.9c.1-.5.5-.9 1-.9h6.6c3.9 0 6.2 2 5.6 5.4-.7 4.1-3.4 5.9-7.3 5.9H9.5c-.5 0-.9.3-1 .8l-1.4 7.4Zm12.6-12c-.9 3.7-3.7 5.4-7.4 5.4h-1.6l-1.3 6.6h2.9c.5 0 .8-.3.9-.8l.6-3.4c.1-.4.4-.8.9-.8h.8c3.1 0 5.3-1.3 5.9-4.6.3-1.1.1-2.1-.7-2.4Z"/></svg>
+          <span data-i18n="don.cta">Mit PayPal spenden</span>
+        </a>
+      </div>
+      <p class="support-note" data-i18n="don.note">Freiwillig und ohne Gegenleistung. Lumora bleibt Open Source – mit oder ohne Spende.</p>
+    </div>
+  </div>
+</section>
+
 </main>
 
 <footer class="footer">
   <div class="wrap">
     <div class="foot-brand"><img src="img/lumora-wordmark-dark.svg" alt="Lumora" height="26"></div>
     <p data-i18n="foot.legal">Lumora ist ein unabhängiges Fan-Projekt. PlayStation, PSP, Nintendo, Game Boy, SNES, SEGA, Mega Drive, Neo Geo, PC Engine, WonderSwan und Atari Lynx sind Marken ihrer Inhaber. Lumora steht mit keinem dieser Unternehmen in Verbindung und enthält keine Spiele, kein BIOS und keine Firmware.</p>
-    <p class="foot-links"><a href="https://github.com/KSKHugo/lumora">GitHub</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/LICENSE" data-i18n="foot.license">Lizenz</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/docs/BUILD.md" data-i18n="foot.build">Selbst bauen</a></p>
+    <p class="foot-links"><a href="https://github.com/KSKHugo/lumora">GitHub</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/LICENSE" data-i18n="foot.license">Lizenz</a> · <a href="https://github.com/KSKHugo/lumora/blob/main/docs/BUILD.md" data-i18n="foot.build">Selbst bauen</a> · <a href="#support" data-i18n="foot.donate">Spenden</a></p>
   </div>
 </footer>
 

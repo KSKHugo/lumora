@@ -10,4 +10,9 @@ Wird bei jedem Push auf `main` (Änderungen in `site/`) per `.github/workflows/p
   Japanisch nutzt nur Systemschriften (Hiragino, Noto Sans JP, Yu Gothic) – keine Webfonts.
 - Screenshots in `img/`: echte PPSSPP-Aufnahmen bei 6-facher Auflösung (2880×1632) mit fiktiven Demo-Spielen
   aus `tools/site/make_demo_content.py` (eigene Cover über `tools/site/cover.html`).
+  Ansichten ansteuern: `ms0:/LUMORA/launcher-selftest` mit `shots` (klassisch: Liste, Details, PSP-Spiele,
+  Suche mit „RENN“) oder `shots2` (Blades: Zuletzt gespielt, SNES-Blade, Einstellungen); PPSSPP mit
+  `InternalResolution = 6` und Fenster 1440×816, Aufnahme per `screencapture -l`, Titelleiste abschneiden.
+  Jede Aufnahme in voller Breite und als `-1200`-Fassung (`sips -Z 1200`).
+- Spenden-Knopf: PayPal-Spendenlink (`paypal.com/donate/?business=…`), kein Skript von PayPal eingebunden.
 - Vorschau lokal: `python3 -m http.server -d site 8000`
