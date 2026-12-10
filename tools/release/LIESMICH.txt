@@ -117,7 +117,11 @@ Benutzer- und Laufwerksnamen werden entfernt; keine Bilder, keine Spiele.
 
   macOS:   Doppelklick auf "Lumora Sync.app" im Ordner "Lumora Sync"
            (von Apple geprüft; beenden über das Symbol im Dock)
-  Alle:    python3 "Lumora Sync/lumora_sync_gui.py"
+  Windows: Doppelklick auf "Lumora Sync.bat" im Ordner "Lumora Sync"
+           (fehlt Python, öffnet sich die Download-Seite von python.org;
+           meldet Windows „Der Computer wurde geschützt“: Weitere
+           Informationen → Trotzdem ausführen)
+  Linux:   python3 "Lumora Sync/lumora_sync_gui.py"
 
 Die Oberfläche öffnet sich im Browser und ist nur auf diesem Computer erreichbar.
 Sprachen: Deutsch, Englisch, Spanisch, Französisch, Japanisch (oben links).

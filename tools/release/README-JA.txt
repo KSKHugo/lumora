@@ -121,7 +121,11 @@ Macでは、必要に応じてLumora Syncが初回起動時に自動でダウン
 
   macOS：  「Lumora Sync」フォルダ内の「Lumora Sync.app」をダブルクリック
            （Appleの公証済み。終了はDockのアイコンから）
-  共通：   python3 "Lumora Sync/lumora_sync_gui.py"
+  Windows：「Lumora Sync」フォルダ内の「Lumora Sync.bat」をダブルクリック
+           （Pythonがない場合はpython.orgのダウンロードページが開きます。
+           「WindowsによってPCが保護されました」と表示されたら、
+           「詳細情報」→「実行」を選んでください）
+  Linux：  python3 "Lumora Sync/lumora_sync_gui.py"
 
 画面はブラウザで開き、このコンピュータからのみアクセスできます。
 表示言語：ドイツ語・英語・スペイン語・フランス語・日本語（左上で切り替え）。

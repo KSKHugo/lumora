@@ -53,7 +53,7 @@ Das ursprüngliche interaktive Mockup der Oberfläche (480 × 272) liegt in [`mo
 
 ## Stand
 
-**Version 0.9.1** ([Releases](https://github.com/KSKHugo/lumora/releases)). Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
+**Version 0.9.2** ([Releases](https://github.com/KSKHugo/lumora/releases)). Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
 
 Fertig:
 - **Startbildschirm** im XMB-Stil: Systeme mit Logos, Spielezahl, „Zuletzt gespielt“, ROM-Listen

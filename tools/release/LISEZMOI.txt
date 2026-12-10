@@ -122,7 +122,11 @@ image, aucun jeu.
 
   macOS :  double-cliquez sur « Lumora Sync.app » dans le dossier « Lumora Sync »
            (vérifiée par Apple ; pour quitter : son icône dans le Dock)
-  Tous :   python3 "Lumora Sync/lumora_sync_gui.py"
+  Windows : double-cliquez sur « Lumora Sync.bat » dans le dossier « Lumora Sync »
+           (si Python manque, la page de téléchargement de python.org s’ouvre ;
+           si Windows affiche « Windows a protégé votre ordinateur » :
+           Informations complémentaires → Exécuter quand même)
+  Linux :  python3 "Lumora Sync/lumora_sync_gui.py"
 
 L’interface s’ouvre dans le navigateur et n’est accessible que depuis cet
 ordinateur. Langues : allemand, anglais, espagnol, français, japonais (en haut

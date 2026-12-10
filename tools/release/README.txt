@@ -116,7 +116,11 @@ settings, with user and drive names removed – no pictures, no games.
 
   macOS:   double-click "Lumora Sync.app" in the "Lumora Sync" folder
            (notarized by Apple; quit it from its icon in the Dock)
-  All:     python3 "Lumora Sync/lumora_sync_gui.py"
+  Windows: double-click "Lumora Sync.bat" in the "Lumora Sync" folder
+           (if Python is missing, the python.org download page opens;
+           if Windows says "Windows protected your PC": More info →
+           Run anyway)
+  Linux:   python3 "Lumora Sync/lumora_sync_gui.py"
 
 The interface opens in your browser and can only be reached from this computer.
 Languages: German, English, Spanish, French, Japanese (top left).

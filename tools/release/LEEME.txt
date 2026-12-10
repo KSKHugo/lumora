@@ -118,7 +118,11 @@ ajustes de Lumora, sin nombres de usuario ni de unidad; ni imágenes ni juegos.
 
   macOS:   doble clic en "Lumora Sync.app" en la carpeta "Lumora Sync"
            (verificada por Apple; se cierra desde su icono en el Dock)
-  Todos:   python3 "Lumora Sync/lumora_sync_gui.py"
+  Windows: doble clic en "Lumora Sync.bat" en la carpeta "Lumora Sync"
+           (si falta Python, se abre la página de descarga de python.org;
+           si Windows avisa «Windows protegió su PC»: Más información →
+           Ejecutar de todas formas)
+  Linux:   python3 "Lumora Sync/lumora_sync_gui.py"
 
 La interfaz se abre en el navegador y solo es accesible desde este ordenador.
 Idiomas: alemán, inglés, español, francés, japonés (arriba a la izquierda).

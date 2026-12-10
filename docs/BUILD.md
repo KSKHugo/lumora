@@ -59,6 +59,7 @@ Die Ordner unter `ms0:/LUMORA/` legt Lumora beim ersten Start selbst an. Benöti
 Lumora Sync läuft auf dem Mac oder PC. PSP per USB anschließen (USB-Modus) und die Oberfläche starten:
 
 - **macOS:** Doppelklick auf `tools/lumora-sync/Lumora Sync.command` (im Release-Paket liegt stattdessen die signierte und notarisierte `Lumora Sync.app`, gebaut von `tools/lumora-sync/macos/build_app.sh`)
+- **Windows:** Doppelklick auf `tools/lumora-sync/Lumora Sync.bat` (sucht `py`/`python`, öffnet sonst python.org)
 - **Alle Systeme:**
 
 ```bash
