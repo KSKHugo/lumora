@@ -118,8 +118,8 @@ LUMORA SYNC（Mac／Windows／Linux）
 「問題を報告」を使うと、希望した場合にのみ、Lumoraのログと設定だけを送信します
 （ユーザー名とドライブ名は削除され、画像やゲームは送りません）。
 
-  macOS：  「Lumora Sync.command」をダブルクリック
-           （初回は右クリック →「開く」）
+  macOS：  「Lumora Sync」フォルダ内の「Lumora Sync.app」をダブルクリック
+           （Appleの公証済み。終了はDockのアイコンから）
   共通：   python3 "Lumora Sync/lumora_sync_gui.py"
 
 画面はブラウザで開き、このコンピュータからのみアクセスできます。

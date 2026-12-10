@@ -114,8 +114,8 @@ Beschreibungen sucht. Benötigt Python 3 (https://www.python.org).
 "Problem melden" schickt auf Wunsch nur Lumoras Protokolle und Einstellungen –
 Benutzer- und Laufwerksnamen werden entfernt; keine Bilder, keine Spiele.
 
-  macOS:   Doppelklick auf "Lumora Sync.command"
-           (beim ersten Mal: Rechtsklick → Öffnen)
+  macOS:   Doppelklick auf "Lumora Sync.app" im Ordner "Lumora Sync"
+           (von Apple geprüft; beenden über das Symbol im Dock)
   Alle:    python3 "Lumora Sync/lumora_sync_gui.py"
 
 Die Oberfläche öffnet sich im Browser und ist nur auf diesem Computer erreichbar.

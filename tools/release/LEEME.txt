@@ -115,8 +115,8 @@ con el que la PSP busca en las descripciones. Requiere Python 3
 "Informar de un problema" envía, solo si tú quieres, únicamente los registros y
 ajustes de Lumora, sin nombres de usuario ni de unidad; ni imágenes ni juegos.
 
-  macOS:   doble clic en "Lumora Sync.command"
-           (la primera vez: clic derecho → Abrir)
+  macOS:   doble clic en "Lumora Sync.app" en la carpeta "Lumora Sync"
+           (verificada por Apple; se cierra desde su icono en el Dock)
   Todos:   python3 "Lumora Sync/lumora_sync_gui.py"
 
 La interfaz se abre en el navegador y solo es accesible desde este ordenador.

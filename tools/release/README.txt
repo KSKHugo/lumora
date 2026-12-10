@@ -113,8 +113,8 @@ Requires Python 3 (https://www.python.org).
 "Report a problem" sends, only if you want, nothing but Lumora's logs and
 settings, with user and drive names removed – no pictures, no games.
 
-  macOS:   double-click "Lumora Sync.command"
-           (the first time: right-click → Open)
+  macOS:   double-click "Lumora Sync.app" in the "Lumora Sync" folder
+           (notarized by Apple; quit it from its icon in the Dock)
   All:     python3 "Lumora Sync/lumora_sync_gui.py"
 
 The interface opens in your browser and can only be reached from this computer.

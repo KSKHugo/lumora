@@ -119,8 +119,8 @@ PSP cherche dans les descriptions. Nécessite Python 3 (https://www.python.org).
 journaux et réglages de Lumora, sans noms d’utilisateur ni de lecteur ; aucune
 image, aucun jeu.
 
-  macOS :  double-cliquez sur « Lumora Sync.command »
-           (la première fois : clic droit → Ouvrir)
+  macOS :  double-cliquez sur « Lumora Sync.app » dans le dossier « Lumora Sync »
+           (vérifiée par Apple ; pour quitter : son icône dans le Dock)
   Tous :   python3 "Lumora Sync/lumora_sync_gui.py"
 
 L’interface s’ouvre dans le navigateur et n’est accessible que depuis cet

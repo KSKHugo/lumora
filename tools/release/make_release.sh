@@ -38,7 +38,9 @@ mkdir -p $STAGE/LUMORA/BIOS $STAGE/ISO
 # ---------------------------------------------------------------- 3. Lumora Sync
 SYNC="$STAGE/Lumora Sync"
 mkdir -p "$SYNC/assets/third-party"
-cp tools/lumora-sync/lumora_sync.py tools/lumora-sync/lumora_sync_gui.py "tools/lumora-sync/Lumora Sync.command" "$SYNC/"
+cp tools/lumora-sync/lumora_sync.py tools/lumora-sync/lumora_sync_gui.py "$SYNC/"
+# Mac: signierte, notarisierte App statt .command-Skript (das macOS nach dem Download blockiert)
+tools/lumora-sync/macos/build_app.sh "$SYNC" $VER
 cp -R tools/lumora-sync/web "$SYNC/"
 cp -R assets/brand assets/consoles "$SYNC/assets/"
 cp -R assets/third-party/systems assets/third-party/sony "$SYNC/assets/third-party/"

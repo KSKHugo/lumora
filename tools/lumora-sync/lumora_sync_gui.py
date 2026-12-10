@@ -60,7 +60,10 @@ REPORT_LIMITS = {"LUMORA/lumora.log": REPORT_TAIL, "LUMORA/boot.log": REPORT_TAI
 # Im Release-Paket liegen Grafiken neben dem Skript und das fertige Lumora eine Ebene höher;
 # im Quellcode-Repository unter assets/ bzw. build/dist/.
 ASSETS = HERE / "assets" if (HERE / "assets").is_dir() else ROOT / "assets"
-DIST = next((d for d in (HERE.parent / "PSP" / "GAME" / "LUMORA", ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA")
+# PSP-Teil zum Installieren: die Mac-App nennt ihn über LUMORA_DIST (sie selbst liegt in einem App-Paket),
+# sonst liegt er neben dem Ordner „Lumora Sync“ (Release-Paket) oder im Build-Ordner (Entwicklung)
+_DIST_ENV = [pathlib.Path(os.environ["LUMORA_DIST"])] if os.environ.get("LUMORA_DIST") else []
+DIST = next((d for d in (*_DIST_ENV, HERE.parent / "PSP" / "GAME" / "LUMORA", ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA")
              if (d / "EBOOT.PBP").exists()), ROOT / "build" / "dist" / "PSP" / "GAME" / "LUMORA")
 
 SYSTEM_NAMES = {"GBA": "Game Boy Advance", "GB": "Game Boy / Color", "NES": "NES / Famicom",
