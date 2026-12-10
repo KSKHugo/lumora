@@ -114,7 +114,8 @@ LUMORA SYNC (Mac / Windows / Linux)
 Dossier « Lumora Sync » : télécharge jaquettes, infos et descriptions des jeux
 sur le Memory Stick, range les jeux par glisser-déposer, installe Lumora et
 sauvegarde vos parties. Il crée aussi le fichier de recherche grâce auquel la
-PSP cherche dans les descriptions. Nécessite Python 3 (https://www.python.org).
+PSP cherche dans les descriptions. Nécessite Python 3 (https://www.python.org) ; sur Mac, Lumora Sync le
+télécharge lui-même au premier lancement si nécessaire (environ 22 Mo).
 « Signaler un problème » n’envoie, et seulement si vous le voulez, que les
 journaux et réglages de Lumora, sans noms d’utilisateur ni de lecteur ; aucune
 image, aucun jeu.

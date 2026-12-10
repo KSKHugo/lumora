@@ -110,7 +110,8 @@ LUMORA SYNC (Mac / Windows / Linux)
 Ordner "Lumora Sync": lädt Cover, Spielinfos und Beschreibungen auf den Memory
 Stick, sortiert Spiele per Drag & Drop ein, installiert Lumora und sichert
 Spielstände. Dabei legt es auch die Suchdatei an, mit der die PSP in den
-Beschreibungen sucht. Benötigt Python 3 (https://www.python.org).
+Beschreibungen sucht. Benötigt Python 3 (https://www.python.org) –
+auf dem Mac lädt Lumora Sync es bei Bedarf beim ersten Start selbst (ca. 22 MB).
 "Problem melden" schickt auf Wunsch nur Lumoras Protokolle und Einstellungen –
 Benutzer- und Laufwerksnamen werden entfernt; keine Bilder, keine Spiele.
 
