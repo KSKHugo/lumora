@@ -12,7 +12,7 @@
 
   I18N.en = {
     'nav.tour': 'Tour', 'nav.systems': 'Systems', 'nav.sync': 'Sync', 'nav.tech': 'Tech', 'nav.release': 'Release',
-    'hero.eyebrow': 'Version 0.9.1 · available now',
+    'hero.eyebrow': 'Version 0.9.2 · available now',
     'hero.title': 'Eleven consoles.<br><span class="grad">One PSP.</span>',
     'hero.lead': 'Lumora turns your PSP into the retro console it always wanted to be. One home screen for GBA, SNES, Mega Drive &amp; more – with box art, game info and your PSP library.',
     'hero.outroEyebrow': 'Lumora 0.9',
@@ -73,7 +73,7 @@
     'rel.eyebrow': 'First public release',
     'rel.title': 'Lumora 0.9.<br><span class="grad">Get it now.</span>',
     'rel.lead': 'One ZIP with everything: Lumora for the PSP, Lumora Sync for your computer and a manual in five languages. Unzip, copy to the Memory Stick, play.',
-    'rel.cta1': 'Download Lumora 0.9.1 (6.1 MB)', 'rel.cta2': 'What’s new &amp; source code',
+    'rel.cta1': 'Download Lumora 0.9.2 (7.8 MB)', 'rel.cta2': 'What’s new &amp; source code',
     'rel.box.t': 'In the box',
     'rel.box.d': '<li>Lumora for PSP (home screen + 9 cores)</li><li>Lumora Sync for Mac, Windows and Linux</li><li>Manual, licenses and full source code</li>',
     'rel.req.t': 'Requirements',
@@ -105,7 +105,7 @@
 
   I18N.es = {
     'nav.tour': 'Recorrido', 'nav.systems': 'Sistemas', 'nav.sync': 'Sync', 'nav.tech': 'Tecnología', 'nav.release': 'Lanzamiento',
-    'hero.eyebrow': 'Versión 0.9.1 · ya disponible',
+    'hero.eyebrow': 'Versión 0.9.2 · ya disponible',
     'hero.title': 'Once consolas.<br><span class="grad">Una PSP.</span>',
     'hero.lead': 'Lumora convierte tu PSP en la consola retro que siempre quiso ser. Un menú de inicio para GBA, SNES, Mega Drive y compañía, con carátulas, información y tus juegos de PSP.',
     'hero.outroEyebrow': 'Lumora 0.9',
@@ -166,7 +166,7 @@
     'rel.eyebrow': 'Primera versión pública',
     'rel.title': 'Lumora 0.9.<br><span class="grad">Ya disponible.</span>',
     'rel.lead': 'Un ZIP con todo: Lumora para la PSP, Lumora Sync para tu ordenador y un manual en cinco idiomas. Descomprime, copia a la Memory Stick y a jugar.',
-    'rel.cta1': 'Descargar Lumora 0.9.1 (6,1 MB)', 'rel.cta2': 'Novedades y código fuente',
+    'rel.cta1': 'Descargar Lumora 0.9.2 (7,8 MB)', 'rel.cta2': 'Novedades y código fuente',
     'rel.box.t': 'Qué incluye',
     'rel.box.d': '<li>Lumora para PSP (pantalla de inicio + 9 núcleos)</li><li>Lumora Sync para Mac, Windows y Linux</li><li>Manual, licencias y código fuente completo</li>',
     'rel.req.t': 'Requisitos',
@@ -198,7 +198,7 @@
 
   I18N.fr = {
     'nav.tour': 'Visite', 'nav.systems': 'Systèmes', 'nav.sync': 'Sync', 'nav.tech': 'Technique', 'nav.release': 'Sortie',
-    'hero.eyebrow': 'Version 0.9.1 · disponible',
+    'hero.eyebrow': 'Version 0.9.2 · disponible',
     'hero.title': 'Onze consoles.<br><span class="grad">Une PSP.</span>',
     'hero.lead': 'Lumora fait de votre PSP la console rétro qu’elle a toujours rêvé d’être. Un seul écran d’accueil pour GBA, SNES, Mega Drive et bien d’autres, avec jaquettes, fiches de jeu et vos jeux PSP.',
     'hero.outroEyebrow': 'Lumora 0.9',
@@ -259,7 +259,7 @@
     'rel.eyebrow': 'Première version publique',
     'rel.title': 'Lumora 0.9.<br><span class="grad">Disponible.</span>',
     'rel.lead': 'Un ZIP avec tout' + NB + ': Lumora pour la PSP, Lumora Sync pour votre ordinateur et un mode d’emploi en cinq langues. Décompressez, copiez sur le Memory Stick, jouez.',
-    'rel.cta1': 'Télécharger Lumora 0.9.1 (6,1' + NB + 'Mo)', 'rel.cta2': 'Nouveautés et code source',
+    'rel.cta1': 'Télécharger Lumora 0.9.2 (7,8' + NB + 'Mo)', 'rel.cta2': 'Nouveautés et code source',
     'rel.box.t': 'Contenu',
     'rel.box.d': '<li>Lumora pour PSP (écran d’accueil + 9 cœurs)</li><li>Lumora Sync pour Mac, Windows et Linux</li><li>Mode d’emploi, licences et code source complet</li>',
     'rel.req.t': 'Configuration requise',
@@ -291,7 +291,7 @@
 
   I18N.ja = {
     'nav.tour': 'ツアー', 'nav.systems': 'システム', 'nav.sync': 'Sync', 'nav.tech': 'テクノロジー', 'nav.release': 'リリース',
-    'hero.eyebrow': 'バージョン0.9.1・公開中',
+    'hero.eyebrow': 'バージョン0.9.2・公開中',
     'hero.title': '11のゲーム機を、<br><span class="grad">1台のPSPに。</span>',
     'hero.lead': 'Lumoraは、PSPをずっとなりたかったレトロゲーム機に変えます。GBA、SNES、Mega Driveなどをひとつのホーム画面に。カバーアートやゲーム情報、PSPのゲームもいっしょに並びます。',
     'hero.outroEyebrow': 'Lumora 0.9',
@@ -352,7 +352,7 @@
     'rel.eyebrow': '最初の公開版',
     'rel.title': 'Lumora 0.9。<br><span class="grad">いますぐ入手。</span>',
     'rel.lead': 'PSP用Lumora、パソコン用Lumora Sync、5か国語の説明書をひとつのZIPに。解凍してメモリースティックにコピーするだけです。',
-    'rel.cta1': 'Lumora 0.9.1をダウンロード（6.1 MB）', 'rel.cta2': '新機能とソースコード',
+    'rel.cta1': 'Lumora 0.9.2をダウンロード（7.8 MB）', 'rel.cta2': '新機能とソースコード',
     'rel.box.t': 'パッケージ内容',
     'rel.box.d': '<li>PSP用Lumora（ホーム画面＋9つのコア）</li><li>Mac、Windows、Linux用Lumora Sync</li><li>説明書、ライセンス、完全なソースコード</li>',
     'rel.req.t': '動作環境',
