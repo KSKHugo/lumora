@@ -61,7 +61,7 @@ COMMANDES
   ↓              « Récents » (jeux joués récemment)
   L/R            faire défiler ; pour les jeux PSP : catégorie PSP / PS1 / Homebrew
   START          réglages de Lumora (voir ci-dessous)
-  △ ou SELECT    recherche dans tous les systèmes (SELECT aussi dans les listes)
+  SELECT         recherche dans tous les systèmes (aussi dans les listes et blades)
   ◯              retour / quitter
 
 Recherche :

@@ -59,7 +59,7 @@ Pantalla de inicio:
   ↓              "Recientes" (jugados recientemente)
   L/R            pasar página; en juegos de PSP: categoría PSP / PS1 / Homebrew
   START          ajustes de Lumora (ver abajo)
-  △ o SELECT     buscar en todos los sistemas (SELECT también en las listas)
+  SELECT         buscar en todos los sistemas (también en las listas y blades)
   ◯              atrás / salir
 
 Búsqueda:

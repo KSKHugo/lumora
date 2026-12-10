@@ -59,7 +59,7 @@ Startbildschirm:
   ↓              "Zuletzt gespielt"
   L/R            blättern; bei PSP-Spielen Kategorie PSP / PS1 / Homebrew
   START          Einstellungen von Lumora (siehe unten)
-  △ oder SELECT  Suche über alle Systeme (SELECT auch in den Spielelisten)
+  SELECT         Suche über alle Systeme (auch in den Spielelisten und Blades)
   ◯              zurück / beenden
 
 Suche:

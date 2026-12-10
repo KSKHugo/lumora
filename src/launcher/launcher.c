@@ -712,14 +712,15 @@ static void draw_home(void)
 
     draw_recent(202, 208);
 
-    static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_CIRCLE };
-    const char *const l[] = { T(T_OPEN), T(T_HINT_SEARCH), T(T_QUIT) };
-    char right[96];
+    /* Suche auf SELECT – überall gleich, auch in den Blades */
+    static const ButtonGlyph g[] = { BTN_CROSS, BTN_CIRCLE };
+    const char *const l[] = { T(T_OPEN), T(T_QUIT) };
+    char right[128];
     if (s_recent_count)
-        snprintf(right, sizeof(right), "%s · %s", T(T_HINT_RECENT), T(T_HINT_SETTINGS));
+        snprintf(right, sizeof(right), "%s · %s · %s", T(T_SELECT_SEARCH), T(T_HINT_RECENT), T(T_HINT_SETTINGS));
     else
-        snprintf(right, sizeof(right), "%s", T(T_HINT_SETTINGS));
-    lm_theme_hints(3, g, l, right);
+        snprintf(right, sizeof(right), "%s · %s", T(T_SELECT_SEARCH), T(T_HINT_SETTINGS));
+    lm_theme_hints(2, g, l, right);
 }
 
 static void home_input(uint32_t k)
@@ -728,7 +729,7 @@ static void home_input(uint32_t k)
         open_settings();
         return;
     }
-    if (k & (PSP_CTRL_TRIANGLE | PSP_CTRL_SELECT)) {
+    if (k & PSP_CTRL_SELECT) {
         open_search();
         return;
     }
@@ -950,7 +951,12 @@ static void draw_list(void)
     }
     static const ButtonGlyph gl[] = { BTN_CROSS, BTN_TRIANGLE, BTN_SQUARE, BTN_CIRCLE };
     const char *const l[] = { T(T_PLAY), T(T_DETAILS), T(T_FAVORITE), T(T_BACK) };
-    lm_theme_hints(count ? 4 : 1, count ? gl : gl + 3, count ? l : l + 3, count > ROWS ? T(T_LR_PAGE) : NULL);
+    char right[96] = "";
+    if (!s_search_mode)   /* in den Suchergebnissen führt ◯ zurück zur Tastatur */
+        snprintf(right, sizeof(right), "%s", T(T_SELECT_SEARCH));
+    if (count > ROWS)
+        snprintf(right + strlen(right), sizeof(right) - strlen(right), "%s%s", right[0] ? " · " : "", T(T_LR_PAGE));
+    lm_theme_hints(count ? 4 : 1, count ? gl : gl + 3, count ? l : l + 3, right[0] ? right : NULL);
 }
 
 static void launch_item(int i)
@@ -1306,7 +1312,8 @@ static void draw_blades(void)
     static const ButtonGlyph g[] = { BTN_CROSS, BTN_TRIANGLE, BTN_SQUARE, BTN_CIRCLE };
     const char *const l[] = { T(T_PLAY), T(T_DETAILS), T(T_FAVORITE), T(T_QUIT) };
     char right[96];
-    snprintf(right, sizeof(right), "%s · %s", T(T_LR_SYSTEM), T(T_HINT_SETTINGS));
+    /* △ öffnet hier die Details – die Suche liegt auf SELECT und steht deshalb im Hinweis */
+    snprintf(right, sizeof(right), "%s · %s · %s", T(T_SELECT_SEARCH), T(T_LR_SYSTEM), T(T_HINT_SETTINGS));
     if (st.focus_recent) {
         static const ButtonGlyph gr[] = { BTN_CROSS, BTN_CIRCLE };
         const char *const lr[] = { T(T_PLAY), T(T_BACK) };
@@ -1647,10 +1654,12 @@ static void draw_psp(void)
     }
     static const ButtonGlyph gl[] = { BTN_CROSS, BTN_SQUARE, BTN_CIRCLE };
     const char *const l[] = { T(T_START), T(T_FAVORITE), T(T_BACK) };
+    char right[96];
+    snprintf(right, sizeof(right), "%s · %s", T(T_SELECT_SEARCH), T(T_LR_CATEGORY));
     if (s_view_count)
-        lm_theme_hints(3, gl, l, T(T_LR_CATEGORY));
+        lm_theme_hints(3, gl, l, right);
     else
-        lm_theme_hints(1, gl + 2, l + 2, T(T_LR_CATEGORY));
+        lm_theme_hints(1, gl + 2, l + 2, right);
 }
 
 static void psp_input(uint32_t k)
@@ -2503,7 +2512,7 @@ int main(int argc, char *argv[])
                 { 900, 901, PSP_CTRL_LEFT }, { 930, 931, PSP_CTRL_LEFT },       /* → PSP */
                 { 1000, 1001, PSP_CTRL_CROSS },                                 /* PSP-Spiele */
                 { 1260, 1261, PSP_CTRL_CIRCLE },
-                { 1320, 1321, PSP_CTRL_TRIANGLE },                              /* Suche */
+                { 1320, 1321, PSP_CTRL_SELECT },                                /* Suche */
             };
             static const char *rows[] = { "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789" };
             for (unsigned i = 0; i < sizeof(head) / sizeof(head[0]); i++)
@@ -2546,6 +2555,9 @@ int main(int argc, char *argv[])
             { 680, 681, PSP_CTRL_RTRIGGER },                                    /* → SNES */
             { 960, 961, PSP_CTRL_START },                                       /* Einstellungen */
             { 990, 991, PSP_CTRL_DOWN }, { 1005, 1006, PSP_CTRL_DOWN },         /* → Klänge */
+            { 1100, 1101, PSP_CTRL_CIRCLE },                                    /* zurück zu den Blades */
+            { 1160, 1161, PSP_CTRL_SELECT },                                    /* Suche aus den Blades */
+            { 1300, 1301, PSP_CTRL_CIRCLE },                                    /* zurück */
         };
         static const InputStep blades_script[] = {
             { 120, 121, PSP_CTRL_RTRIGGER },                           /* GBA → GB */
@@ -2569,7 +2581,7 @@ int main(int argc, char *argv[])
         /* Variante "search": Suche öffnen, „TEST“ tippen, □ löscht ein Zeichen, wieder ergänzen,
          * Ergebnisse, zweiter Treffer, Details, zurück bis zur Tastatur */
         static const InputStep search_script[] = {
-            { 40, 41, PSP_CTRL_TRIANGLE },                             /* Suche */
+            { 40, 41, PSP_CTRL_SELECT },                               /* Suche */
             { 80, 81, PSP_CTRL_DOWN }, { 95, 96, PSP_CTRL_LEFT },      /* → T */
             { 110, 111, PSP_CTRL_CROSS },
             { 125, 126, PSP_CTRL_UP },                                 /* → J */

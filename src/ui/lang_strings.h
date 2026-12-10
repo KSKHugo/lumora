@@ -69,7 +69,6 @@ X(T_RECENT_RING,     "↑ am Listenanfang · ↓ am Listenende", "↑ at top of 
 
 /* ---------------------------------------------------------------- Suche */
 X(T_SEARCH,          "Suche", "Search", "Búsqueda", "Recherche", "検索")
-X(T_HINT_SEARCH,     "Suchen", "Search", "Buscar", "Chercher", "検索")
 X(T_SEARCH_PROMPT,   "Name oder Stichwort eingeben …", "Type a name or keyword …", "Escribe un nombre o una palabra …", "Saisissez un nom ou un mot-clé …", "ゲーム名やキーワードを入力 …")
 X(T_SEARCH_TIP,      "Sucht in Namen und Beschreibungen aller Systeme", "Searches names and descriptions on every system", "Busca en nombres y descripciones de todos los sistemas", "Cherche dans les noms et descriptions de tous les systèmes", "全システムの名前と説明を検索")
 X(T_SEARCH_HITS,     "TREFFER", "MATCHES", "RESULTADOS", "RÉSULTATS", "検索結果")
@@ -127,6 +126,7 @@ X(T_UI_VIEW_D2,      "Mit L und R wechselst du zwischen den Systemen.", "Use L a
 X(T_UI_SOUND,        "Klänge", "Sounds", "Sonidos", "Sons", "サウンド")
 X(T_UI_SOUND_D,      "Wischklang beim Wechsel des Systems.", "Swoosh when switching systems.", "Sonido al cambiar de sistema.", "Son lors du changement de système.", "システムを変更するときのサウンドです。")
 X(T_LR_SYSTEM,       "L/R: System", "L/R: system", "L/R: sistema", "L/R : système", "L/R：システム")
+X(T_SELECT_SEARCH,   "SELECT: Suchen", "SELECT: Search", "SELECT: Buscar", "SELECT : Chercher", "SELECT：検索")
 X(T_AUTOSTART_NOCFW, "Nur mit Custom Firmware (ARK-5) möglich.", "Only available with custom firmware (ARK-5).", "Solo disponible con custom firmware (ARK-5).", "Disponible uniquement avec un custom firmware (ARK-5).", "カスタムファームウェア（ARK-5）でのみ使用できます。")
 X(T_AUTOSTART_ON,    "Autostart eingeschaltet", "Autostart turned on", "Inicio automático activado", "Démarrage auto activé", "自動起動をオンにしました")
 X(T_AUTOSTART_OFF,   "Autostart ausgeschaltet", "Autostart turned off", "Inicio automático desactivado", "Démarrage auto désactivé", "自動起動をオフにしました")

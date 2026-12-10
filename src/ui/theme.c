@@ -327,8 +327,30 @@ void lm_theme_hints(int count, const ButtonGlyph *glyphs, const char *const *lab
         lm_theme_glyph(glyphs[i], x + 6, SCR_H - 11);
         x = lm_text_draw(FONT_REGULAR, x + 15, SCR_H - 7, 0.55f, C_TEXT, ALIGN_LEFT, labels[i]) + 12;
     }
-    if (right)
-        lm_text_draw(FONT_REGULAR, SCR_W - 10, SCR_H - 7, 0.55f, C_MUTED, ALIGN_RIGHT, right);
+    if (right) {
+        /* Rechter Hinweis: wird kleiner, wenn er sonst in die Tasten links hineinliefe; reicht das nicht,
+         * entfallen mittlere Teile („A · B · C“ → „A · C“) – der erste und der letzte bleiben stehen */
+        char buf[192];
+        snprintf(buf, sizeof(buf), "%s", right);
+        float size = 0.55f, avail = SCR_W - 10 - (x + 4), w = lm_text_width(FONT_REGULAR, size, buf);
+        const char *sep = " · ";
+        while (w * (0.47f / 0.55f) > avail) {
+            char *last = NULL, *p = buf, *q;
+            while ((q = strstr(p, sep)) != NULL) { last = q; p = q + strlen(sep); }
+            if (!last || last == strstr(buf, sep))
+                break;   /* nur noch zwei Teile */
+            char *prev = buf, *r = buf;
+            while ((r = strstr(r, sep)) != NULL && r < last) { prev = r; r += strlen(sep); }
+            memmove(prev, last, strlen(last) + 1);   /* Teil vor dem letzten entfernen */
+            w = lm_text_width(FONT_REGULAR, size, buf);
+        }
+        if (w > avail && w > 0) {
+            size *= avail / w;
+            if (size < 0.45f)
+                size = 0.45f;
+        }
+        lm_text_draw(FONT_REGULAR, SCR_W - 10, SCR_H - 7, size, C_MUTED, ALIGN_RIGHT, buf);
+    }
 }
 
 void lm_theme_row(float x, float y, float w, float h, int selected)

@@ -66,7 +66,7 @@ Fertig:
 - Eigene Schrift (Inter, für Japanisch Noto Sans JP, eingebettet) – unabhängig von den PSP-Systemschriften
 - Oberfläche auf Deutsch, Englisch, Spanisch, Französisch und Japanisch (folgt der Systemsprache)
 - Favoritenliste über alle Systeme, optionaler Autostart beim Einschalten (ARK-5)
-- Suche über alle Systeme mit Bildschirmtastatur (△ oder SELECT), Treffer schon beim Tippen – auch in Titel, Genre, Studio und Beschreibung (Suchdatei von Lumora Sync)
+- Suche über alle Systeme mit Bildschirmtastatur (SELECT, in allen Ansichten), Treffer schon beim Tippen – auch in Titel, Genre, Studio und Beschreibung (Suchdatei von Lumora Sync)
 - Zweite Ansicht „Blades“: jedes System ein eigenes Blatt mit Spieleliste und Cover, L/R wechselt mit Wischklang (abschaltbar unter „Klänge“)
 - Tempo auf der PSP: Grafikchip zeichnet parallel zum Kern, 50-Hz-Spiele im richtigen Tempo, Ton folgt dem 59,94-Hz-Bildschirmtakt, Neo Geo Pocket (RACE, eigener Patch) rund ein Drittel schneller
 - Lumora Sync: schnelles Kopieren auch großer Sammlungen (Prüfsummen-Cache statt Zurücklesen), Cover parallel, Beschreibungen gebündelt; „Problem melden“ verpackt die PSP-Protokolle anonymisiert als ZIP

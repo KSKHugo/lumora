@@ -59,7 +59,7 @@ Home screen:
   ↓              "Recently played"
   L/R            page through; for PSP games: category PSP / PS1 / Homebrew
   START          Lumora settings (see below)
-  △ or SELECT    search all systems (SELECT also works in game lists)
+  SELECT         search all systems (also in game lists and the blade view)
   ◯              back / quit
 
 Search:
