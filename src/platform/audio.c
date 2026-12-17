@@ -19,6 +19,8 @@
 #define CHUNK    1024          /* Frames pro Ausgabeblock (~23 ms) */
 #define RING     8192          /* Frames im Ringpuffer, Zweierpotenz */
 #define TARGET   (CHUNK * 3)   /* gewünschter Füllstand */
+#define SKIP_BELOW  (CHUNK * 2)      /* darunter lassen Kerne das Zeichnen aus */
+#define HURRY_BELOW (CHUNK * 5 / 2)  /* darunter wartet das Spiel nicht auf den Bildschirm */
 #define MAX_SKEW 0.005f        /* ±0,5 % Ratenanpassung */
 
 static int16_t s_ring[RING * 2];
@@ -115,10 +117,20 @@ unsigned lm_audio_fill_percent(void)
 int lm_audio_underrun_likely(void)
 {
     /* Kerne mit Auto-Frameskip lassen das Zeichnen aus, solange dies gilt. Unter zwei Blöcken
-     * (~46 ms) statt erst unter einem: Ist der Puffer schon fast leer, kommt das Auslassen zu
-     * spät, weil die Ausgabe immer einen ganzen Block auf einmal holt. Gemessen in PPSSPP mit
-     * gedrosselter CPU (Aladdin, Europa): 49,1 → 49,9 Bilder/s, Tonaussetzer 176 → 26. */
-    return (s_wr - s_rd) < CHUNK;
+     * (~46 ms) statt erst unter einem: Die Ausgabe holt immer einen ganzen Block auf einmal. Bei
+     * weniger als einem Block Vorrat ist der nächste Aussetzer kaum noch zu verhindern, und das
+     * Spiel fällt so weit zurück, dass die Taktung neu ansetzt. */
+    return (s_wr - s_rd) < SKIP_BELOW;
+}
+
+int lm_audio_low(void)
+{
+    /* Liefert der Kern (fast) keinen Ton, füllt auch Vorarbeiten den Puffer nicht: Dann normal
+     * warten, sonst liefe das Spiel ungebremst. Ein Bild bringt bei 60 Hz 735 Frames Ton. */
+    static uint32_t last_wr;
+    uint32_t made = s_wr - last_wr;
+    last_wr = s_wr;
+    return made >= OUT_RATE / 120 && (s_wr - s_rd) < HURRY_BELOW;
 }
 
 uint32_t lm_audio_underruns(void)

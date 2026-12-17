@@ -205,10 +205,16 @@ int __wrap_sceGuStart(int ctype, void *list)
     return __real_sceGuStart(ctype, list);
 }
 
-/* Zu spätes Bild: nicht auf den Grafikchip warten, der Thread wechselt es, sobald er fertig ist */
+static int s_hurry;                     /* nicht auf den Bildwechsel warten (Tonvorrat knapp) */
+
+void lm_gfx_set_hurry(int on)
+{
+    s_hurry = on;
+}
+
+/* Nicht auf den Grafikchip warten: Der Thread wechselt das Bild, sobald er fertig ist */
 static void swap_async(void)
 {
-    s_late_frames++;
     s_pending = 1;
     sceKernelSignalSema(s_kick_sema, 1);
 }
@@ -252,12 +258,16 @@ void lm_gfx_end_vblanks(unsigned vblanks)
         s_sched = now;
     s_sched += vblanks ? vblanks : 1;
     s_sched_valid = 1;
-    if ((int)(now - s_sched) >= 0) {
+    int late = (int)(now - s_sched) >= 0;
+    if (late)
+        s_late_frames++;
+    else if (s_hurry)
+        s_sched = now;          /* Plan vorziehen: Das Spiel arbeitet vor und füllt den Tonvorrat */
+    if (late || s_hurry) {
         if (async) {
             swap_async();
             return;
         }
-        s_late_frames++;
     } else {
         uint32_t t0 = sceKernelGetSystemTimeLow();
         while ((int)(sceDisplayGetVcount() - s_sched) < 0)
@@ -276,7 +286,9 @@ void lm_gfx_end(int vsync)
     s_frame_safe = 0;
     if (async) {
         sceGuFinish();
-        if (sceDisplayGetVcount() != s_last_vcount) {
+        int late = sceDisplayGetVcount() != s_last_vcount;
+        if (late || s_hurry) {
+            s_late_frames += late;
             swap_async();
             s_sched_valid = 0;
             return;
@@ -294,12 +306,13 @@ void lm_gfx_end(int vsync)
         /* Ist seit dem letzten Bildwechsel schon ein V-Blank vergangen, kommt der
          * Frame zu spät. Dann nicht auf den nächsten warten – sonst fällt das Spiel
          * schon bei knapp 17 ms Rechenzeit auf 30 Bilder/s, also halbe Geschwindigkeit. */
-        if (sceDisplayGetVcount() == s_last_vcount) {
+        if (sceDisplayGetVcount() != s_last_vcount) {
+            s_late_frames++;
+        } else if (!s_hurry) {
             uint32_t t0 = sceKernelGetSystemTimeLow();
             sceDisplayWaitVblankStartCB();
             s_wait_us += sceKernelGetSystemTimeLow() - t0;
-        } else
-            s_late_frames++;
+        }
     } else if (vsync) {
         sceDisplayWaitVblankStartCB();
     }

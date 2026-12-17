@@ -247,6 +247,10 @@ static void run_game(const char *path)
         td = sceKernelGetSystemTimeLow() - td;
         win_draw += td;
         all_draw += td;
+        /* Ging Zeit verloren (schwere Szene, Nachladen), fehlt sie im Tonvorrat. Dann ein paar Bilder
+         * ohne Warten rechnen, bis er wieder reicht – sonst bliebe er knapp, und die Kerne ließen
+         * dauerhaft Bilder aus. */
+        lm_gfx_set_hurry(lm_audio_low());
         unsigned vblanks = frame_vblanks(&vblank_acc);
         if (vblanks)
             lm_gfx_end_vblanks(vblanks);
