@@ -1,0 +1,743 @@
+diff --git a/source/gfx.c b/source/gfx.c
+index 5eac5b9..342ef13 100644
+--- a/source/gfx.c
++++ b/source/gfx.c
+@@ -226,6 +226,7 @@ bool S9xInitGFX(void)
+    GFX.PPLx2 = GFX.Pitch;
+    S9xFixColourBrightness();
+ 
++#if !defined(COLOUR_OPS_BGR555)
+ #if defined(USE_OLD_COLOUR_OPS)
+    /* Pre-1.60 colour operations */
+    if (!(GFX.X2 = (uint16_t*) malloc(sizeof(uint16_t) * 0x10000)))
+@@ -337,6 +338,7 @@ bool S9xInitGFX(void)
+          }
+       }
+    }
++#endif
+    return true;
+ }
+ 
+@@ -2591,6 +2593,89 @@ static void DrawBGMode7Background16Sub1_2_i(uint8_t* Screen, int32_t bg)
+    RENDER_BACKGROUND_MODE7_i(uint16_t, *(d + GFX.DepthDelta) ? (*(d + GFX.DepthDelta) != 1 ? COLOR_SUB1_2(theColor, p[GFX.Delta]) : COLOR_SUB(theColor, GFX.FixedColour)) : theColor, (ScreenColors[b & GFX.Mode7Mask]));
+ }
+ 
++#ifdef COLOUR_OPS_BGR555
++/* Lumora: fills the uncovered pixels of a line with the backdrop colour, mixed with the
++ * sub-screen (depth above 1) or the fixed colour (depth 1). Covered groups of 16 and 4
++ * pixels are skipped, uncovered ones are drawn at once. All depths are below 128. */
++FAST_INLINE void MixBackdrop(const int Kind, uint32_t y, uint32_t Left, uint32_t Right, uint32_t back)
++{
++   uint16_t* p = (uint16_t*) (GFX.Screen + y * GFX.Pitch2) + Left;
++   uint8_t*  d = GFX.ZBuffer + y * GFX.ZPitch;
++   uint8_t*  e = d + Right;
++   uint8_t*  s = GFX.SubZBuffer + y * GFX.ZPitch + Left;
++   uint32_t  back_fixed = MixPixel(Kind, back, 1, NULL, GFX.FixedColour);
++   int32_t   Delta = GFX.Delta;
++
++#define COVERED(N) (((const Alias32*) d) [N] + 0x7f7f7f7fu)
++   d += Left;
++   while (d < e)
++   {
++      if (!((uintptr_t) d & 3) && d + 4 <= e)
++      {
++         uint32_t covered = COVERED(0) & 0x80808080u;
++         if (covered == 0x80808080u)
++         {
++            const uint8_t* start = d;
++            d += 4;
++            while (d + 16 <= e && (COVERED(0) & COVERED(1) & COVERED(2) & COVERED(3) & 0x80808080u) == 0x80808080u)
++               d += 16;
++            p += d - start;
++            s += d - start;
++            continue;
++         }
++         if (covered == 0)
++         {
++            uint32_t sub = *(const Alias32*) s;
++            uint32_t two = 0;
++            if (((sub + 0x7e7e7e7eu) & 0x80808080u) == 0x80808080u)
++            {
++               two = back | (back << 16);
++               ((Unaligned32*) p) [0] = MixPair(Kind, two, ((const Unaligned32*) (p + Delta)) [0]);
++               ((Unaligned32*) p) [1] = MixPair(Kind, two, ((const Unaligned32*) (p + Delta)) [1]);
++               d += 4; p += 4; s += 4;
++               continue;
++            }
++            if (sub == 0 || sub == 0x01010101u)
++            {
++               two = sub ? back_fixed : back;
++               two |= two << 16;
++               ((Unaligned32*) p) [0] = two;
++               ((Unaligned32*) p) [1] = two;
++               d += 4; p += 4; s += 4;
++               continue;
++            }
++         }
++      }
++      if (*d == 0)
++         *p = *s == 1 ? back_fixed : MixPixel(Kind, back, *s, p + Delta, 0);
++      d++;
++      p++;
++      s++;
++   }
++#undef COVERED
++}
++
++static void MixBackdropAdd(uint32_t y, uint32_t Left, uint32_t Right, uint32_t back)
++{
++   MixBackdrop(PIX_ADD, y, Left, Right, back);
++}
++
++static void MixBackdropAdd1_2(uint32_t y, uint32_t Left, uint32_t Right, uint32_t back)
++{
++   MixBackdrop(PIX_ADD1_2, y, Left, Right, back);
++}
++
++static void MixBackdropSub(uint32_t y, uint32_t Left, uint32_t Right, uint32_t back)
++{
++   MixBackdrop(PIX_SUB, y, Left, Right, back);
++}
++
++static void MixBackdropSub1_2(uint32_t y, uint32_t Left, uint32_t Right, uint32_t back)
++{
++   MixBackdrop(PIX_SUB1_2, y, Left, Right, back);
++}
++#endif
++
+ static void RenderScreen(uint8_t* Screen, bool sub, bool force_no_add, uint8_t D)
+ {
+    bool BG0;
+@@ -2729,6 +2814,7 @@ void S9xUpdateScreen(void)
+ {
+    int32_t x2 = 1;
+    uint32_t starty, endy, black;
++   bool main_done = false;
+ 
+    GFX.S = GFX.Screen;
+    GFX.r2131 = Memory.FillRAM [0x2131];
+@@ -2746,6 +2832,10 @@ void S9xUpdateScreen(void)
+       PPU.RecomputeClipWindows = false;
+    }
+ 
++#ifdef COLOUR_OPS_BGR555
++   S9xDropMixedColors();
++#endif
++
+    GFX.StartY = IPPU.PreviousLine;
+    if ((GFX.EndY = IPPU.CurrentLine - 1) >= PPU.ScreenHeight)
+       GFX.EndY = PPU.ScreenHeight - 1;
+@@ -2902,6 +2992,33 @@ void S9xUpdateScreen(void)
+          }
+       }
+ 
++#ifdef COLOUR_OPS_BGR555
++      /* Lumora: only the backdrop is mixed with the sub-screen. Draw the main screen first,
++       * then the sub-screen just where it shows through. */
++      if (ANYTHING_ON_SUB && !(GFX.r2131 & 0x1f) && !IPPU.Clip [0].Count [5] && PPU.BGMode < 5 && x2 == 1 && !IPPU.DoubleHeightPixels)
++      {
++         uint32_t y;
++         GFX.DB = GFX.ZBuffer;
++         RenderScreen(GFX.Screen, false, false, MAIN_SCREEN_DEPTH);
++         for (y = starty; y <= endy; y++)
++         {
++            const uint32_t* d = (const uint32_t*) (GFX.ZBuffer + y * GFX.ZPitch);
++            uint32_t* s = (uint32_t*) (GFX.SubZBuffer + y * GFX.ZPitch);
++            const uint32_t* e = d + 256 / 4;
++            do
++            {
++               /* depth 0x7f where the main screen covers the sub-screen */
++               uint32_t covered = (*d++ + 0x7f7f7f7fu) & 0x80808080u;
++               *s++ |= covered - (covered >> 7);
++            }
++            while (d < e);
++         }
++         GFX.DB = GFX.SubZBuffer;
++         RenderScreen(GFX.SubScreen, true, true, SUB_SCREEN_DEPTH);
++         main_done = true;
++      }
++      else
++#endif
+       if (ANYTHING_ON_SUB)
+       {
+          GFX.DB = GFX.SubZBuffer;
+@@ -2929,8 +3046,11 @@ void S9xUpdateScreen(void)
+          }
+       }
+ 
+-      GFX.DB = GFX.ZBuffer;
+-      RenderScreen(GFX.Screen, false, false, MAIN_SCREEN_DEPTH);
++      if (!main_done)
++      {
++         GFX.DB = GFX.ZBuffer;
++         RenderScreen(GFX.Screen, false, false, MAIN_SCREEN_DEPTH);
++      }
+ 
+       if (SUB_OR_ADD(5))
+       {
+@@ -2961,6 +3081,18 @@ void S9xUpdateScreen(void)
+                      continue;
+                }
+ 
++#ifdef COLOUR_OPS_BGR555
++               /* With a black backdrop and a colour window nothing was drawn when adding. */
++               if ((GFX.r2131 & 0xC0) || back != 0 || !pClip->Count [5])
++               {
++                  static void (* const Mix [4])(uint32_t, uint32_t, uint32_t, uint32_t) =
++                  {
++                     MixBackdropAdd, MixBackdropAdd1_2, MixBackdropSub, MixBackdropSub1_2
++                  };
++                  Mix [(GFX.r2131 >> 6) & 3](y, Left, Right, back);
++               }
++               continue;
++#endif
+                if (GFX.r2131 & 0x80)
+                {
+                   if (GFX.r2131 & 0x40)
+@@ -3153,6 +3285,15 @@ void S9xUpdateScreen(void)
+ 
+                while (d < e)
+                {
++#ifdef COLOUR_OPS_BGR555
++                  /* four covered pixels at once */
++                  if (!((uintptr_t) d & 3) && ((*(const Alias32*) d + 0x7f7f7f7fu) & 0x80808080u) == 0x80808080u)
++                  {
++                     d += 4;
++                     p += 4;
++                     continue;
++                  }
++#endif
+                   if (*d == 0)
+                      *p = (int16_t) back;
+                   d++;
+diff --git a/source/gfx.h b/source/gfx.h
+index 2a5c6f9..de5b5f8 100644
+--- a/source/gfx.h
++++ b/source/gfx.h
+@@ -149,6 +149,35 @@ extern uint8_t mul_brightness [16][32];
+ #define SUB_SCREEN_DEPTH 0
+ #define MAIN_SCREEN_DEPTH 32
+ 
++/* Lumora: on the PSP (BGR555) the colour math is done arithmetically. The results are
++ * identical to the lookup tables for all pairs of colours, but the three tables take
++ * 128 KB each and random reads from them miss the PSP's 16 KB data cache. */
++#if defined(PSP) && defined(USE_OLD_COLOUR_OPS)
++#define COLOUR_OPS_BGR555
++void S9xDropMixedColors(void);
++
++static INLINE uint32_t COLOR_ADD(uint32_t C1, uint32_t C2)
++{
++   uint32_t sum   = C1 + C2;
++   uint32_t carry = (sum - ((C1 ^ C2) & 0x0421)) & 0x8420;
++   return (sum - carry) | (carry - (carry >> 5));
++}
++
++static INLINE uint32_t COLOR_SUB(uint32_t C1, uint32_t C2)
++{
++   uint32_t diff  = (C1 | 0x8420) - (C2 & 0x7BDE);
++   uint32_t keep  = diff & 0x8420;
++   uint32_t value = diff & 0x7BDE & (keep - (keep >> 5));
++   return value + (0x0421 ^ (((value + 0x7BDE) & 0x8420) >> 5)) + (C1 & 0x0421) - (C2 & 0x0421);
++}
++
++static INLINE uint32_t COLOR_SUB1_2(uint32_t C1, uint32_t C2)
++{
++   uint32_t diff = (C1 | 0x8420) - (C2 & 0x7BDE);
++   uint32_t keep = diff & 0x8420;
++   return (diff >> 1) & 0x3DEF & (keep - (keep >> 5));
++}
++#else
+ static INLINE uint16_t COLOR_ADD(uint16_t C1, uint16_t C2)
+ {
+ #if defined(USE_OLD_COLOUR_OPS)
+@@ -177,13 +206,16 @@ static INLINE uint16_t COLOR_ADD(uint16_t C1, uint16_t C2)
+ 	return retval;
+ #endif
+ }
++#endif
+ 
+ #define COLOR_ADD1_2(C1, C2) \
+ (((((C1) & RGB_REMOVE_LOW_BITS_MASK) + \
+           ((C2) & RGB_REMOVE_LOW_BITS_MASK)) >> 1) + \
+          (((C1) & (C2) & RGB_LOW_BITS_MASK) | ALPHA_BITS_MASK))
+ 
+-#if defined(USE_OLD_COLOUR_OPS)
++#if defined(COLOUR_OPS_BGR555)
++/* see above */
++#elif defined(USE_OLD_COLOUR_OPS)
+ /* Pre-1.60 colour operations */
+ #define COLOR_SUB(C1, C2) \
+ (GFX.ZERO_OR_X2 [(((C1) | RGB_HI_BITS_MASKx2) - \
+@@ -209,9 +241,63 @@ static INLINE uint16_t COLOR_SUB(uint16_t C1, uint16_t C2)
+ }
+ #endif
+ 
++#if !defined(COLOUR_OPS_BGR555)
+ #define COLOR_SUB1_2(C1, C2) \
+ GFX.ZERO [(((C1) | RGB_HI_BITS_MASKx2) - \
+            ((C2) & RGB_REMOVE_LOW_BITS_MASK)) >> 1]
++#endif
++
++#if defined(COLOUR_OPS_BGR555)
++/* Lumora: helpers for drawing four pixels at once, see tile.c */
++enum
++{
++   PIX_OPAQUE, PIX_ADD, PIX_ADD1_2, PIX_SUB, PIX_SUB1_2, PIX_FIXED_ADD1_2, PIX_FIXED_SUB1_2
++};
++
++#define FAST_INLINE static inline __attribute__((always_inline))
++#define BYTES(V)    ((V) * 0x01010101u)
++
++typedef uint32_t __attribute__((may_alias, aligned(1))) Unaligned32;
++typedef uint32_t __attribute__((may_alias)) Alias32;
++
++/* Two BGR555 pixels at once, same results as COLOR_ADD and so on. */
++FAST_INLINE uint32_t MixPair(const int Kind, uint32_t C1, uint32_t C2)
++{
++   if (Kind == PIX_ADD)
++   {
++      uint32_t sum   = C1 + C2;
++      uint32_t carry = (sum - ((C1 ^ C2) & 0x04210421u)) & 0x84208420u;
++      return (sum - carry) | (carry - (carry >> 5));
++   }
++   if (Kind == PIX_ADD1_2)
++      return (((C1 & 0x7BDE7BDEu) + (C2 & 0x7BDE7BDEu)) >> 1) + (C1 & C2 & 0x04210421u);
++   {
++      uint32_t diff = (C1 | 0x84208420u) - (C2 & 0x7BDE7BDEu);
++      uint32_t keep = diff & 0x84208420u;
++      keep -= keep >> 5;
++      if (Kind == PIX_SUB1_2)
++         return (diff >> 1) & 0x3DEF3DEFu & keep;
++      diff &= 0x7BDE7BDEu & keep;
++      return diff + (0x04210421u ^ (((diff + 0x7BDE7BDEu) & 0x84208420u) >> 5)) + (C1 & 0x04210421u) - (C2 & 0x04210421u);
++   }
++}
++
++FAST_INLINE uint32_t MixPixel(const int Kind, uint32_t Colour, uint32_t Sub, const uint16_t* SubScreen, uint32_t Fixed)
++{
++   if (Kind == PIX_FIXED_ADD1_2)
++      return Sub == 1 ? COLOR_ADD1_2(Colour, Fixed) : Colour;
++   if (Kind == PIX_FIXED_SUB1_2)
++      return Sub == 1 ? COLOR_SUB1_2(Colour, Fixed) : Colour;
++   if (Sub == 0)
++      return Colour;
++   if (Sub == 1)
++      return Kind == PIX_ADD || Kind == PIX_ADD1_2 ? COLOR_ADD(Colour, Fixed) : COLOR_SUB(Colour, Fixed);
++   return Kind == PIX_ADD    ? COLOR_ADD(Colour, *SubScreen)
++        : Kind == PIX_ADD1_2 ? COLOR_ADD1_2(Colour, *SubScreen)
++        : Kind == PIX_SUB    ? COLOR_SUB(Colour, *SubScreen)
++        :                      COLOR_SUB1_2(Colour, *SubScreen);
++}
++#endif
+ 
+ typedef void (*NormalTileRenderer)(uint32_t Tile, int32_t Offset, uint32_t StartLine, uint32_t LineCount);
+ typedef void (*ClippedTileRenderer)(uint32_t Tile, int32_t Offset, uint32_t StartPixel, uint32_t Width, uint32_t StartLine, uint32_t LineCount);
+diff --git a/source/soundux.c b/source/soundux.c
+index 1c59ff0..353d77c 100644
+--- a/source/soundux.c
++++ b/source/soundux.c
+@@ -464,6 +464,9 @@ static INLINE void MixStereo(int32_t sample_count)
+       uint32_t freq0;
+       uint8_t mod;
+       Channel* ch = &SoundData.channels[J];
++      uint32_t env_error, erate, count;
++      int32_t interpolate, send_wave;
++      int32_t* echo_buf;
+ 
+       if (ch->state == SOUND_SILENT)
+          continue;
+@@ -491,6 +494,15 @@ static INLINE void MixStereo(int32_t sample_count)
+       VL = (ch->sample * ch-> left_vol_level) / 128;
+       VR = (ch->sample * ch->right_vol_level) / 128;
+ 
++      /* Lumora: the counters live in registers, the channel is only written back when
++       * the envelope or the sample moves on. */
++      env_error   = ch->env_error;
++      erate       = ch->erate;
++      count       = ch->count;
++      interpolate = ch->interpolate;
++      echo_buf    = ch->echo_buf_ptr;
++      send_wave   = pitch_mod & (1 << (J + 1));
++
+       for (I = 0; I < (uint32_t) sample_count; I += 2)
+       {
+          uint32_t freq = freq0;
+@@ -498,10 +510,12 @@ static INLINE void MixStereo(int32_t sample_count)
+          if (mod)
+             freq = PITCH_MOD(freq, wave [I / 2]);
+ 
+-         ch->env_error += ch->erate;
+-         if (ch->env_error >= FIXED_POINT)
++         env_error += erate;
++         if (env_error >= FIXED_POINT)
+          {
+-            uint32_t step = ch->env_error >> FIXED_POINT_SHIFT;
++            uint32_t step = env_error >> FIXED_POINT_SHIFT;
++            ch->env_error = env_error;
++            ch->count     = count;
+ 
+             switch (ch->state)
+             {
+@@ -640,11 +654,15 @@ static INLINE void MixStereo(int32_t sample_count)
+             ch->right_vol_level = (ch->envx * ch->volume_right) / 128;
+             VL = (ch->sample * ch-> left_vol_level) / 128;
+             VR = (ch->sample * ch->right_vol_level) / 128;
++            env_error = ch->env_error;
++            erate     = ch->erate;
+          }
+ 
+-         ch->count += freq;
+-         if (ch->count >= FIXED_POINT)
++         count += freq;
++         if (count >= FIXED_POINT)
+          {
++            ch->env_error = env_error;
++            ch->count     = count;
+             VL = ch->count >> FIXED_POINT_SHIFT;
+             ch->sample_pointer += VL;
+             ch->count &= FIXED_POINT_REMAINDER;
+@@ -708,12 +726,14 @@ static INLINE void MixStereo(int32_t sample_count)
+ 
+             VL = (ch->sample * ch-> left_vol_level) / 128;
+             VR = (ch->sample * ch->right_vol_level) / 128;
++            count       = ch->count;
++            interpolate = ch->interpolate;
+          }
+          else
+          {
+-            if (ch->interpolate)
++            if (interpolate)
+             {
+-               int32_t s = (int32_t) ch->sample + ch->interpolate;
++               int32_t s = (int32_t) ch->sample + interpolate;
+ 
+                CLIP16(s);
+                ch->sample = (int16_t) s;
+@@ -722,18 +742,20 @@ static INLINE void MixStereo(int32_t sample_count)
+             }
+          }
+ 
+-         if (pitch_mod & (1 << (J + 1)))
++         if (send_wave)
+             wave [I / 2] = ch->sample * ch->envx;
+ 
+          MixBuffer [I    ] += VL;
+          MixBuffer [I + 1] += VR;
+ 
+-         if (!ch->echo_buf_ptr)
++         if (!echo_buf)
+             continue;
+ 
+-         ch->echo_buf_ptr [I    ] += VL;
+-         ch->echo_buf_ptr [I + 1] += VR;
++         echo_buf [I    ] += VL;
++         echo_buf [I + 1] += VR;
+       }
++      ch->env_error = env_error;
++      ch->count     = count;
+ stereo_exit:;
+    }
+ }
+@@ -771,30 +793,38 @@ void S9xMixSamples(int16_t* buffer, int32_t sample_count)
+       else
+       {
+          /* ... with filter defined. */
+-         for (J = 0; J < sample_count; J++)
++         /* Lumora: the last 14 inputs are unrolled from the ring, so that every tap reads
++          * at a fixed distance. */
++         static int32_t history [14 + SOUND_BUFFER_SIZE];
++         const int32_t* in   = history + 14;
++         int32_t* echo       = Echo + SoundData.echo_ptr;
++         int32_t* echo_end   = Echo + SoundData.echo_buffer_size;
++         int32_t feedback    = SoundData.echo_feedback;
++         int32_t t0 = FilterTaps [0], t1 = FilterTaps [1], t2 = FilterTaps [2], t3 = FilterTaps [3];
++         int32_t t4 = FilterTaps [4], t5 = FilterTaps [5], t6 = FilterTaps [6], t7 = FilterTaps [7];
++
++         for (J = 0; J < 14; J++)
++            history [J] = Loop [(Z - 14 + J) & 15];
++
++         for (J = 0; J < sample_count; J++, in++)
+          {
+-            int32_t E;
+-            Loop [(Z - 0) & 15] = Echo [SoundData.echo_ptr];
+-                                             E =  Loop [(Z -  0) & 15] * FilterTaps [0];
+-            if (FilterTapDefinitionBitfield & 0x02) E += Loop [(Z -  2) & 15] * FilterTaps [1];
+-            if (FilterTapDefinitionBitfield & 0x04) E += Loop [(Z -  4) & 15] * FilterTaps [2];
+-            if (FilterTapDefinitionBitfield & 0x08) E += Loop [(Z -  6) & 15] * FilterTaps [3];
+-            if (FilterTapDefinitionBitfield & 0x10) E += Loop [(Z -  8) & 15] * FilterTaps [4];
+-            if (FilterTapDefinitionBitfield & 0x20) E += Loop [(Z - 10) & 15] * FilterTaps [5];
+-            if (FilterTapDefinitionBitfield & 0x40) E += Loop [(Z - 12) & 15] * FilterTaps [6];
+-            if (FilterTapDefinitionBitfield & 0x80) E += Loop [(Z - 14) & 15] * FilterTaps [7];
++            int32_t E = history [14 + J] = *echo;
++            E = E * t0 + in [-2] * t1 + in [-4] * t2 + in [-6] * t3 + in [-8] * t4 + in [-10] * t5 + in [-12] * t6 + in [-14] * t7;
+             E /= 128;
+-            Z++;
+-
+-            Echo[SoundData.echo_ptr++] = (E * SoundData.echo_feedback) / 128 + EchoBuffer[J];
+ 
+-            if (SoundData.echo_ptr >= SoundData.echo_buffer_size)
+-               SoundData.echo_ptr = 0;
++            *echo++ = (E * feedback) / 128 + EchoBuffer[J];
++            if (echo >= echo_end)
++               echo = Echo;
+ 
+             I = (MixBuffer[J] * SoundData.master_volume [J & 1] + E * SoundData.echo_volume [J & 1]) / VOL_DIV16;
+             CLIP16(I);
+             buffer[J] = I;
+          }
++
++         SoundData.echo_ptr = echo - Echo;
++         for (J = MAX(0, sample_count - 16); J < sample_count; J++)
++            Loop [(Z + J) & 15] = history [14 + J];
++         Z += sample_count;
+       }
+    }
+    else
+diff --git a/source/tile.c b/source/tile.c
+index b384561..e5faff8 100644
+--- a/source/tile.c
++++ b/source/tile.c
+@@ -126,6 +126,203 @@ static uint8_t ConvertTile(uint8_t* pCache, uint32_t TileAddr)
+ 
+ #define PLOT_PIXEL(screen, pixel) (pixel)
+ 
++/* Lumora: one renderer per kind of colour math instead of one per kind, flip and clipping.
++ * Four pixels are tested at once (depth, transparency, sub-screen depth), pixels that need
++ * colour math with the sub-screen are mixed in pairs, and colour math with the fixed colour
++ * comes from a small table of ready-mixed palette entries. The results are identical to the
++ * WRITE_4PIXELS16 functions. All depths are below 128, so the byte-wise tests cannot carry. */
++#if defined(COLOUR_OPS_BGR555)
++#define FAST_TILES
++
++/* Palette entries mixed with the fixed colour, filled per group of 16 when needed.
++ * S9xUpdateScreen drops them, within one call neither the palette, the fixed colour
++ * nor the kind of colour math changes. */
++static uint16_t MixedColors [256];
++static uint32_t MixedValid;
++
++void S9xDropMixedColors(void)
++{
++   MixedValid = 0;
++}
++
++static __attribute__((noinline)) void BuildMixedColors(int Kind, uint32_t Group)
++{
++   uint32_t Fixed = GFX.FixedColour;
++   uint32_t i;
++   for (i = Group * 16; i < Group * 16 + 16; i++)
++      MixedColors [i] = MixPixel(Kind, IPPU.ScreenColors [i], 1, NULL, Fixed);
++   MixedValid |= 1u << Group;
++}
++
++#define FAST_COLOUR(COLOURS, N) (COLOURS) [(Four >> ((N) * 8)) & 0xff]
++
++#define FAST_PLAIN(N) \
++   if (Draw & (0x80u << ((N) * 8))) \
++   { \
++      Screen [N] = FAST_COLOUR(Colours, N); \
++      Depth [N]  = Z2; \
++   }
++
++#define FAST_MIX(N) \
++   if (Draw & (0x80u << ((N) * 8))) \
++   { \
++      Screen [N] = MixPixel(Kind, FAST_COLOUR(ScreenColors, N), SubDepth [N], Screen + Delta + (N), Fixed); \
++      Depth [N]  = Z2; \
++   }
++
++/* Draws the pixels of Four whose bit in Draw (0x80 per byte) is set. */
++FAST_INLINE void DrawFour(const int Kind, uint16_t* Screen, uint8_t* Depth, const uint8_t* SubDepth, uint32_t Four, uint32_t Draw,
++                          const uint16_t* ScreenColors, const uint16_t* Mixed, int32_t Delta, uint32_t Fixed, uint32_t Z2)
++{
++   const uint16_t* Colours = ScreenColors;
++
++   if (Kind != PIX_OPAQUE)
++   {
++      uint32_t Sub = *(const Unaligned32*) SubDepth;
++      if (Sub == 0x01010101u && Mixed)
++         Colours = Mixed;
++      else if (Sub != 0)
++      {
++         if (Kind != PIX_FIXED_ADD1_2 && Kind != PIX_FIXED_SUB1_2 && (Draw & (Sub + 0x7e7e7e7eu)) == 0x80808080u)
++         {
++            /* four visible pixels, all of them above the sub-screen */
++            const Unaligned32* Behind = (const Unaligned32*) (Screen + Delta);
++            *(Unaligned32*) Depth = Z2;
++            ((Unaligned32*) Screen) [0] = MixPair(Kind, FAST_COLOUR(ScreenColors, 0) | (FAST_COLOUR(ScreenColors, 1) << 16), Behind [0]);
++            ((Unaligned32*) Screen) [1] = MixPair(Kind, FAST_COLOUR(ScreenColors, 2) | (FAST_COLOUR(ScreenColors, 3) << 16), Behind [1]);
++            return;
++         }
++         FAST_MIX(0)
++         FAST_MIX(1)
++         FAST_MIX(2)
++         FAST_MIX(3)
++         return;
++      }
++   }
++
++   if (Draw == 0x80808080u)
++   {
++      *(Unaligned32*) Depth = Z2;
++      Screen [0] = FAST_COLOUR(Colours, 0);
++      Screen [1] = FAST_COLOUR(Colours, 1);
++      Screen [2] = FAST_COLOUR(Colours, 2);
++      Screen [3] = FAST_COLOUR(Colours, 3);
++   }
++   else
++   {
++      FAST_PLAIN(0)
++      FAST_PLAIN(1)
++      FAST_PLAIN(2)
++      FAST_PLAIN(3)
++   }
++}
++
++FAST_INLINE void RenderFast(const int Kind, uint32_t Tile, int32_t Offset, uint32_t Mask1, uint32_t Mask2, uint32_t StartLine, uint32_t LineCount)
++{
++   const uint8_t*  bp;
++   const uint16_t* Mixed = NULL;
++   uint16_t* Screen;
++   uint8_t*  Depth;
++   const uint8_t* SubDepth;
++   int32_t   Step, PPL, Delta;
++   uint32_t  Z1, Z2, Fixed;
++   TILE_PREAMBLE_VARS();
++   TILE_PREAMBLE_CODE();
++
++   if (Kind != PIX_OPAQUE && !BG.DirectColourMode && BG.BitShift != 8)
++   {
++      uint32_t First = ScreenColors - IPPU.ScreenColors;
++      if (!(MixedValid & (1u << (First >> 4))))
++         BuildMixedColors(Kind, First >> 4);
++      Mixed = MixedColors + First;
++   }
++
++   if (Tile & V_FLIP)
++   {
++      bp   = pCache + 56 - StartLine;
++      Step = -8;
++   }
++   else
++   {
++      bp   = pCache + StartLine;
++      Step = 8;
++   }
++
++   Screen   = (uint16_t*) GFX.S + Offset;
++   Depth    = (Kind == PIX_OPAQUE ? GFX.DB : GFX.ZBuffer) + Offset;
++   SubDepth = GFX.SubZBuffer + Offset;
++   Delta    = GFX.Delta;
++   /* Opaque tiles are drawn where Z1 >= depth, like the assembler version of
++    * WRITE_4PIXELS16 did, all others where Z1 > depth. */
++   Z1       = BYTES((uint32_t) GFX.Z1) + (Kind == PIX_OPAQUE ? 0x80808080u : 0x7f7f7f7fu);
++   Z2       = BYTES((uint32_t) GFX.Z2);
++   PPL      = GFX.PPL;
++   Fixed    = GFX.FixedColour;
++
++   for (l = LineCount; l != 0; l--)
++   {
++      /* The high bit of each byte is set where the depth test passes. Lines that are
++       * covered completely by other layers end here. */
++      uint32_t Draw  = (Z1 - ((const Unaligned32*) Depth) [0]) & 0x80808080u;
++      uint32_t Draw2 = (Z1 - ((const Unaligned32*) Depth) [1]) & 0x80808080u;
++
++      if (Draw | Draw2)
++      {
++         uint32_t Four = ((const Alias32*) bp) [0];
++         uint32_t Next = ((const Alias32*) bp) [1];
++
++         if (Tile & H_FLIP)
++         {
++            uint32_t Swap = __builtin_bswap32(Four);
++            Four = __builtin_bswap32(Next);
++            Next = Swap;
++         }
++         Four &= Mask1;
++         Next &= Mask2;
++
++         Draw  &= ((Four & 0x7f7f7f7fu) + 0x7f7f7f7fu) | Four;
++         Draw2 &= ((Next & 0x7f7f7f7fu) + 0x7f7f7f7fu) | Next;
++
++         if (Draw)
++            DrawFour(Kind, Screen, Depth, SubDepth, Four, Draw, ScreenColors, Mixed, Delta, Fixed, Z2);
++         if (Draw2)
++            DrawFour(Kind, Screen + 4, Depth + 4, SubDepth + 4, Next, Draw2, ScreenColors, Mixed, Delta, Fixed, Z2);
++      }
++
++      bp     += Step;
++      Screen += PPL;
++      Depth  += PPL;
++      if (Kind != PIX_OPAQUE)
++         SubDepth += PPL;
++   }
++}
++
++#define FAST_TILE_FUNCTIONS(NAME, CLIPPED, KIND) \
++static __attribute__((noinline)) void NAME##Fast(uint32_t Tile, int32_t Offset, uint32_t Mask1, uint32_t Mask2, uint32_t StartLine, uint32_t LineCount) \
++{ \
++   RenderFast(KIND, Tile, Offset, Mask1, Mask2, StartLine, LineCount); \
++} \
++void NAME(uint32_t Tile, int32_t Offset, uint32_t StartLine, uint32_t LineCount) \
++{ \
++   NAME##Fast(Tile, Offset, 0xffffffff, 0xffffffff, StartLine, LineCount); \
++} \
++void CLIPPED(uint32_t Tile, int32_t Offset, uint32_t StartPixel, uint32_t Width, uint32_t StartLine, uint32_t LineCount) \
++{ \
++   TILE_CLIP_PREAMBLE_VARS(); \
++   TILE_CLIP_PREAMBLE_CODE(); \
++   NAME##Fast(Tile, Offset, d1, d2, StartLine, LineCount); \
++}
++
++FAST_TILE_FUNCTIONS(DrawTile16, DrawClippedTile16, PIX_OPAQUE)
++FAST_TILE_FUNCTIONS(DrawTile16Add, DrawClippedTile16Add, PIX_ADD)
++FAST_TILE_FUNCTIONS(DrawTile16Add1_2, DrawClippedTile16Add1_2, PIX_ADD1_2)
++FAST_TILE_FUNCTIONS(DrawTile16Sub, DrawClippedTile16Sub, PIX_SUB)
++FAST_TILE_FUNCTIONS(DrawTile16Sub1_2, DrawClippedTile16Sub1_2, PIX_SUB1_2)
++FAST_TILE_FUNCTIONS(DrawTile16FixedAdd1_2, DrawClippedTile16FixedAdd1_2, PIX_FIXED_ADD1_2)
++FAST_TILE_FUNCTIONS(DrawTile16FixedSub1_2, DrawClippedTile16FixedSub1_2, PIX_FIXED_SUB1_2)
++#endif
++
++#if !defined(FAST_TILES)
+ static INLINE void WRITE_4PIXELS16(int32_t Offset, uint8_t* Pixels, uint16_t* ScreenColors)
+ {
+ #if defined(__MIPSEL) && defined(__GNUC__) && !defined(NO_ASM)
+@@ -299,6 +496,7 @@ static INLINE void WRITE_4PIXELS16_FLIPPED(int32_t Offset, uint8_t* Pixels, uint
+    }
+ #endif
+ }
++#endif
+ 
+ static void WRITE_4PIXELS16_HALFWIDTH(int32_t Offset, uint8_t* Pixels, uint16_t* ScreenColors)
+ {
+@@ -396,6 +594,7 @@ static void WRITE_4PIXELS16_FLIPPEDx2x2(int32_t Offset, uint8_t* Pixels, uint16_
+    }
+ }
+ 
++#if !defined(FAST_TILES)
+ void DrawTile16(uint32_t Tile, int32_t Offset, uint32_t StartLine, uint32_t LineCount)
+ {
+    uint8_t* bp;
+@@ -414,6 +613,7 @@ void DrawClippedTile16(uint32_t Tile, int32_t Offset, uint32_t StartPixel, uint3
+    TILE_CLIP_PREAMBLE_CODE();
+    RENDER_CLIPPED_TILE_CODE(WRITE_4PIXELS16, WRITE_4PIXELS16_FLIPPED, 4);
+ }
++#endif
+ 
+ void DrawTile16HalfWidth(uint32_t Tile, int32_t Offset, uint32_t StartLine, uint32_t LineCount)
+ {
+@@ -496,6 +696,7 @@ void DrawLargePixel16HalfWidth(uint32_t Tile, int32_t Offset, uint32_t StartPixe
+    RENDER_TILE_LARGE_HALFWIDTH(ScreenColors [pixel], PLOT_PIXEL);
+ }
+ 
++#if !defined(FAST_TILES)
+ static void WRITE_4PIXELS16_ADD(int32_t Offset, uint8_t* Pixels, uint16_t* ScreenColors)
+ {
+    uint8_t  Pixel, N;
+@@ -1027,6 +1228,7 @@ void DrawClippedTile16FixedSub1_2(uint32_t Tile, int32_t Offset, uint32_t StartP
+    TILE_CLIP_PREAMBLE_CODE();
+    RENDER_CLIPPED_TILE_CODE(WRITE_4PIXELS16_SUBF1_2, WRITE_4PIXELS16_FLIPPED_SUBF1_2, 4);
+ }
++#endif
+ 
+ void DrawLargePixel16Add(uint32_t Tile, int32_t Offset, uint32_t StartPixel, uint32_t Pixels, uint32_t StartLine, uint32_t LineCount)
+ {
