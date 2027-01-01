@@ -53,7 +53,7 @@ Das ursprüngliche interaktive Mockup der Oberfläche (480 × 272) liegt in [`mo
 
 ## Stand
 
-**Version 0.9.2** ([Releases](https://github.com/KSKHugo/lumora/releases)). Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
+**Version 0.9.3** ([Releases](https://github.com/KSKHugo/lumora/releases)). Architektur A ist gewählt: eine eigene Lumora-Hülle um libretro-Emulatoren, eine EBOOT pro System.
 
 Fertig:
 - **Startbildschirm** im XMB-Stil: Systeme mit Logos, Spielezahl, „Zuletzt gespielt“, ROM-Listen
@@ -68,7 +68,7 @@ Fertig:
 - Favoritenliste über alle Systeme, optionaler Autostart beim Einschalten (ARK-5)
 - Suche über alle Systeme mit Bildschirmtastatur (SELECT, in allen Ansichten), Treffer schon beim Tippen – auch in Titel, Genre, Studio und Beschreibung (Suchdatei von Lumora Sync)
 - Zweite Ansicht „Blades“: jedes System ein eigenes Blatt mit Spieleliste und Cover, L/R wechselt mit Wischklang (abschaltbar unter „Klänge“)
-- Tempo auf der PSP: Grafikchip zeichnet parallel zum Kern, 50-Hz-Spiele im richtigen Tempo, Ton folgt dem 59,94-Hz-Bildschirmtakt, Neo Geo Pocket (RACE, eigener Patch) rund ein Drittel schneller
+- Tempo auf der PSP: Grafikchip zeichnet parallel zum Kern, 50-Hz-Spiele im richtigen Tempo, Ton folgt dem 59,94-Hz-Bildschirmtakt, Neo Geo Pocket (RACE, eigener Patch) rund ein Drittel schneller, SNES (eigener Patch) mit schnellerem Zeichnen und genauerem Klang
 - Lumora Sync: schnelles Kopieren auch großer Sammlungen (Prüfsummen-Cache statt Zurücklesen), Cover parallel, Beschreibungen gebündelt; „Problem melden“ verpackt die PSP-Protokolle anonymisiert als ZIP
 
 | ROM-Liste | PSP-Spiele vom Memory Stick |

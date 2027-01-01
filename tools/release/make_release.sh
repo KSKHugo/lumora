@@ -80,8 +80,8 @@ sed -n '1,21p' third_party/cores/handy/lynx/machine.h | sed 's|^// \{0,1\}||' > 
   print "Die Kerne werden im Stand von libretro verwendet. Eigene Änderungen liegen als Patch"
   print "in third_party/patches/<kern>/ und werden beim Bauen angewendet (derzeit RACE:"
   print "Warteschleifen überspringen und Tonmischung ohne double, für mehr Tempo auf der"
-  print "PSP). Lumora verbindet die Kerne mit der eigenen"
-  print "Hülle (src/, MIT) zu je einer EBOOT pro System."
+  print "PSP; Snes9x 2005: schnelleres Zeichnen und genauerer Klang). Lumora verbindet die"
+  print "Kerne mit der eigenen Hülle (src/, MIT) zu je einer EBOOT pro System."
 } > $L/QUELLCODE.txt
 
 # ---------------------------------------------------------------- 5. ZIP
