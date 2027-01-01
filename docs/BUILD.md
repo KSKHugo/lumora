@@ -162,3 +162,5 @@ Baut alles neu und legt in `build/release/` ab:
 | `SHA256SUMS.txt` | Prüfsummen |
 
 Die Versionsnummer steht in `CMakeLists.txt` (`project(lumora VERSION …)`) und erscheint im PSP-Menü (PARAM.SFO), auf dem Startbildschirm und im Protokoll.
+
+Release-Beschreibungen liegen in `docs/releases/<version>.md`: oben Englisch, darunter dieselbe Fassung auf Deutsch, eingeklappt in `<details>`. Keine Namen echter Spiele nennen.
