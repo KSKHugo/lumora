@@ -13,7 +13,6 @@
 
 #include <pspaudio.h>
 #include <pspkernel.h>
-#include <string.h>
 
 #define OUT_RATE 44100
 #define CHUNK    1024          /* Frames pro Ausgabeblock (~23 ms) */
@@ -34,12 +33,25 @@ static int s_idx;              /* Position im aktuellen Eingabeblock, >= -1 */
 static uint32_t s_frac;        /* Nachkommaanteil, 16 Bit */
 static int16_t s_prev_l, s_prev_r;
 
+/* Übergang an einem Aussetzer: Ohne ihn springt der Ton hart auf null und wieder zurück, und jeder
+ * Aussetzer knackt zweimal. */
+#define FADE 64                /* Frames (~1,5 ms) */
+
 static int lm_audio_thread(SceSize args, void *argp)
 {
     (void)args; (void)argp;
-    static int16_t __attribute__((aligned(64))) out[CHUNK * 2];
+    /* Zwei Blöcke im Wechsel: Der Treiber kopiert nichts, die Hardware liest per DMA direkt aus dem
+     * übergebenen Block. sceAudioSRCOutputBlocking kehrt zurück, sobald der vorige Block ausgespielt
+     * ist – der eben übergebene fängt dann gerade an. Mit nur einem Block überschrieb das Nachfüllen
+     * also jedes Mal den laufenden: ein Sprung je Block, rund 43-mal pro Sekunde, hörbar als Knarzen.
+     * PPSSPP kopiert sofort, dort ist davon nichts zu hören. */
+    static int16_t __attribute__((aligned(64))) blocks[2][CHUNK * 2];
+    unsigned cur = 0;
+    int last_l = 0, last_r = 0;   /* zuletzt ausgegebener Wert */
+    int dry = 0;                  /* voriger Block endete mit einem Aussetzer */
 
     while (s_running) {
+        int16_t *out = blocks[cur];
         uint32_t avail = s_wr - s_rd;
         uint32_t n = avail < CHUNK ? avail : CHUNK;
         for (uint32_t i = 0; i < n; i++) {
@@ -47,12 +59,29 @@ static int lm_audio_thread(SceSize args, void *argp)
             out[2 * i] = s_ring[2 * idx];
             out[2 * i + 1] = s_ring[2 * idx + 1];
         }
-        if (n < CHUNK) {
-            memset(out + 2 * n, 0, (CHUNK - n) * 2 * sizeof(int16_t));
+        if (dry) {
+            for (uint32_t i = 0; i < n && i < FADE; i++) {
+                out[2 * i] = (int16_t)(out[2 * i] * (int)i / FADE);
+                out[2 * i + 1] = (int16_t)(out[2 * i + 1] * (int)i / FADE);
+            }
+        }
+        if (n) {
+            last_l = out[2 * n - 2];
+            last_r = out[2 * n - 1];
+        }
+        dry = n < CHUNK;
+        if (dry) {
+            for (uint32_t i = n; i < CHUNK; i++) {
+                int w = FADE - 1 - (int)(i - n);
+                out[2 * i] = (int16_t)(w > 0 ? last_l * w / FADE : 0);
+                out[2 * i + 1] = (int16_t)(w > 0 ? last_r * w / FADE : 0);
+            }
+            last_l = last_r = 0;
             s_underruns++;
         }
         s_rd += n;
         sceAudioSRCOutputBlocking(PSP_AUDIO_VOLUME_MAX, out);
+        cur ^= 1;
     }
     return 0;
 }
