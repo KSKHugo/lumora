@@ -169,6 +169,17 @@ static void run_game(const char *path)
     if (lm_core_fps() > 1.0f && lm_core_fps() < PACE_BELOW_FPS)
         lm_fs_log("[Lumora] Taktung: %.2f Bilder/s auf %.2f Hz Bildschirm\n", lm_core_fps(), DISPLAY_HZ);
 
+    /* Seit dem Laden ist Zeit vergangen (Taste loslassen, Protokoll schreiben), der Tonvorrat ist
+     * leer. Ohne Auffüllen begänne jedes Spiel mit Aussetzern und ausgelassenen Bildern. */
+    lm_audio_clear();
+    under0 = under_start = lm_audio_underruns();
+
+    /* Spielzeit (Sekunden) der ersten Tonaussetzer; erst am Ende geschrieben, weil Schreiben auf den
+     * Memory Stick selbst bremst */
+    enum { DROP_TIMES = 16 };
+    unsigned drop_at[DROP_TIMES], drops = 0;
+    uint32_t drop_seen = under0;
+
     while (!g_quit_requested) {
         if (quit_after > 0 && ++frames >= quit_after) {
             lm_fs_log("[Lumora] Selbsttest: Spiel nach %d Frames beendet\n", frames);
@@ -181,13 +192,14 @@ static void run_game(const char *path)
             times_now(&pb);
             uint32_t u = lm_audio_underruns();
             unsigned l = lm_gfx_late_frames();
-            if (lm_screen_pause(title) == PAUSE_QUIT_GAME)
-                break;
+            int quit = lm_screen_pause(title) == PAUSE_QUIT_GAME;
             lm_audio_clear();
-            /* Zeit im Pause-Menü nicht als Tonaussetzer oder verspätete Frames zählen */
+            /* Zeit im Pause-Menü nicht als Tonaussetzer oder verspätete Frames zählen – auch nicht,
+             * wenn das Spiel von dort beendet wird: Sonst stand im Protokoll je Sekunde im letzten
+             * Menü rund 43-mal „Tonaussetzer“, die es im Spiel nie gab. */
             u = lm_audio_underruns() - u;
             l = lm_gfx_late_frames() - l;
-            under0 += u; under_start += u;
+            under0 += u; under_start += u; drop_seen += u;
             late0 += l; late_start += l;
             uint32_t pd = sceKernelGetSystemTimeLow() - p0;
             win_paused += pd;
@@ -201,6 +213,8 @@ static void run_game(const char *path)
                 starts[i]->video += pa.video - pb.video;
                 starts[i]->audio += pa.audio - pb.audio;
             }
+            if (quit)
+                break;
             continue;
         }
 
@@ -214,6 +228,11 @@ static void run_game(const char *path)
         if (dt > perf_max)
             perf_max = dt;
         perf_total++;
+        if (lm_audio_underruns() != drop_seen) {
+            drop_seen = lm_audio_underruns();
+            if (drops < DROP_TIMES)
+                drop_at[drops++] = (t0 - t_start - all_paused) / 1000000u;
+        }
         if (++perf_n == PERF_WINDOW && perf_lines < PERF_LINES) {
             unsigned late = lm_gfx_late_frames();
             uint32_t under = lm_audio_underruns();
@@ -264,6 +283,13 @@ static void run_game(const char *path)
         lm_fs_log("[Perf] Gesamt: %u Frames in %.0f s (%.1f Bilder/s), zu spät %u, ausgelassen %u, Tonaussetzer %u\n",
                   perf_total, secs, perf_total / secs, lm_gfx_late_frames() - late_start,
                   lm_core_skipped_frames() - skip_start, (unsigned)(lm_audio_underruns() - under_start));
+    if (drops) {
+        char at[DROP_TIMES * 8];
+        int n = 0;
+        for (unsigned i = 0; i < drops; i++)
+            n += snprintf(at + n, sizeof(at) - n, "%s%u", i ? ", " : "", drop_at[i]);
+        lm_fs_log("[Perf] Tonaussetzer bei Sekunde %s%s\n", at, drops == DROP_TIMES ? " …" : "");
+    }
     times_now(&tnow);
     times_log("Gesamt", &ts0, &tnow, all_core, all_draw, perf_total, all_paused);
     lm_prof_end();
